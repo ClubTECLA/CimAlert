@@ -13,7 +13,7 @@ q() {
 
 fail() {
     echo "dbcheck: $1" >&2
-    echo "dbcheck: recrea la base con: docker compose down -v && docker compose up -d --build" >&2
+    echo "dbcheck: no se migró nada. En desarrollo puedes recrear la base (docker compose down -v); en un servidor con datos, restaura un respaldo o revisa la migración antes de tocar el volumen." >&2
     exit 1
 }
 
