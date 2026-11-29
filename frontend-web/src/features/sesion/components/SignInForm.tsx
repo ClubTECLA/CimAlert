@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { LuShield } from 'react-icons/lu'
 import { SysMessage, useSysMessage } from '@/components/ui/SysMessageContext'
 import { useAuth } from '@/features/sesion/useAuth'
+import { useLocalStorage } from '@/lib/useLocalStorage'
 import { PasswordInput } from './PasswordInput'
 import {
     formsInputsDivsStyle,
@@ -22,6 +23,12 @@ interface SignInFormProps {
 interface LoginErrorCopy {
     message: string
     title: string
+}
+
+interface SignInFormState {
+    email: string
+    password: string
+    remember: boolean
 }
 
 /** Traduce los errores conocidos del login a copy propio, sin exponer detalles técnicos. */
@@ -52,6 +59,7 @@ function loginErrorCopy(error: unknown): LoginErrorCopy {
 export function SignInForm({ onForgotPassword }: SignInFormProps) {
     const { showMessage, cleanMessage } = useSysMessage()
     const { login } = useAuth()
+    const [securityPreferences, setSecurityPreferences] = useLocalStorage('Preferencias de seguridad')
     const navigate = useNavigate()
     // Evita un segundo envío mientras el primero sigue esperando respuesta. La ref corta al instante
     // (dos envíos en el mismo evento); el estado deshabilita el botón en pantalla.
@@ -60,9 +68,10 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
     // El formulario puede desmontarse mientras la petición sigue en vuelo (por
     // ejemplo al pasar a recuperación). En ese caso se ignoran navigate y mensajes.
     const activeRef = useRef(true)
-    const [form, setForm] = useState({
+    const [form, setForm] = useState<SignInFormState>({
         email: '',
         password: '',
+        remember: securityPreferences.remember_in_this_device,
     })
 
     useEffect(() => {
@@ -74,7 +83,11 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
 
     const handleChangeInput = (event: ChangeEvent<HTMLInputElement>) => {
         cleanMessage()
-        const { name, value } = event.target
+        const { name, value, checked } = event.target
+        if (name === 'remember') {
+            setForm((current) => ({ ...current, remember: checked }))
+            return
+        }
         setForm((current) => ({ ...current, [name]: value }))
     }
 
@@ -94,7 +107,8 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
         setSubmitting(true)
 
         try {
-            await login(form.email, form.password)
+            await login(form.email, form.password, form.remember)
+            setSecurityPreferences((current) => ({ ...current, remember_in_this_device: form.remember }))
             if (!activeRef.current) return
             navigate('/')
         } catch (error) {
@@ -140,9 +154,16 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
                 required
             />
             <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-secondary">
-                {/* shortcut: la sesión siempre se guarda en localStorage; habilitar cuando "recordar" decida dónde guardar el token. */}
-                <label className="flex flex-1 cursor-not-allowed items-center gap-2 whitespace-nowrap opacity-60" title="Próximamente">
-                    <input type="checkbox" disabled className="size-4.5 cursor-not-allowed accent-brand" /> Recordar este equipo
+                <label className="flex flex-1 cursor-pointer items-center gap-2 whitespace-nowrap">
+                    <input
+                        type="checkbox"
+                        name="remember"
+                        checked={form.remember}
+                        onChange={handleChangeInput}
+                        disabled={submitting}
+                        className="size-4.5 accent-brand disabled:cursor-not-allowed"
+                    />
+                    Recordarme en este dispositivo
                 </label>
                 {/* Las cuentas web las gestiona un administrador; este enlace permite recuperar su contraseña. */}
                 <button

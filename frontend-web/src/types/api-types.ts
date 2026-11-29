@@ -55,6 +55,7 @@ export type ApiSubirMultimediaResponse =
 // Authentication endpoint request and response types
 export type LoginResponse = operations['login']['responses'][200]['content']['application/json']
 export type RegisterResponse = operations['register']['responses'][201]['content']['application/json']
+export type RefreshResponse = operations['refresh']['responses'][200]['content']['application/json']
 export type MeResponse = operations['me']['responses'][200]['content']['application/json']
 export type ApiRecoveryRequest =
     operations['solicitarRecuperacion']['requestBody']['content']['application/json']
