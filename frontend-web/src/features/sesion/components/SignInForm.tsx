@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, SubmitEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LuShield } from 'react-icons/lu'
 import { SysMessage, useSysMessage } from '@/components/ui/SysMessageContext'
 import { useAuth } from '@/features/sesion/useAuth'
+import {
+    GoogleIdentityError,
+    googleClientId,
+    googleErrorCopy,
+    renderGoogleSignInButton,
+} from '@/features/sesion/googleIdentity'
 import { useLocalStorage } from '@/lib/useLocalStorage'
 import { PasswordInput } from './PasswordInput'
 import {
@@ -58,13 +64,14 @@ function loginErrorCopy(error: unknown): LoginErrorCopy {
 
 export function SignInForm({ onForgotPassword }: SignInFormProps) {
     const { showMessage, cleanMessage } = useSysMessage()
-    const { login } = useAuth()
+    const { login, loginWithGoogle } = useAuth()
     const [securityPreferences, setSecurityPreferences] = useLocalStorage('Preferencias de seguridad')
     const navigate = useNavigate()
     // Evita un segundo envío mientras el primero sigue esperando respuesta. La ref corta al instante
     // (dos envíos en el mismo evento); el estado deshabilita el botón en pantalla.
     const submittingRef = useRef(false)
     const [submitting, setSubmitting] = useState(false)
+    const [googleLoading, setGoogleLoading] = useState(false)
     // El formulario puede desmontarse mientras la petición sigue en vuelo (por
     // ejemplo al pasar a recuperación). En ese caso se ignoran navigate y mensajes.
     const activeRef = useRef(true)
@@ -74,12 +81,25 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
         remember: securityPreferences.remember_in_this_device,
     })
 
+    // El botón de Google lo monta el SDK, pero necesita leer "recordarme" y al provider vigente en el momento
+    // en que Google entrega el token, no los del render en que se montó el botón.
+    const rememberRef = useRef(form.remember)
+    const googleButtonRef = useRef<HTMLDivElement>(null)
+    const googlePreparedRef = useRef(false)
+    const [googleStatus, setGoogleStatus] = useState<'loading' | 'ready' | 'failed' | 'unconfigured'>(
+        googleClientId ? 'loading' : 'unconfigured',
+    )
+
     useEffect(() => {
         activeRef.current = true
         return () => {
             activeRef.current = false
         }
     }, [])
+
+    useEffect(() => {
+        rememberRef.current = form.remember
+    }, [form.remember])
 
     const handleChangeInput = (event: ChangeEvent<HTMLInputElement>) => {
         cleanMessage()
@@ -89,6 +109,81 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
             return
         }
         setForm((current) => ({ ...current, [name]: value }))
+    }
+
+    const finishGoogleSignIn = async (idToken: string) => {
+        // El popup de Google puede entregar el token cuando el formulario ya se desmontó (por ejemplo al
+        // pasar a recuperación): en ese caso no se debe abrir sesión ni tocar el estado del componente.
+        if (!activeRef.current || submittingRef.current) return
+        submittingRef.current = true
+        setSubmitting(true)
+        setGoogleLoading(true)
+        cleanMessage()
+
+        try {
+            await loginWithGoogle(idToken, rememberRef.current)
+            setSecurityPreferences((current) => ({ ...current, remember_in_this_device: rememberRef.current }))
+            if (!activeRef.current) return
+            navigate('/')
+        } catch (error) {
+            if (!activeRef.current) return
+            const copy = googleErrorCopy(error)
+            showMessage(copy.message, { type: 'inline', color: copy.color, showTime: null, title: copy.title })
+        } finally {
+            submittingRef.current = false
+            if (activeRef.current) {
+                setSubmitting(false)
+                setGoogleLoading(false)
+            }
+        }
+    }
+
+    // El SDK guarda el callback del primer render: esta ref siempre apunta al handler más reciente.
+    const finishGoogleSignInRef = useRef(finishGoogleSignIn)
+    useEffect(() => {
+        finishGoogleSignInRef.current = finishGoogleSignIn
+    })
+
+    const prepareGoogleButton = useCallback(() => {
+        if (!googleClientId || !googleButtonRef.current) {
+            setGoogleStatus(googleClientId ? 'failed' : 'unconfigured')
+            return Promise.resolve()
+        }
+        if (googlePreparedRef.current) return Promise.resolve()
+        googlePreparedRef.current = true
+
+        return renderGoogleSignInButton({
+            container: googleButtonRef.current,
+            onCredential: (idToken) => { void finishGoogleSignInRef.current(idToken) },
+        }).then(() => {
+            if (activeRef.current) setGoogleStatus('ready')
+        }).catch((error: unknown) => {
+            googlePreparedRef.current = false
+            console.error('Google Sign-In button failed:', error)
+            if (!activeRef.current) return
+            setGoogleStatus('failed')
+            const copy = googleErrorCopy(error)
+            showMessage(copy.message, { type: 'inline', color: copy.color, showTime: null, title: copy.title })
+        })
+    }, [showMessage])
+
+    useEffect(() => {
+        void prepareGoogleButton()
+    }, [prepareGoogleButton])
+
+    /** Mientras el SDK no está listo se muestra un botón propio: avisa si Google no está configurado o reintenta. */
+    const handleGoogleFallback = () => {
+        cleanMessage()
+        if (!googleClientId) {
+            const copy = googleErrorCopy(new GoogleIdentityError(
+                'unconfigured',
+                'El acceso con Google no está configurado en este sitio. Usa tu correo y contraseña.',
+            ))
+            showMessage(copy.message, { type: 'inline', color: copy.color, showTime: null, title: copy.title })
+            return
+        }
+        setGoogleStatus('loading')
+        void prepareGoogleButton()
     }
 
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -177,27 +272,44 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
                 type="submit"
                 className={submitButtonStyle}
                 disabled={submitting}
-            >{submitting ? 'Ingresando…' : 'Iniciar sesión'}</button>
+            >{submitting && !googleLoading ? 'Ingresando…' : 'Iniciar sesión'}</button>
             <div className="flex w-full items-center gap-4.75">
                 <span className="h-px flex-1 bg-line-soft" />
                 <span className="text-sm text-ink-muted">O</span>
                 <span className="h-px flex-1 bg-line-soft" />
             </div>
-            {/* El inicio de sesión con Google aún no está conectado. */}
-            <button
-                type="button"
-                disabled
-                title="Próximamente"
-                className="
-                    flex h-15 w-full items-center justify-center gap-3 rounded-[51px]
-                    border border-line-soft bg-white px-7
-                    text-base font-semibold text-ink
-                    shadow-raised disabled:cursor-not-allowed
-                "
-            >
-                <img src="/auth/google.svg" alt="" className="size-5.25" />
-                Continuar con Google
-            </button>
+            {/* El botón real lo monta Google Identity Services; el propio solo ocupa el lugar mientras carga. */}
+            <div className="relative flex h-15 w-full items-center justify-center">
+                <div
+                    ref={googleButtonRef}
+                    inert={submitting}
+                    aria-hidden={submitting}
+                    className={submitting
+                        ? 'pointer-events-none flex w-full justify-center opacity-60'
+                        : 'flex w-full justify-center'}
+                />
+                {googleStatus !== 'ready' && (
+                    <button
+                        type="button"
+                        onClick={handleGoogleFallback}
+                        disabled={googleStatus === 'loading' || submitting}
+                        className="
+                            absolute inset-0 flex items-center justify-center gap-3 rounded-[51px]
+                            border border-line-soft bg-white px-7
+                            text-base font-semibold text-ink
+                            shadow-raised hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60
+                        "
+                    >
+                        <img src="/auth/google.svg" alt="" className="size-5.25" />
+                        {googleStatus === 'loading' ? 'Cargando Google…' : 'Continuar con Google'}
+                    </button>
+                )}
+                {googleLoading && (
+                    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[51px] bg-white/80 text-sm font-semibold text-ink">
+                        Conectando con Google…
+                    </div>
+                )}
+            </div>
             <div className="flex w-full items-center gap-2.5 rounded-[14px] bg-subtle px-3.5 py-3">
                 <LuShield className="size-4.5 shrink-0 text-ink-secondary" />
                 <span className="text-caption text-ink-secondary">¿Eres ciudadano? Descarga la app CimAlert para reportar incidentes.</span>

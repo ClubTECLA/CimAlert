@@ -7,6 +7,7 @@ export interface AuthContextType {
     isAuthenticated: boolean
     isLoading: boolean
     login: (email: string, password: string, rememberMe?: boolean) => Promise<void>
+    loginWithGoogle: (idToken: string, rememberMe?: boolean) => Promise<void>
     register: (email: string, username: string, password: string, rememberMe?: boolean) => Promise<void>
     logout: () => Promise<void>
 }

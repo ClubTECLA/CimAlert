@@ -55,6 +55,7 @@ export type ApiSubirMultimediaResponse =
 // Authentication endpoint request and response types
 export type LoginResponse = operations['login']['responses'][200]['content']['application/json']
 export type RegisterResponse = operations['register']['responses'][201]['content']['application/json']
+export type GoogleLoginResponse = operations['loginGoogle']['responses'][200]['content']['application/json']
 export type RefreshResponse = operations['refresh']['responses'][200]['content']['application/json']
 export type MeResponse = operations['me']['responses'][200]['content']['application/json']
 export type ApiRecoveryRequest =
@@ -65,12 +66,14 @@ export type ApiVerifyRecoveryResponse =
     operations['verificarRecuperacion']['responses'][200]['content']['application/json']
 export type ApiResetPasswordRequest =
     operations['restablecerContrasena']['requestBody']['content']['application/json']
-export type AuthResponse = LoginResponse | RegisterResponse
-export type AuthEndpoint = 'login' | 'register'
+export type AuthResponse = LoginResponse | RegisterResponse | GoogleLoginResponse
+export type AuthEndpoint = 'login' | 'register' | 'google'
+// La operación generada de /auth/google se llama loginGoogle; la ruta y el resto usan el mismo nombre.
+type AuthOperation<T extends AuthEndpoint> = T extends 'google' ? 'loginGoogle' : T
 export type AuthRequest<T extends AuthEndpoint> =
-    operations[T]['requestBody']['content']['application/json']
+    operations[AuthOperation<T>]['requestBody']['content']['application/json']
 export type AuthResponseFor<T extends AuthEndpoint> =
-    T extends 'login' ? LoginResponse : RegisterResponse
+    T extends 'google' ? GoogleLoginResponse : T extends 'login' ? LoginResponse : RegisterResponse
 /** Usuario de la sesión: lo que devuelve GET /auth/me (id, email, username y rol_name). */
 export type SessionUser = MeResponse
 export type ApiErrorResponse = components['schemas']['error_response']

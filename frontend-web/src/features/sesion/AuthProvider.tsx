@@ -12,7 +12,7 @@ import { useSysMessage } from '@/components/ui/SysMessageContext'
 import { AuthContext } from './AuthContext.ts'
 
 /**
- * Sesión del usuario: restaura la sesión al recargar y expone login, registro y logout. El access token se guarda
+ * Sesión del usuario: restaura la sesión al recargar y expone login, Google, registro y logout. El access token se guarda
  * solo en memoria (lib/http.ts); la persistencia la hace el backend con una cookie HttpOnly de refresh token.
  * El usuario siempre sale de GET /auth/me (también tras login y registro), que es el único que trae el rol.
  */
@@ -93,6 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const login = (email: string, password: string, rememberMe = false) =>
         authenticate('login', { email, password }, rememberMe)
 
+    /** El id_token lo obtiene el web con Google Identity Services; la sesión se abre igual que en login. */
+    const loginWithGoogle = (idToken: string, rememberMe = false) =>
+        authenticate('google', { id_token: idToken }, rememberMe)
+
     const register = (email: string, username: string, password: string, rememberMe = false) =>
         authenticate('register', { email, username, password }, rememberMe)
 
@@ -108,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, login, loginWithGoogle, register, logout }}>
             {children}
         </AuthContext.Provider>
     )
