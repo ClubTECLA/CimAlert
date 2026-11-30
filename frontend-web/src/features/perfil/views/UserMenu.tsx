@@ -1,5 +1,5 @@
 import { useAuth } from "@/features/sesion/useAuth";
-import { useSysMessage } from "@/components/ui/SysMessageContext";
+import { SysMessage, useSysMessage } from "@/components/ui/SysMessageContext";
 import { FiUser } from "react-icons/fi";
 import { IoIosClose } from "react-icons/io";
 import { useCommonPanel } from "@/panels/useCommonPanel";
@@ -63,6 +63,7 @@ export default function UserMenu() {
                     color='red'
                 />
             </OptionList>
+            <SysMessage />
         </ColSection>
     );
 }

@@ -38,10 +38,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [])
 
     const restoreSession = useCallback(async (): Promise<void> => {
+        // La interfaz ya es interactiva mientras se restaura: si un login/Google abre sesión antes de que
+        // responda el refresh, esa sesión es la vigente y la restauración vieja debe descartarse.
+        const restoreGeneration = sessionToken.generation()
         try {
             // Sin body: en web el refresh viaja en la cookie HttpOnly. Un 401 aquí es "no hay sesión",
             // no una expiración que deba avisarse (el usuario aún no vio la app).
             const data = await apiRequest<RefreshResponse>('/auth/refresh', { method: 'POST', auth: false })
+            if (sessionToken.generation() !== restoreGeneration) return
             sessionToken.set(data.access_token)
             await loadUser()
         } catch (error) {
@@ -84,6 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 await apiRequest('/auth/logout', { method: 'POST', auth: false })
             } catch (logoutError) {
                 console.error('Logout after failed login load:', logoutError)
+                showMessage('No se pudo cerrar la sesión en el servidor; puede seguir activa.', {
+                    type: 'float', color: 'yellow', title: 'Sesión',
+                })
             }
             sessionToken.clear()
             throw error
