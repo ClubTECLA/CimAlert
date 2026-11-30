@@ -27,6 +27,11 @@ export type ApiCrearCentroRequest = components['schemas']['crear_centro_request'
 export type ApiPoligono = components['schemas']['poligono']
 export type ApiBuscarAreaRequest = components['schemas']['buscar_area_request']
 export type ApiBuscarAreaResponse = components['schemas']['buscar_area_response']
+/** Contrato propuesto para GET /estadisticas, pendiente de publicar en shared/openapi. */
+export type ApiEstadisticasPublicas = {
+    reportes_activos: number
+    usuarios_activos: number
+}
 
 // Report endpoint query, path, and response types
 export type ApiListarReportesQuery = operations['listarReportes']['parameters']['query']

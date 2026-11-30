@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { IoIosArrowBack } from 'react-icons/io'
 import { LuMapPin } from 'react-icons/lu'
@@ -6,6 +6,8 @@ import { useCommonPanel } from '@/panels/useCommonPanel'
 import useModals from '@/panels/useModals'
 import { RecoveryFlow } from '@/features/sesion/components/RecoveryFlow'
 import { SignInForm } from '@/features/sesion/components/SignInForm'
+import { formatearUsuariosActivos, obtenerEstadisticas } from '@/features/estadisticas/estadisticas.services'
+import type { ApiEstadisticasPublicas } from '@/types/api-types'
 
 
 /** Página /auth del Figma: marca, formulario y métricas sobre la captura del mapa; en móvil se apilan en una columna. */
@@ -14,6 +16,7 @@ export default function AuthPage() {
     const {closeModal} = useModals();
     const {search} = useLocation();
     const navigate = useNavigate();
+    const [estadisticas, setEstadisticas] = useState<ApiEstadisticasPublicas | null>(null);
     // El tab vive en la URL: así Back/Forward del navegador cambia el formulario visible.
     const form = new URLSearchParams(search).get("tab") === "recovery" ? "recovery" : "login";
 
@@ -28,6 +31,19 @@ export default function AuthPage() {
         closeModal()
         closePanel()
     }, [closeModal, closePanel]);
+
+    // Es una pantalla pública: los contadores se piden sin sesión y, si fallan,
+    // se dejan en "—" en vez de mostrar cifras inventadas.
+    useEffect(() => {
+        let activo = true
+        obtenerEstadisticas()
+            .then(datos => { if (activo) setEstadisticas(datos) })
+            .catch(() => { if (activo) setEstadisticas(null) })
+        return () => { activo = false }
+    }, []);
+
+    const reportesActivos = estadisticas?.reportes_activos ?? "—";
+    const usuariosActivos = formatearUsuariosActivos(estadisticas?.usuarios_activos);
 
     return(
         <div className="relative min-h-screen w-full font-ui">
@@ -87,12 +103,12 @@ export default function AuthPage() {
 
                     <div className="flex flex-row gap-3 whitespace-nowrap [grid-area:stats] lg:self-start">
                         <div className={trendLineChartDivStyle}>
-                            <span className='text-title font-bold text-white'>{23}</span>
+                            <span className='text-title font-bold text-white'>{reportesActivos}</span>
                             <span className="text-caption text-blue-100">Incidentes activos</span>
                         </div>
                         <div className={trendLineChartDivStyle}>
-                            <span className='text-title font-bold text-white'>{1240}</span>
-                            <span className="text-caption text-blue-100">Personas notificadas hoy</span>
+                            <span className='text-title font-bold text-white'>{usuariosActivos}</span>
+                            <span className="text-caption text-blue-100">Usuarios activos</span>
                         </div>
                     </div>
                 </div>
