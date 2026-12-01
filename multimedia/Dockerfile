@@ -4,13 +4,14 @@ WORKDIR /app
 COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/multimedia ./cmd/multimedia
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /bin/multimedia ./cmd/multimedia
 
 # Etapa 2: imagen final, mínima
 FROM alpine:3.22
 # Usuario sin privilegios con UID fijo; el directorio se crea con su dueño para
 # que un volumen nuevo herede el permiso de escritura.
-RUN adduser -D -u 10001 multimedia \
+RUN apk upgrade --no-cache \
+    && adduser -D -u 10001 multimedia \
     && mkdir -p /data/uploads /data/cuarentena \
     && chown multimedia /data/uploads /data/cuarentena
 COPY --from=builder /bin/multimedia /bin/multimedia
