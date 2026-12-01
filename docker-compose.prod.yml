@@ -134,7 +134,7 @@ services:
       - VIRTUAL_HOST=cimalert.software-fcqi.com
       - LETSENCRYPT_HOST=cimalert.software-fcqi.com
       - VIRTUAL_PORT=80
-      - LETSENCRYPT_EMAIL=   
+      - LETSENCRYPT_EMAIL=edgar.betancourt@uabc.edu.mx   
     networks:
       - proxy-red
       - cimalert-red
