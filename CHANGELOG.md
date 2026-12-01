@@ -13,7 +13,7 @@
 
 ### Al actualizar
 - **Variables nuevas:** `COOKIE_SECURE` (por defecto `true`; en pruebas por HTTP, `false`), `COOKIE_PATH`.
-- **Migraciones:** `003_xxx` (hacer respaldo antes).
+- **Migraciones:** `003_google_provider.up.sql`.
 - **Imágenes:** las seis con el tag `1.0.2`.
 - **Compose:** agregar las dos variables al servicio `backend`.
 - **Volumen `nginx-conf`:** sin cambios necesarios.
