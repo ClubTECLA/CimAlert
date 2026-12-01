@@ -13,6 +13,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - cimalert-red
 
   dbcheck:
     image: clubtecla/cimalert-db:${VERSION:?falta VERSION}
@@ -22,6 +24,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - cimalert-red
 
   migrate:
     image: clubtecla/cimalert-migrate:${VERSION:?falta VERSION}
@@ -29,6 +33,8 @@ services:
     depends_on:
       dbcheck:
         condition: service_completed_successfully
+    networks:
+      - cimalert-red
 
   backend:
     image: clubtecla/cimalert-backend:${VERSION:?falta VERSION}
@@ -58,7 +64,6 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-CimAlert}
       REPORTE_POLIGONO: ${REPORTE_POLIGONO:-}
       DOCS_ENABLED: "false"
-      # Cookie del refresh token: Secure salvo que el .env diga lo contrario (local sin HTTPS).
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       COOKIE_PATH: ${COOKIE_PATH:-/api/v1/auth}
     mem_limit: ${BACKEND_MEM_LIMIT:-8g}
@@ -82,6 +87,8 @@ services:
       migrate:
         condition: service_completed_successfully
     expose: ["8080"]
+    networks:
+      - cimalert-red
 
   multimedia:
     image: clubtecla/cimalert-multimedia:${VERSION:?falta VERSION}
@@ -105,22 +112,40 @@ services:
         max-size: "10m"
         max-file: "5"
     expose: ["8081"]
+    networks:
+      - cimalert-red
 
   frontend-web:
     image: clubtecla/cimalert-frontend-web:${VERSION:?falta VERSION}
     restart: unless-stopped
     expose: ["80"]
+    networks:
+      - cimalert-red
 
   nginx:
     image: clubtecla/cimalert-nginx:${VERSION:?falta VERSION}
+    container_name: cimalert-nginx
     restart: unless-stopped
-    ports:
-      - "80:80"
     volumes:
       - uploads:/data/uploads:ro
+      - nginx-conf:/etc/nginx/
     depends_on: [backend, frontend-web]
+    environment:       
+      - VIRTUAL_HOST=cimalert.software-fcqi.com
+      - LETSENCRYPT_HOST=cimalert.software-fcqi.com
+      - VIRTUAL_PORT=80
+      - LETSENCRYPT_EMAIL=edgar.betancourt@uabc.edu.mx   
+    networks:
+      - proxy-red
+      - cimalert-red
 
 volumes:
   pgdata:
   uploads:
   cuarentena:
+  nginx-conf:
+networks:
+  proxy-red:
+    external: true
+  cimalert-red:
+    external: true

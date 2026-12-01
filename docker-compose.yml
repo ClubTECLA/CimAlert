@@ -45,7 +45,7 @@ services:
         condition: service_completed_successfully
 
   backend:
-    image: clubtecla/cimalert-backend:1.0.0
+    image: clubtecla/cimalert-backend:${VERSION:-dev}
     build: ./backend
     restart: unless-stopped
     environment:
@@ -110,7 +110,7 @@ services:
   # el backend: sin ports y sin location en nginx hacia /upload, porque no
   # tiene autenticación.
   multimedia:
-    image: clubtecla/cimalert-multimedia:1.0.0
+    image: clubtecla/cimalert-multimedia:${VERSION:-dev}
     build: ./multimedia
     restart: unless-stopped
     volumes:
@@ -131,7 +131,7 @@ services:
     expose: ["8081"]
 
   frontend-web:
-    image: clubtecla/cimalert-frontend-web:1.0.0
+    image: clubtecla/cimalert-frontend-web:${VERSION:-dev}
     build:
       context: .
       dockerfile: frontend-web/Dockerfile
@@ -141,7 +141,7 @@ services:
     expose: ["80"]
 
   nginx:
-    image: clubtecla/cimalert-nginx:1.0.0
+    image: clubtecla/cimalert-nginx:${VERSION:-dev}
     build: ./nginx
     restart: unless-stopped
     ports:
