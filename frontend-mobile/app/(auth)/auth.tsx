@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { AuthScreenShell } from '@/components/auth/AuthScreenShell';
 import { AuthTabs, AuthTab } from '@/components/auth/AuthTabs';
 import { TextField } from '@/components/auth/TextField';
@@ -8,7 +9,7 @@ import { PasswordField } from '@/components/auth/PasswordField';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { GoogleButton } from '@/components/auth/GoogleButton';
 import { TermsCheckbox } from '@/components/auth/TermsCheckbox';
-import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
+import { ErrorGoogle, pedirIdTokenGoogle } from '@/services/googleAuth';
 import {
   descartarIntentoDeSesion,
   esIntentoVigente,
@@ -32,16 +33,6 @@ export default function AuthScreen() {
     if (params.tab === 'login') setTab('login');
     if (params.email) setEmail(params.email);
   }, [params.tab, params.email]);
-
-  const { signIn: signInWithGoogle } = useGoogleSignIn({
-    onSuccess: (profile) => {
-      Alert.alert(
-        'Sesión iniciada con Google',
-        `Bienvenido${profile.name ? `, ${profile.name}` : ''}${profile.email ? `\n${profile.email}` : ''}`,
-        [{ text: 'OK', onPress: () => iniciarSesionYEntrar() }]
-      );
-    },
-  });
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -74,16 +65,20 @@ export default function AuthScreen() {
     ),
   );
 
+  // "Recordarme" solo está en la pestaña de iniciar sesión. Quien se registra, o entra con Google desde
+  // "Crear cuenta", queda recordado, como en cualquier app recién instalada.
+  const recordar = tab === 'login' ? rememberMe : true;
+
   /** Pide el token al backend y entra al mapa; si falla, avisa y deja el formulario como estaba. */
   const autenticar = async (accion: 'login' | 'registro') => {
     setEnviando(true);
     const intento = nuevoIntentoDeSesion();
     try {
-      const { access_token } =
+      const { access_token, refresh_token } =
         accion === 'login'
-          ? await sesionApi.login(email.trim(), password)
-          : await sesionApi.register(email.trim(), username.trim(), password);
-      iniciarSesionYEntrar(access_token, intento);
+          ? await sesionApi.login(email.trim(), password, recordar)
+          : await sesionApi.register(email.trim(), username.trim(), password, recordar);
+      iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
     } catch (error) {
       // El error de un intento descartado o reemplazado por otro más nuevo ya no le importa al usuario.
       if (!esIntentoVigente(intento)) return;
@@ -93,6 +88,27 @@ export default function AuthScreen() {
       );
     } finally {
       // Solo el intento vigente apaga la carga: uno viejo no debe apagar la de un intento más nuevo.
+      if (esIntentoVigente(intento)) setEnviando(false);
+    }
+  };
+
+  /** Elige una cuenta de Google, manda su ID token al backend y entra al mapa. Si no había cuenta con
+   * ese correo, el backend la crea. Cerrar el selector de Google no muestra ningún error. */
+  const entrarConGoogle = async () => {
+    setEnviando(true);
+    const intento = nuevoIntentoDeSesion();
+    try {
+      const idToken = await pedirIdTokenGoogle();
+      if (!idToken || !esIntentoVigente(intento)) return;
+      const { access_token, refresh_token } = await sesionApi.loginGoogle(idToken, recordar);
+      iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
+    } catch (error) {
+      if (!esIntentoVigente(intento)) return;
+      Alert.alert(
+        'No se pudo iniciar sesión con Google',
+        error instanceof ErrorGoogle ? mensajeErrorGoogle(error) : mensajeErrorAuth(error, 'google')
+      );
+    } finally {
       if (esIntentoVigente(intento)) setEnviando(false);
     }
   };
@@ -141,8 +157,16 @@ export default function AuthScreen() {
           <PasswordField label="Contraseña" value={password} onChangeText={setPassword} />
 
           <View style={styles.loginLinksRow}>
-            <Pressable style={styles.rememberRow} onPress={() => setRememberMe((v) => !v)}>
-              <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]} />
+            <Pressable
+              style={styles.rememberRow}
+              onPress={() => setRememberMe((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: rememberMe }}
+              hitSlop={8}
+            >
+              <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                {rememberMe ? <Feather name="check" size={14} color={colors.white} /> : null}
+              </View>
               <Text style={styles.rememberLabel}>Recordarme</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/(auth)/recuperar')}>
@@ -165,9 +189,24 @@ export default function AuthScreen() {
         <View style={styles.dividerLine} />
       </View>
 
-      <GoogleButton onPress={signInWithGoogle} />
+      <GoogleButton
+        onPress={() => (puedeSimularSesion ? iniciarSesionYEntrar() : void entrarConGoogle())}
+        disabled={enviando}
+      />
     </AuthScreenShell>
   );
+}
+
+/** Mensaje de un fallo del lado de Google, antes de llegar al backend. */
+function mensajeErrorGoogle(error: ErrorGoogle): string {
+  switch (error.motivo) {
+    case 'no-configurado':
+      return 'El inicio de sesión con Google no está configurado en esta versión de la app.';
+    case 'sin-play-services':
+      return 'Necesitas los servicios de Google Play actualizados para entrar con Google.';
+    default:
+      return 'Google no respondió. Inténtalo de nuevo.';
+  }
 }
 
 /** Campo de correo con el teclado y el autocompletado del sistema para correos. */
@@ -209,6 +248,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1.5,
     borderColor: colors.checkboxBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkboxChecked: {
     backgroundColor: colors.primary,

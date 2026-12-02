@@ -13,7 +13,8 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 });
 vi.mock('./env', () => ({ env: { apiUrl: 'http://localhost/api/v1', useMocks: false } }));
 
-import { onSesionExpirada, useSessionStore } from './session';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { aGuardar, onSesionExpirada, useSessionStore } from './session';
 
 // expirarSesion es lo que llama `http` cuando el backend responde 401 con un token.
 describe('expirarSesion', () => {
@@ -61,5 +62,62 @@ describe('expirarSesion', () => {
     useSessionStore.getState().expirarSesion('tok-1');
 
     expect(aviso).not.toHaveBeenCalled();
+  });
+});
+
+describe('Recordarme', () => {
+  beforeEach(() => useSessionStore.getState().clear());
+
+  it('con "Recordarme" se guardan los tokens en el teléfono', () => {
+    expect(aGuardar({ token: 'tok', refreshToken: 'ref', recordar: true, modo: 'usuario' })).toEqual({
+      token: 'tok',
+      refreshToken: 'ref',
+      recordar: true,
+      modo: 'usuario',
+    });
+  });
+
+  it('sin "Recordarme" no se guarda la sesión: al reabrir la app se vuelve a la Bienvenida', () => {
+    expect(aGuardar({ token: 'tok', refreshToken: 'ref', recordar: false, modo: 'usuario' })).toEqual({
+      token: null,
+      refreshToken: null,
+      recordar: false,
+      modo: null,
+    });
+  });
+
+  it('el modo invitado se recuerda siempre', () => {
+    expect(aGuardar({ token: null, refreshToken: null, recordar: false, modo: 'invitado' }).modo).toBe('invitado');
+  });
+
+  it('iniciarSesion guarda el refresh token y la opción; sin opciones, recuerda la sesión como antes', () => {
+    useSessionStore.getState().iniciarSesion('tok', { refreshToken: 'ref', recordar: false });
+    expect(useSessionStore.getState()).toMatchObject({ token: 'tok', refreshToken: 'ref', recordar: false, modo: 'usuario' });
+
+    useSessionStore.getState().iniciarSesion('tok-2');
+    expect(useSessionStore.getState()).toMatchObject({ token: 'tok-2', refreshToken: null, recordar: true });
+  });
+
+  it('renovar el token sigue siendo la misma sesión; iniciar o cerrar sesión no', () => {
+    useSessionStore.getState().iniciarSesion('tok', { refreshToken: 'ref' });
+    const id = useSessionStore.getState().idSesion;
+
+    useSessionStore.getState().renovarTokens('tok-nuevo', 'ref-nuevo');
+    expect(useSessionStore.getState()).toMatchObject({ token: 'tok-nuevo', refreshToken: 'ref-nuevo', idSesion: id });
+
+    useSessionStore.getState().clear();
+    expect(useSessionStore.getState().idSesion).toBe(id + 1);
+  });
+
+  it('expirarSesion también olvida el refresh token', () => {
+    useSessionStore.getState().iniciarSesion('tok', { refreshToken: 'ref' });
+    useSessionStore.getState().expirarSesion('tok');
+    expect(useSessionStore.getState()).toMatchObject({ token: null, refreshToken: null, modo: null });
+  });
+
+  it('una sesión guardada antes de existir "Recordarme" se sigue recordando', async () => {
+    await AsyncStorage.setItem('sesion', JSON.stringify({ state: { token: 'viejo', modo: 'usuario' }, version: 0 }));
+    await useSessionStore.persist.rehydrate();
+    expect(useSessionStore.getState()).toMatchObject({ token: 'viejo', modo: 'usuario', recordar: true, refreshToken: null });
   });
 });

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Alert } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import * as WebBrowser from 'expo-web-browser';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query-client';
@@ -20,9 +19,6 @@ import {
 } from '@expo-google-fonts/inter';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-// Requerido por expo-auth-session para cerrar el navegador del login
-// (Google, etc.) y devolver el control a la app.
-WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -45,10 +41,11 @@ export default function RootLayout() {
   // Al cambiar de sesión (login, registro, cerrar sesión o sesión vencida) lo que se pidió con el
   // token anterior, o sin token como invitado, ya no vale: se vuelve a pedir con el nuevo. Sin esto,
   // al entrar desde el modo invitado el mapa seguía con el error de los reportes que pidió sin token.
+  // Se mira `idSesion` y no el token: renovar el token (http.ts) sigue siendo la misma sesión.
   useEffect(
     () =>
       useSessionStore.subscribe((estado, anterior) => {
-        if (estado.token === anterior.token) return;
+        if (estado.idSesion === anterior.idSesion) return;
         // Los datos de la cuenta (perfil, mis reportes) se borran en cualquier cambio de token: al cerrar
         // sesión y también al pasar de una cuenta a otra, para que la nueva no vea los del anterior.
         queryClient.removeQueries({ queryKey: perfilKeys.me });

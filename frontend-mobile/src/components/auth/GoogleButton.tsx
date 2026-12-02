@@ -5,18 +5,19 @@ import { GoogleIcon } from '../icons/GoogleIcon';
 
 type Props = {
   onPress: () => void;
+  /** Mientras se inicia sesión (con Google o con el formulario) no se puede volver a tocar. */
+  disabled?: boolean;
 };
 
-/**
- * `onPress` dispara el flujo real de expo-auth-session cuando hay un Client
- * ID de Google configurado. Sigue sin conectarse a ningún backend — el
- * endpoint de auth ahí no existe todavía.
- */
-export function GoogleButton({ onPress }: Props) {
+/** Botón "Continuar con Google": quien lo usa abre el selector de cuentas y manda el token al backend. */
+export function GoogleButton({ onPress, disabled }: Props) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <GoogleIcon />
       <Text style={styles.label}>Continuar con Google</Text>
@@ -39,6 +40,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  disabled: {
+    opacity: 0.5,
   },
   label: {
     fontFamily: fontFamily.semiBold,
