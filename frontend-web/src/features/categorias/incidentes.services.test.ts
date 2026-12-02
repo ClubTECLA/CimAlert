@@ -1,18 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiUrl } from "@/lib/http";
+import { apiUrl, sessionToken } from "@/lib/http";
 import { actualizarIncidente, eliminarIncidente } from "./incidentes.services";
 import type { ApiActualizarIncidenteRequest } from "@/types/api-types";
 
 const fetchMock = vi.fn();
 
 beforeEach(() => {
-    vi.stubGlobal("localStorage", { getItem: () => "token" });
+    sessionToken.set("token");
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 });
 
 afterEach(() => {
+    sessionToken.clear();
     vi.unstubAllGlobals();
 });
 

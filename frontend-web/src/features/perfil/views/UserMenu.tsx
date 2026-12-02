@@ -1,4 +1,5 @@
 import { useAuth } from "@/features/sesion/useAuth";
+import { SysMessage, useSysMessage } from "@/components/ui/SysMessageContext";
 import { FiUser } from "react-icons/fi";
 import { IoIosClose } from "react-icons/io";
 import { useCommonPanel } from "@/panels/useCommonPanel";
@@ -12,6 +13,7 @@ import UserCard from "@/features/perfil/components/UserCard";
 
 export default function UserMenu() {
     const { user, logout } = useAuth();
+    const { showMessage } = useSysMessage();
     const { openPanel, closePanel, requestLeave } = useCommonPanel();
     const { closeModal } = useModals();
 
@@ -48,14 +50,20 @@ export default function UserMenu() {
                 <ListTile
                     tileName="Cerrar Sesion"
                     onClick={() => requestLeave(() => {
-                        logout();
-                        closeModal();
-                        closePanel();
+                        void logout().then(() => {
+                            closeModal();
+                            closePanel();
+                        }).catch(() => {
+                            showMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.', {
+                                type: 'float', color: 'red', title: 'Sesión',
+                            });
+                        });
                     })}
                     icon={<MdLogout />}
                     color='red'
                 />
             </OptionList>
+            <SysMessage />
         </ColSection>
     );
 }
