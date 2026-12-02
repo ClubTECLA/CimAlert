@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.3] - 2026
+### Versión en progreso
+
 ## [1.0.2] - 2026-11-30
 
 ### Agregado
