@@ -55,7 +55,7 @@ export default function UserMenu() {
                             closePanel();
                         }).catch(() => {
                             showMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.', {
-                                type: 'inline', color: 'red', title: 'Sesión',
+                                type: 'float', color: 'red', title: 'Sesión',
                             });
                         });
                     })}
