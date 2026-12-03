@@ -158,6 +158,9 @@ func LeerDataset(contenido []byte, catalogo []Categoria, zona Zona, ahora time.T
 	}
 
 	categorias := indiceCategorias(catalogo)
+	// El mes actual es el de Tijuana, no el del servidor (en UTC ya es el mes
+	// siguiente desde las 16:00 o 17:00 del último día).
+	ahora = ahora.In(zonaTijuana)
 	limite := time.Date(ahora.Year(), ahora.Month(), 1, 0, 0, 0, 0, time.UTC)
 	var (
 		validas []FilaDataset
