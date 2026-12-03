@@ -51,6 +51,19 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		}
 	})
 
+	t.Run("parte local entre comillas", func(t *testing.T) {
+		// Registro y login guardan el email tal cual (solo normalizado), con
+		// comillas; la búsqueda debe usar la misma llave.
+		st := &fakeUserStore{}
+
+		if _, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), ` "John"@X.com `); err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if want := `"john"@x.com`; st.gotEmail != want {
+			t.Errorf("store recibió %q, quería %q", st.gotEmail, want)
+		}
+	})
+
 	t.Run("sin usuario", func(t *testing.T) {
 		st := &fakeUserStore{err: pgx.ErrNoRows}
 
@@ -60,7 +73,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		}
 	})
 
-	for _, in := range []string{"foo", "", "   ", "Ana <a@b.com>"} {
+	for _, in := range []string{"foo", "", "   ", "Ana <a@b.com>", "<a@b.com>"} {
 		t.Run("inválido "+in, func(t *testing.T) {
 			st := &fakeUserStore{}
 
