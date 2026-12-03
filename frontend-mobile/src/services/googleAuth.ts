@@ -61,7 +61,11 @@ export async function pedirIdTokenGoogle(): Promise<string | null> {
         throw new ErrorGoogle('sin-play-services', 'Este teléfono no tiene los servicios de Google Play.');
       }
     }
-    throw new ErrorGoogle('fallo', error instanceof Error ? error.message : String(error));
+    // El detalle (p. ej. DEVELOPER_ERROR por un SHA-1 sin registrar) solo va al log: no le sirve al usuario.
+    const codigo = isErrorWithCode(error) ? error.code : 'sin código';
+    const mensaje = error instanceof Error ? error.message : String(error);
+    console.warn(`[google] falló el inicio de sesión (${codigo}): ${mensaje}`);
+    throw new ErrorGoogle('fallo', mensaje);
   }
 }
 
