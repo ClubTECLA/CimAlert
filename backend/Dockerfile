@@ -11,7 +11,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 # Etapa 2: imagen final, mínima
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=builder /bin/api /bin/api
 EXPOSE 8080
+RUN adduser -D -u 10001 api
+USER api
 ENTRYPOINT ["/bin/api"]

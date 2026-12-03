@@ -13,6 +13,8 @@ RUN pnpm install --filter @cimalert/frontend-web... --frozen-lockfile
 FROM base AS build
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
+ARG VITE_GOOGLE_CLIENT_ID
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 COPY --from=deps /app /app
 COPY shared ./shared
 COPY frontend-web ./frontend-web
@@ -20,6 +22,7 @@ RUN pnpm --filter @cimalert/frontend-web build
 
 # --- Etapa 3: imagen final ---
 FROM nginx:alpine
+RUN apk upgrade --no-cache
 COPY --from=build /app/frontend-web/dist /usr/share/nginx/html
 COPY frontend-web/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
