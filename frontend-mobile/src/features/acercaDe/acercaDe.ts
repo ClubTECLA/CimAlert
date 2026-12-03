@@ -16,7 +16,7 @@ export const INFO_ACERCA_DE: InfoAcercaDe = {
     'Alan Torres Cardona',
     'Diego Sebastián Peralta Martínez',
     'Diego Andrey López Camal',
-    'Juan Daniel Gonzales Reyes',
+    'Juan Daniel González Reyes',
     'Bruce Ángel Cervantes Sandoval',
     'André Arturo González Zamora',
     'José Antonio Acosta Libreros',
