@@ -108,6 +108,7 @@ func TestLeerDataset_RechazaFilasInvalidas(t *testing.T) {
 		{"El Escondido", 32.36, -116.95, time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC), "Otro", 0, nil},
 		{"Fuera", 95.0, -117.05, time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), "Árbol", 1.5, -1},
 		{"San Diego", 32.7157, -117.1611, time.Date(2023, 2, 1, 0, 0, 0, 0, time.UTC), "Inundación", 0, nil},
+		{"Centro · Playas", 32.37, -117.05, time.Date(2023, 2, 1, 0, 0, 0, 0, time.UTC), "Inundación", 0, nil},
 	})
 
 	_, err := LeerDataset(contenido, catalogoPrueba, zonaPrueba, ahoraPrueba)
@@ -124,6 +125,8 @@ func TestLeerDataset_RechazaFilasInvalidas(t *testing.T) {
 		{5, ColFallecidos, "los fallecidos deben ser un número entero de 0 o más"},
 		// Las dos coordenadas son válidas, pero la pareja cae fuera de la zona.
 		{6, "", "la ubicación está fuera de la zona permitida (Baja California)"},
+		// La vista sacaría solo "Centro" de la dirección " · Centro · Playas".
+		{7, ColColonia, `la colonia no puede contener " · "`},
 	}
 	if !reflect.DeepEqual(inv.Errores, want) || inv.Total != len(want) {
 		t.Errorf("errores = %+v (total %d)\nquería %+v", inv.Errores, inv.Total, want)

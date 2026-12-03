@@ -198,9 +198,15 @@ func LeerDataset(contenido []byte, catalogo []Categoria, zona Zona, ahora time.T
 		antes := total
 
 		if v := texto(ColColonia); v != "" {
-			if utf8.RuneCountInString(v) > maxColoniaRunas {
+			switch {
+			case utf8.RuneCountInString(v) > maxColoniaRunas:
 				agregar(ErrorFila{fc.num, ColColonia, fmt.Sprintf("la colonia tiene más de %d caracteres", maxColoniaRunas)})
-			} else {
+			case strings.Contains(v, SeparadorColonia):
+				// Se guarda en reporte.direccion después de SeparadorColonia, y
+				// la vista toma solo lo que hay entre el primero y el segundo:
+				// "A · B" quedaría como "A" sin avisar.
+				agregar(ErrorFila{fc.num, ColColonia, fmt.Sprintf("la colonia no puede contener %q", SeparadorColonia)})
+			default:
 				f.Colonia = &v
 			}
 		}

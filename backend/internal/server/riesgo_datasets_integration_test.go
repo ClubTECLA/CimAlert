@@ -70,11 +70,13 @@ func TestDatasetsHistoricos(t *testing.T) {
 		";32,4499;-116,9003;12/2010;" + cat + ";;\n" +
 		"Lejos;32,5300;-117,0300;09/2026;" + cat + ";160;\n"
 
-	var d httpapi.DatasetHistorico
+	// El dataset se importa aquí y no dentro de un subtest: los demás lo usan,
+	// y con -run se puede correr uno solo (p. ej. TestDatasetsHistoricos/exportar).
+	d := decode[httpapi.DatasetHistorico](t, admin.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo)))
+
 	t.Run("importar", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		d = decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo)))
 		suma := sha256.Sum256([]byte(archivo))
 		if d.Sha256 != hex.EncodeToString(suma[:]) || d.Reportes != 6 {
 			t.Errorf("dataset = %+v", d)
