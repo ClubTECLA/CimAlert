@@ -467,3 +467,21 @@ func TestLeerDataset_CategoriaAmbigua(t *testing.T) {
 		t.Errorf("errores = %+v\nquería %+v", inv.Errores, want)
 	}
 }
+
+// El límite de "mes actual" es el de Tijuana: el 30 de noviembre a las 17:00 en
+// Tijuana ya es 1 de diciembre en UTC, y diciembre todavía es un mes futuro.
+func TestLeerDataset_MesActualEnTijuana(t *testing.T) {
+	contenido := []byte("Latitud,Longitud,Fecha,Categoria\n32.37,-117.05,2026-12,Inundación\n")
+
+	finDeNoviembre := time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC) // 30/11 17:00 en Tijuana
+	_, err := LeerDataset(contenido, catalogoPrueba, zonaPrueba, finDeNoviembre)
+	var inv *FilasInvalidasError
+	if !errors.As(err, &inv) || len(inv.Errores) != 1 || inv.Errores[0].Mensaje != "la fecha es posterior al mes actual" {
+		t.Errorf("30/11 en Tijuana: err = %v, quería la fecha posterior al mes actual", err)
+	}
+
+	inicioDeDiciembre := time.Date(2026, 12, 1, 8, 30, 0, 0, time.UTC) // 1/12 00:30 en Tijuana
+	if _, err := LeerDataset(contenido, catalogoPrueba, zonaPrueba, inicioDeDiciembre); err != nil {
+		t.Errorf("1/12 en Tijuana: err = %v", err)
+	}
+}

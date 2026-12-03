@@ -267,7 +267,7 @@ conteo con fórmulas a un lado se importa igual).
 | Columna | Obligatoria | Qué acepta |
 |---|---|---|
 | Latitud, Longitud | Sí | Número (punto o coma decimal), -90 a 90 y -180 a 180. El punto debe caer dentro de la zona permitida, la misma que para crear reportes (`REPORTE_POLIGONO`, por defecto Baja California); si no, el error va con la columna vacía, porque el problema es la pareja (suele ser la longitud sin el signo menos o un punto de otro estado) |
-| Mes/año del Incidente (o Fecha) | Sí | Fecha de Excel, `AAAA-MM`, `AAAA-MM-DD`, `MM/AAAA` o `DD/MM/AAAA`; desde 1900 y no posterior al mes actual. Solo se guarda el mes |
+| Mes/año del Incidente (o Fecha) | Sí | Fecha de Excel, `AAAA-MM`, `AAAA-MM-DD`, `MM/AAAA` o `DD/MM/AAAA`; desde 1900 y no posterior al mes actual en Tijuana (no el del servidor, que está en UTC). Solo se guarda el mes |
 | Categoria | Sí | Una categoría del catálogo, por nombre o etiqueta ("Inundación", "inundacion", "INUNDACION"). "Derrumbe" cuenta como deslave. Si el texto coincide con dos categorías (la etiqueta no es única en la base), la fila se rechaza |
 | Colonia | No | Texto, hasta 200 caracteres, sin `" · "` (es el separador de calle y colonia en la dirección del reporte); vacía = sin colonia |
 | Personas afectadas (total), Fallecidos | No | Entero de 0 a 1,000,000; 0 es un dato y vacío = sin dato. Fallecidos se valida pero no se guarda |
