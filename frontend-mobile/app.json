@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "scheme": "cimalert",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/CimAlert.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,

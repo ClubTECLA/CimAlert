@@ -14,6 +14,7 @@ import { env } from '@/lib/env';
  * SHA-1 del certificado con que se firma la app; si no, Google responde DEVELOPER_ERROR.
  */
 export const GOOGLE_WEB_CLIENT_ID = env.googleWebClientId;
+export const GOOGLE_IOS_CLIENT_ID = env.googleIosClientId;
 
 export const isGoogleAuthConfigured = GOOGLE_WEB_CLIENT_ID.length > 0;
 
@@ -32,7 +33,10 @@ export class ErrorGoogle extends Error {
 let configurado = false;
 function configurar() {
   if (configurado) return;
-  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  GoogleSignin.configure({ 
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
+   });
   configurado = true;
 }
 
