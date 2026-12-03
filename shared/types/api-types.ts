@@ -409,6 +409,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Busca un usuario por su correo. La búsqueda ignora mayúsculas y espacios alrededor. Solo los administradores pueden consultarla. */
+        get: operations["buscarUsuarioPorCorreo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -640,6 +657,7 @@ export interface components {
         CrearIncidenteRequest: components["schemas"]["crear_incidente_request"];
         ActualizarIncidenteRequest: components["schemas"]["actualizar_incidente_request"];
         UsuarioResumen: components["schemas"]["usuario_resumen"];
+        UsuarioCorreo: components["schemas"]["usuario_correo"];
         Rol: components["schemas"]["rol"];
         TiposCentro: components["schemas"]["tipos_centro"];
         CrearTipoCentroRequest: components["schemas"]["crear_tipo_centro_request"];
@@ -952,6 +970,14 @@ export interface components {
             email: string | null;
             rol_name: string;
             reportes_count: number;
+        };
+        /** @description Usuario encontrado por su correo. */
+        usuario_correo: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** Format: email */
+            email: string;
         };
         rol: {
             id: number;
@@ -2839,6 +2865,74 @@ export interface operations {
             };
             /** @description El usuario no tiene rol de administrador */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    buscarUsuarioPorCorreo: {
+        parameters: {
+            query: {
+                /** @description Email del usuario a buscar */
+                email: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario encontrado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["usuario_correo"];
+                };
+            };
+            /** @description Falta el email o no es válido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No hay un usuario con ese email */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

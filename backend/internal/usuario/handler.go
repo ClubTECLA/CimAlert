@@ -65,6 +65,26 @@ func (h *Handler) ListarUsuarios(ctx context.Context, request httpapi.ListarUsua
 	return httpapi.ListarUsuarios200JSONResponse(usuarioResumenes), nil
 }
 
+// toUsuarioCorreo convierte el usuario encontrado por correo. u.Email no es
+// nil: WHERE email = $1 nunca coincide con un email NULL.
+func toUsuarioCorreo(u sqlc.User) httpapi.UsuarioCorreo {
+	return httpapi.UsuarioCorreo{
+		Id:       u.ID,
+		Username: u.Username,
+		Email:    openapi_types.Email(*u.Email),
+	}
+}
+
+// BuscarUsuarioPorCorreo responde id, username y email del usuario con ese
+// correo. Los errores van a ReglasHTTP: email inválido 400, sin usuario 404.
+func (h *Handler) BuscarUsuarioPorCorreo(ctx context.Context, request httpapi.BuscarUsuarioPorCorreoRequestObject) (httpapi.BuscarUsuarioPorCorreoResponseObject, error) {
+	u, err := h.svc.BuscarUsuarioPorCorreo(ctx, string(request.Params.Email))
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.BuscarUsuarioPorCorreo200JSONResponse(toUsuarioCorreo(u)), nil
+}
+
 // ListarRoles obtiene el catálogo de roles para administradores.
 func (h *Handler) ListarRoles(ctx context.Context, request httpapi.ListarRolesRequestObject) (httpapi.ListarRolesResponseObject, error) {
 	roles, err := h.svc.ListarRoles(ctx)

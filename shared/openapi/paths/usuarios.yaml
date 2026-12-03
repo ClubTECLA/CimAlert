@@ -33,6 +33,59 @@ coleccionUsuarios:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+buscarUsuarioPorCorreo:
+  get:
+    operationId: buscarUsuarioPorCorreo
+    description: Busca un usuario por su correo. La búsqueda ignora mayúsculas y espacios alrededor. Solo los administradores pueden consultarla.
+    tags: [Usuarios]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: email
+        in: query
+        required: true
+        description: Email del usuario a buscar
+        schema:
+          type: string
+          format: email
+    responses:
+      '200':
+        description: Usuario encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioCorreo'
+      '400':
+        description: Falta el email o no es válido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: No hay un usuario con ese email
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 coleccionRoles:
   get:
     operationId: listarRoles
@@ -74,5 +127,7 @@ components:
       $ref: '../schemas/roles/rol.yaml'
     UsuarioResumen:
       $ref: '../schemas/users/usuario_resumen.yaml'
+    UsuarioCorreo:
+      $ref: '../schemas/users/usuario_correo.yaml'
     ErrorResponse:
       $ref: '../schemas/error_response.yaml'
