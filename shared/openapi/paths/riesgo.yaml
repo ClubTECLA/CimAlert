@@ -86,7 +86,7 @@ obtenerResumenRiesgo:
 datasetsHistoricos:
   get:
     operationId: listarDatasetsHistoricos
-    description: Datasets históricos importados, del más reciente al más antiguo.
+    description: Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno.
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     responses:
@@ -113,8 +113,9 @@ datasetsHistoricos:
   post:
     operationId: importarDatasetHistorico
     description: >-
-      Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest). Valida todas las
-      filas antes de guardar: si alguna es inválida no importa nada y responde 422 con los errores por fila. La
+      Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest): cada fila se
+      guarda como un reporte histórico y oficial. Valida todas las filas antes de guardar: si alguna es inválida no
+      importa nada y responde 422 con los errores por fila. La
       categoría se busca en el catálogo por nombre o etiqueta, sin importar mayúsculas ni acentos ("Derrumbe" cuenta
       como deslave). El mismo archivo no se puede importar dos veces. Queda en el historial
       (riesgo.importar_dataset). El body es de máximo 1 MiB.
@@ -173,21 +174,23 @@ datasetsHistoricos:
 datasetHistoricoPorId:
   delete:
     operationId: eliminarDatasetHistorico
-    description: Borra el dataset y todos sus incidentes. Queda en el historial (riesgo.eliminar_dataset).
+    description: >-
+      Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset).
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     parameters:
-      - name: datasetId
+      - name: sha256
         in: path
         required: true
+        description: SHA-256 del archivo, como lo da listarDatasetsHistoricos.
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9a-f]{64}$'
     responses:
       '204':
         description: Dataset borrado
       '400':
-        description: ID de dataset inválido (no es un UUID)
+        description: sha256 inválido (no son 64 caracteres hexadecimales en minúscula)
         content:
           application/json:
             schema:
@@ -215,13 +218,14 @@ exportarRiesgo:
   get:
     operationId: exportarRiesgo
     description: >-
-      Descarga los incidentes históricos (reportes marcados como históricos y filas de los datasets) con el mismo
-      filtro que el resumen. Las columnas son las del formato de importación más Origen (reporte o dataset) y
-      Dataset, así que el archivo se puede volver a importar (las dos últimas se ignoran al importar). El CSV va en
+      Descarga los reportes históricos (los de la app marcados como históricos y los importados de un dataset) con
+      el mismo filtro que el resumen. Las columnas son las del formato de importación, sin Personas afectadas ni
+      Fallecidos (los reportes de la app no los tienen), más Origen (Reporte o Importado) y Dataset (sha256 del archivo
+      si es importado), así que el archivo se puede volver a importar (las dos últimas se ignoran al importar). El CSV va en
       UTF-8 con BOM para que Excel respete los acentos, y un texto que empieza con =, +, - o @ lleva ' adelante para
       que no se tome como fórmula (al importar se quita). Volver a importarlo sigue los límites de la importación
       (50,000 filas y 1 MiB; una exportación más grande se parte por periodo o categoría) y se suma a lo que ya hay:
-      si los datasets originales siguen cargados, sus filas quedan duplicadas. Solo lectura: no registra nada en el
+      si los datasets originales siguen cargados, sus reportes quedan duplicados. Solo lectura: no registra nada en el
       historial.
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]

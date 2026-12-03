@@ -335,23 +335,23 @@ func TestExportarSeVuelveAImportar(t *testing.T) {
 	}
 	exportadas := []FilaExportada{
 		{Colonia: "Centro, Playas", Latitude: 32.3465962005551, Longitude: -117.06138074398, Fecha: tijuana(1998, 2),
-			Categoria: "Inundación", PersonasAfectadas: ptr(21), Origen: "dataset", Dataset: "Lluvias"},
+			Categoria: "Inundación", Origen: "Importado", Dataset: strings.Repeat("a", 64)},
 		{Colonia: "", Latitude: 32.5149, Longitude: -117.0382, Fecha: time.Date(2026, 3, 15, 23, 30, 0, 0, time.UTC),
-			Categoria: "Socavón", Origen: "reporte"},
+			Categoria: "Socavón", Origen: "Reporte"},
 		// Una dirección que Excel tomaría como fórmula, y un reporte de las
 		// 00:30 del 1 de junio en Tijuana (horario de verano, UTC-7): con una
 		// zona fija de UTC-8 saldría el 31 de mayo.
 		{Colonia: `=HYPERLINK("http://x","clic")`, Latitude: 32.5149, Longitude: -117.0382,
-			Fecha: time.Date(2026, 6, 1, 7, 30, 0, 0, time.UTC), Categoria: "Inundación", Origen: "dataset", Dataset: "-Lluvias"},
+			Fecha: time.Date(2026, 6, 1, 7, 30, 0, 0, time.UTC), Categoria: "Inundación", Origen: "Importado", Dataset: "-Lluvias"},
 		// Textos que ya empiezan con ' o con un carácter de fórmula: el CSV
 		// los distingue de la protección y el .xlsx no los toca.
-		{Colonia: "-Norte", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "reporte"},
-		{Colonia: "'-Norte", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "reporte"},
-		{Colonia: "'Apóstrofo", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "reporte"},
+		{Colonia: "-Norte", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "Reporte"},
+		{Colonia: "'-Norte", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "Reporte"},
+		{Colonia: "'Apóstrofo", Latitude: 32.5149, Longitude: -117.0382, Fecha: tijuana(2020, 1), Categoria: "Socavón", Origen: "Reporte"},
 	}
 	want := []FilaDataset{
 		{Fila: 2, IncidenteID: 6, Colonia: ptr("Centro, Playas"), Fecha: time.Date(1998, 2, 1, 0, 0, 0, 0, time.UTC),
-			Latitude: 32.3465962005551, Longitude: -117.06138074398, PersonasAfectadas: ptr(21)},
+			Latitude: 32.3465962005551, Longitude: -117.06138074398},
 		{Fila: 3, IncidenteID: 2, Fecha: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), Latitude: 32.5149, Longitude: -117.0382},
 		{Fila: 4, IncidenteID: 6, Colonia: ptr(`=HYPERLINK("http://x","clic")`), Fecha: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC),
 			Latitude: 32.5149, Longitude: -117.0382},
@@ -391,29 +391,14 @@ func TestNormalizar(t *testing.T) {
 	}
 }
 
-func TestNombreDataset(t *testing.T) {
-	if got := NombreDataset("  Lluvias 2023 ", "a.xlsx"); got != "Lluvias 2023" {
-		t.Errorf("con nombre: %q", got)
-	}
-	if got := NombreDataset("", "a.xlsx"); got != "a.xlsx" {
-		t.Errorf("sin nombre: %q", got)
-	}
-	if got := NombreDataset("", ""); got != "Dataset sin nombre" {
-		t.Errorf("sin nada: %q", got)
-	}
-	if got := NombreDataset(strings.Repeat("ñ", 250), ""); len([]rune(got)) != 200 {
-		t.Errorf("largo: %d runas", len([]rune(got)))
-	}
-}
-
 func TestEscribirCSV_TextoQueSeriaFormula(t *testing.T) {
 	contenido, err := EscribirCSV([]FilaExportada{{Colonia: "=1+1", Categoria: "@SUMA", Dataset: "'-x", Latitude: 32.5, Longitude: -117.05,
-		Fecha: time.Date(2023, 1, 1, 20, 0, 0, 0, time.UTC), Origen: "dataset"}})
+		Fecha: time.Date(2023, 1, 1, 20, 0, 0, 0, time.UTC), Origen: "Importado"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Las coordenadas negativas no se tocan: son números, no texto.
-	if got := strings.Split(string(contenido), "\n")[1]; got != "'=1+1,32.5,-117.05,2023-01-01,'@SUMA,,,dataset,''-x" {
+	if got := strings.Split(string(contenido), "\n")[1]; got != "'=1+1,32.5,-117.05,2023-01-01,'@SUMA,Importado,''-x" {
 		t.Errorf("fila = %q", got)
 	}
 	for _, c := range []struct{ entra, sale string }{

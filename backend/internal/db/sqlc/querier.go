@@ -14,6 +14,10 @@ import (
 type Querier interface {
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
+	// Serializa las importaciones del mismo archivo hasta el fin de la
+	// transacción: sha256 no es único (un renglón por reporte), así que sin esto
+	// dos importaciones simultáneas del mismo archivo pasarían las dos.
+	BloquearDataset(ctx context.Context, sha256 string) error
 	// Sin filtrar por expires_at: un PIN verificado puede haber expirado y
 	// tener todavía un token de reset vivo, que también hay que cancelar.
 	CancelPINByUserID(ctx context.Context, userID uuid.UUID) error
@@ -25,19 +29,24 @@ type Querier interface {
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
-	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) (DatasetHistorico, error)
+	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
 	CreateGoogleAuthProvider(ctx context.Context, arg CreateGoogleAuthProviderParams) error
 	CreateHistorialEvento(ctx context.Context, arg CreateHistorialEventoParams) error
 	CreateIncidente(ctx context.Context, arg CreateIncidenteParams) (Incidente, error)
-	CreateIncidentesHistoricos(ctx context.Context, arg []CreateIncidentesHistoricosParams) (int64, error)
 	// Se inserta junto con el usuario dentro de la misma transacción, para que
 	// nunca quede un usuario sin forma de autenticarse ni un auth_provider
 	// sin padre.
 	CreateLocalAuthProvider(ctx context.Context, userID uuid.UUID) error
 	CreateLocation(ctx context.Context, arg CreateLocationParams) (Location, error)
+	// El trigger trg_update_puntos_origen crea el puntos_origen de cada reporte.
+	CreateLocationsHistoricas(ctx context.Context, arg CreateLocationsHistoricasParams) error
 	CreateMultimedia(ctx context.Context, arg CreateMultimediaParams) (Multimedia, error)
 	CreatePIN(ctx context.Context, arg CreatePINParams) error
 	CreateReporte(ctx context.Context, arg CreateReporteParams) (Reporte, error)
+	// Una fila por reporte, en una sola sentencia. Los ids los genera Go para
+	// enlazar después location y dataset_historico sin depender del orden de
+	// RETURNING. direccion '' = sin colonia (text[] no lleva NULL en sqlc).
+	CreateReportesHistoricos(ctx context.Context, arg CreateReportesHistoricosParams) error
 	// Las fechas vienen del reloj de la API, como password_changed_at.
 	CreateSesion(ctx context.Context, arg CreateSesionParams) error
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
@@ -48,8 +57,10 @@ type Querier interface {
 	CreateTipoCentro(ctx context.Context, nombre string) (TiposCentro, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserReporte(ctx context.Context, arg CreateUserReporteParams) (UsersReport, error)
-	// Sus filas se borran con él (ON DELETE CASCADE).
-	DeleteDatasetHistorico(ctx context.Context, id uuid.UUID) (DatasetHistorico, error)
+	// Borra los reportes del archivo en una sola sentencia; su location,
+	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
+	// CASCADE). 0 filas = no existe.
+	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteMultimediaPorPaths(ctx context.Context, paths []string) (int64, error)
 	// Elimina el reporte; ON DELETE CASCADE borra comentarios, multimedia, tags,
@@ -65,6 +76,7 @@ type Querier interface {
 	DeleteUsedOrExpiredPINByUserID(ctx context.Context, userID uuid.UUID) error
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
+	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
 	GetActiveResetByTokenHash(ctx context.Context, resetTokenHash []byte) (GetActiveResetByTokenHashRow, error)
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
@@ -95,9 +107,9 @@ type Querier interface {
 	ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error)
 	// Catálogo para reconocer la categoría de cada fila al importar un dataset.
 	ListCategoriasCatalogo(ctx context.Context) ([]ListCategoriasCatalogoRow, error)
-	// Las consultas del riesgo leen la vista riesgo_historico (migración 004): los
-	// reportes históricos válidos y las filas de los datasets importados, con su
-	// peso. Ver backend/GUIA_RIESGO.md.
+	// Las consultas del riesgo leen la vista reporte_historico_peso (migración
+	// 002): los reportes históricos válidos con su peso, incluidos los importados
+	// de un dataset (migración 004). Ver backend/GUIA_RIESGO.md.
 	//
 	// sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 	// cast explícito; sin él se generaría como interface{}. Los filtros de tipo de
@@ -119,9 +131,12 @@ type Querier interface {
 	ListComentariosByReporteId(ctx context.Context, reporteID uuid.UUID) ([]ListComentariosByReporteIdRow, error)
 	// Barras de "Incidentes por categoría". La suma de total es total_historicos.
 	ListConteoCategorias(ctx context.Context, arg ListConteoCategoriasParams) ([]ListConteoCategoriasRow, error)
-	ListDatasetsHistoricos(ctx context.Context) ([]DatasetHistorico, error)
-	// Lo que se exporta: las dos fuentes, con las columnas del formato de
-	// importación más el origen. Mismo filtro que el resumen.
+	// Un renglón por archivo importado, con cuántos de sus reportes siguen ahí.
+	ListDatasetsHistoricos(ctx context.Context) ([]ListDatasetsHistoricosRow, error)
+	// Lo que se exporta: los reportes históricos con las columnas del formato de
+	// importación (sin personas afectadas ni fallecidos: los reportes de la app no
+	// los tienen) más el origen y el sha256 del archivo si es importado. Mismo
+	// filtro que el resumen.
 	ListExportarHistorico(ctx context.Context, arg ListExportarHistoricoParams) ([]ListExportarHistoricoRow, error)
 	ListHistorialPorEntidad(ctx context.Context, arg ListHistorialPorEntidadParams) ([]Historial, error)
 	// Los inactivos solo se incluyen si se piden (p. ej. para una pantalla de

@@ -95,7 +95,7 @@ paths:
     $ref: './paths/riesgo.yaml#/obtenerResumenRiesgo'
   /riesgo/datasets:
     $ref: './paths/riesgo.yaml#/datasetsHistoricos'
-  /riesgo/datasets/{datasetId}:
+  /riesgo/datasets/{sha256}:
     $ref: './paths/riesgo.yaml#/datasetHistoricoPorId'
   /riesgo/exportar:
     $ref: './paths/riesgo.yaml#/exportarRiesgo'

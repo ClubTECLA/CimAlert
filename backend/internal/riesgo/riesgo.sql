@@ -1,6 +1,6 @@
--- Las consultas del riesgo leen la vista riesgo_historico (migración 004): los
--- reportes históricos válidos y las filas de los datasets importados, con su
--- peso. Ver backend/GUIA_RIESGO.md.
+-- Las consultas del riesgo leen la vista reporte_historico_peso (migración
+-- 002): los reportes históricos válidos con su peso, incluidos los importados
+-- de un dataset (migración 004). Ver backend/GUIA_RIESGO.md.
 --
 -- sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 -- cast explícito; sin él se generaría como interface{}. Los filtros de tipo de
@@ -28,7 +28,7 @@ FROM (
                          sqlc.arg(tamano_celda_m)::float8,
                          sqlc.arg(tamano_celda_m)::float8) AS celda,
            h.peso
-    FROM riesgo_historico h
+    FROM reporte_historico_peso h
     WHERE h.geom && ST_MakeEnvelope(sqlc.arg(min_lng)::float8, sqlc.arg(min_lat)::float8,
                                     sqlc.arg(max_lng)::float8, sqlc.arg(max_lat)::float8, 4326)::geography
     -- && compara cajas e incluye el borde: un área ancha se pide en tramos
@@ -58,7 +58,7 @@ GROUP BY c.celda;
 -- por posición porque sqlc no entiende la notación eps := ...
 WITH puntos AS (
     SELECT h.colonia, h.peso, a_metros(h.geom::geometry) AS g
-    FROM riesgo_historico h
+    FROM reporte_historico_peso h
     WHERE (sqlc.narg(incidente_ids)::int[] IS NULL OR h.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
     AND (sqlc.narg(desde)::timestamptz IS NULL OR h.created_at >= sqlc.narg(desde)::timestamptz)
     AND (sqlc.narg(hasta)::timestamptz IS NULL OR h.created_at <= sqlc.narg(hasta)::timestamptz)
@@ -97,7 +97,7 @@ LIMIT sqlc.arg(limite)::int;
 SELECT h.colonia::text AS colonia,
        count(*)::int AS reportes,
        sum(h.peso)::float8 AS peso
-FROM riesgo_historico h
+FROM reporte_historico_peso h
 WHERE h.colonia IS NOT NULL
 AND (sqlc.narg(incidente_ids)::int[] IS NULL OR h.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
 AND (sqlc.narg(desde)::timestamptz IS NULL OR h.created_at >= sqlc.narg(desde)::timestamptz)
@@ -110,7 +110,7 @@ LIMIT sqlc.arg(limite)::int;
 -- Barras de "Incidentes por categoría". La suma de total es total_historicos.
 SELECT h.incidente_id,
        count(*)::int AS total
-FROM riesgo_historico h
+FROM reporte_historico_peso h
 WHERE (sqlc.narg(incidente_ids)::int[] IS NULL OR h.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
 AND (sqlc.narg(desde)::timestamptz IS NULL OR h.created_at >= sqlc.narg(desde)::timestamptz)
 AND (sqlc.narg(hasta)::timestamptz IS NULL OR h.created_at <= sqlc.narg(hasta)::timestamptz)
@@ -123,42 +123,75 @@ SELECT i.id, i.nombre, i.etiqueta
 FROM incidentes i
 ORDER BY i.id;
 
--- name: CreateDatasetHistorico :one
-INSERT INTO dataset_historico (nombre, archivo, sha256, filas, cargado_por)
-VALUES (sqlc.arg(nombre), sqlc.arg(archivo), sqlc.arg(sha256), sqlc.arg(filas), sqlc.arg(cargado_por))
-RETURNING *;
+-- name: BloquearDataset :exec
+-- Serializa las importaciones del mismo archivo hasta el fin de la
+-- transacción: sha256 no es único (un renglón por reporte), así que sin esto
+-- dos importaciones simultáneas del mismo archivo pasarían las dos.
+SELECT pg_advisory_xact_lock(hashtext(sqlc.arg(sha256)::text));
 
--- name: CreateIncidentesHistoricos :copyfrom
-INSERT INTO incidente_historico (dataset_id, fila, incidente_id, colonia, fecha, latitude, longitude, personas_afectadas, fallecidos)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+-- name: ExisteDataset :one
+SELECT EXISTS (SELECT 1 FROM dataset_historico WHERE sha256 = sqlc.arg(sha256)::text);
+
+-- name: CreateReportesHistoricos :exec
+-- Una fila por reporte, en una sola sentencia. Los ids los genera Go para
+-- enlazar después location y dataset_historico sin depender del orden de
+-- RETURNING. direccion '' = sin colonia (text[] no lleva NULL en sqlc).
+INSERT INTO reporte (id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at)
+SELECT u.id, u.incidente_id, NULLIF(u.direccion, ''), u.avistamientos, true, true, 'Verificado', u.created_at
+FROM (
+    -- Varios unnest en el SELECT avanzan juntos (todos los arreglos miden lo
+    -- mismo); sqlc no reconoce unnest con varios arreglos en el FROM.
+    SELECT unnest(sqlc.arg(ids)::uuid[]) AS id,
+           unnest(sqlc.arg(incidente_ids)::int[]) AS incidente_id,
+           unnest(sqlc.arg(direcciones)::text[]) AS direccion,
+           unnest(sqlc.arg(avistamientos)::int[]) AS avistamientos,
+           unnest(sqlc.arg(fechas)::timestamptz[]) AS created_at
+) u;
+
+-- name: CreateLocationsHistoricas :exec
+-- El trigger trg_update_puntos_origen crea el puntos_origen de cada reporte.
+INSERT INTO location (reporte_id, latitude, longitude, user_id)
+SELECT u.reporte_id, u.latitude, u.longitude, sqlc.arg(user_id)::uuid
+FROM (
+    SELECT unnest(sqlc.arg(reporte_ids)::uuid[]) AS reporte_id,
+           unnest(sqlc.arg(latitudes)::float8[]) AS latitude,
+           unnest(sqlc.arg(longitudes)::float8[]) AS longitude
+) u;
+
+-- name: CreateDatasetHistorico :exec
+INSERT INTO dataset_historico (reporte_id, sha256)
+SELECT unnest(sqlc.arg(reporte_ids)::uuid[]), sqlc.arg(sha256)::text;
 
 -- name: ListDatasetsHistoricos :many
-SELECT d.*
+-- Un renglón por archivo importado, con cuántos de sus reportes siguen ahí.
+SELECT d.sha256, count(*)::int AS reportes
 FROM dataset_historico d
-ORDER BY d.created_at DESC, d.id;
+GROUP BY d.sha256
+ORDER BY d.sha256;
 
--- name: DeleteDatasetHistorico :one
--- Sus filas se borran con él (ON DELETE CASCADE).
-DELETE FROM dataset_historico
-WHERE id = sqlc.arg(id)
-RETURNING *;
+-- name: DeleteDatasetHistorico :execrows
+-- Borra los reportes del archivo en una sola sentencia; su location,
+-- puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
+-- CASCADE). 0 filas = no existe.
+DELETE FROM reporte
+WHERE id IN (SELECT reporte_id FROM dataset_historico WHERE sha256 = sqlc.arg(sha256)::text);
 
 -- name: ListExportarHistorico :many
--- Lo que se exporta: las dos fuentes, con las columnas del formato de
--- importación más el origen. Mismo filtro que el resumen.
-SELECT h.origen,
-       COALESCE(d.nombre, '')::text AS dataset,
+-- Lo que se exporta: los reportes históricos con las columnas del formato de
+-- importación (sin personas afectadas ni fallecidos: los reportes de la app no
+-- los tienen) más el origen y el sha256 del archivo si es importado. Mismo
+-- filtro que el resumen.
+SELECT (CASE WHEN d.reporte_id IS NULL THEN 'Reporte' ELSE 'Importado' END)::text AS origen,
+       COALESCE(d.sha256, '')::text AS dataset,
        COALESCE(h.colonia, '')::text AS colonia,
        ST_Y(h.geom::geometry)::float8 AS latitude,
        ST_X(h.geom::geometry)::float8 AS longitude,
        h.created_at,
-       i.etiqueta::text AS categoria,
-       h.personas_afectadas,
-       h.fallecidos
-FROM riesgo_historico h
+       i.etiqueta::text AS categoria
+FROM reporte_historico_peso h
 JOIN incidentes i ON i.id = h.incidente_id
-LEFT JOIN dataset_historico d ON d.id = h.dataset_id
+LEFT JOIN dataset_historico d ON d.reporte_id = h.reporte_id
 WHERE (sqlc.narg(incidente_ids)::int[] IS NULL OR h.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
 AND (sqlc.narg(desde)::timestamptz IS NULL OR h.created_at >= sqlc.narg(desde)::timestamptz)
 AND (sqlc.narg(hasta)::timestamptz IS NULL OR h.created_at <= sqlc.narg(hasta)::timestamptz)
-ORDER BY h.created_at, h.origen, latitude, longitude;
+ORDER BY h.created_at, origen, latitude, longitude;

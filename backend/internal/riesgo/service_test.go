@@ -3,16 +3,18 @@ package riesgo
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // fakeStore devuelve filas fijas y guarda los parámetros recibidos para
@@ -31,13 +33,13 @@ type fakeStore struct {
 	argCategorias  *sqlc.ListConteoCategoriasParams
 
 	catalogo    []sqlc.ListCategoriasCatalogoRow
-	datasets    []sqlc.DatasetHistorico
+	datasets    []sqlc.ListDatasetsHistoricosRow
 	exportar    []sqlc.ListExportarHistoricoRow
 	errImportar error
 	errEliminar error
 	argImportar *ImportarTxParams
 	argExportar *sqlc.ListExportarHistoricoParams
-	eliminado   uuid.UUID
+	eliminado   string
 
 	// LeerMismaFoto: cuántas veces se abrió, si hay una abierta, cuántas
 	// consultas del resumen corrieron fuera de ella y el error al abrirla.
@@ -91,7 +93,7 @@ func (f *fakeStore) ListCategoriasCatalogo(ctx context.Context) ([]sqlc.ListCate
 	return f.catalogo, f.err
 }
 
-func (f *fakeStore) ListDatasetsHistoricos(ctx context.Context) ([]sqlc.DatasetHistorico, error) {
+func (f *fakeStore) ListDatasetsHistoricos(ctx context.Context) ([]sqlc.ListDatasetsHistoricosRow, error) {
 	return f.datasets, f.err
 }
 
@@ -100,24 +102,23 @@ func (f *fakeStore) ListExportarHistorico(ctx context.Context, arg sqlc.ListExpo
 	return f.exportar, f.err
 }
 
-// ImportarDataset devuelve errImportar si está puesto (como Postgres: un
-// *pgconn.PgError 23505 para un sha256 repetido).
-func (f *fakeStore) ImportarDataset(ctx context.Context, arg ImportarTxParams) (sqlc.DatasetHistorico, error) {
+// ImportarDataset devuelve errImportar si está puesto (como Store:
+// ErrDatasetDuplicado si el sha256 ya está importado).
+func (f *fakeStore) ImportarDataset(ctx context.Context, arg ImportarTxParams) (Dataset, error) {
 	f.argImportar = &arg
 	if f.errImportar != nil {
-		return sqlc.DatasetHistorico{}, f.errImportar
+		return Dataset{}, f.errImportar
 	}
-	actor := arg.ActorID
-	return sqlc.DatasetHistorico{ID: uuid.New(), Nombre: arg.Nombre, Archivo: arg.Archivo, Sha256: arg.Sha256, Filas: len(arg.Filas), CargadoPor: &actor}, nil
+	return Dataset{Sha256: arg.Sha256, Reportes: len(arg.Filas)}, nil
 }
 
-// EliminarDataset devuelve pgx.ErrNoRows si errEliminar lo pide, como DeleteDatasetHistorico.
-func (f *fakeStore) EliminarDataset(ctx context.Context, id, actorID uuid.UUID) error {
-	f.eliminado = id
+// EliminarDataset devuelve pgx.ErrNoRows si errEliminar lo pide, como Store
+// cuando el DELETE no borra nada.
+func (f *fakeStore) EliminarDataset(ctx context.Context, sha256 string, actorID uuid.UUID) error {
+	f.eliminado = sha256
 	return f.errEliminar
 }
 
-var errUnique = &pgconn.PgError{Code: "23505"}
 var areaTijuana = Area{MinLat: 32.4, MaxLat: 32.6, MinLng: -117.2, MaxLng: -116.8}
 
 func fecha(s string) *time.Time {
@@ -486,15 +487,16 @@ func TestService_ImportarDataset(t *testing.T) {
 	s := NewService(f, zonaPrueba)
 	actor := uuid.New()
 
-	d, err := s.ImportarDataset(context.Background(), actor, "", "lluvias.csv", []byte(csvValido))
+	d, err := s.ImportarDataset(context.Background(), actor, "lluvias.csv", []byte(csvValido))
 	if err != nil {
 		t.Fatalf("ImportarDataset: %v", err)
 	}
-	if d.Nombre != "lluvias.csv" || d.Archivo != "lluvias.csv" || d.Filas != 1 || d.CargadoPor == nil || *d.CargadoPor != actor {
+	suma := sha256.Sum256([]byte(csvValido))
+	if d.Sha256 != hex.EncodeToString(suma[:]) || d.Reportes != 1 {
 		t.Errorf("dataset = %+v", d)
 	}
 	arg := f.argImportar
-	if arg.ActorID != actor || len(arg.Sha256) != 64 || len(arg.Filas) != 1 || arg.Filas[0].IncidenteID != 6 {
+	if arg.ActorID != actor || arg.Sha256 != d.Sha256 || arg.Archivo != "lluvias.csv" || len(arg.Filas) != 1 || arg.Filas[0].IncidenteID != 6 {
 		t.Errorf("parámetros = %+v", arg)
 	}
 }
@@ -502,13 +504,13 @@ func TestService_ImportarDataset(t *testing.T) {
 func TestService_ImportarDataset_Errores(t *testing.T) {
 	ctx := context.Background()
 
-	dup := NewService(&fakeStore{catalogo: catalogoSQL, errImportar: errUnique}, zonaPrueba)
-	if _, err := dup.ImportarDataset(ctx, uuid.New(), "", "a.csv", []byte(csvValido)); !errors.Is(err, ErrDatasetDuplicado) {
+	dup := NewService(&fakeStore{catalogo: catalogoSQL, errImportar: ErrDatasetDuplicado}, zonaPrueba)
+	if _, err := dup.ImportarDataset(ctx, uuid.New(), "a.csv", []byte(csvValido)); !errors.Is(err, ErrDatasetDuplicado) {
 		t.Errorf("sha256 repetido: err = %v, quería ErrDatasetDuplicado", err)
 	}
 
 	f := &fakeStore{catalogo: catalogoSQL}
-	_, err := NewService(f, zonaPrueba).ImportarDataset(ctx, uuid.New(), "", "a.csv", []byte("Latitud,Longitud,Fecha,Categoria\n32,-117,2023-01,Otro\n"))
+	_, err := NewService(f, zonaPrueba).ImportarDataset(ctx, uuid.New(), "a.csv", []byte("Latitud,Longitud,Fecha,Categoria\n32,-117,2023-01,Otro\n"))
 	var inv *FilasInvalidasError
 	if !errors.As(err, &inv) || inv.Total != 1 {
 		t.Errorf("fila inválida: err = %v, quería *FilasInvalidasError", err)
@@ -517,14 +519,14 @@ func TestService_ImportarDataset_Errores(t *testing.T) {
 		t.Error("con filas inválidas no debe guardar nada")
 	}
 
-	if _, err := NewService(&fakeStore{catalogo: catalogoSQL}, zonaPrueba).ImportarDataset(ctx, uuid.New(), "", "a.csv", []byte("hola")); !errors.Is(err, ErrFormatoInvalido) {
+	if _, err := NewService(&fakeStore{catalogo: catalogoSQL}, zonaPrueba).ImportarDataset(ctx, uuid.New(), "a.csv", []byte("hola")); !errors.Is(err, ErrFormatoInvalido) {
 		t.Errorf("sin encabezados: err = %v, quería ErrFormatoInvalido", err)
 	}
 }
 
 func TestService_EliminarDataset(t *testing.T) {
 	ctx := context.Background()
-	id := uuid.New()
+	id := strings.Repeat("ab", 32)
 	f := &fakeStore{}
 	if err := NewService(f, zonaPrueba).EliminarDataset(ctx, id, uuid.New()); err != nil || f.eliminado != id {
 		t.Errorf("err = %v, eliminado = %v", err, f.eliminado)
@@ -536,8 +538,8 @@ func TestService_EliminarDataset(t *testing.T) {
 
 func TestService_Exportar(t *testing.T) {
 	f := &fakeStore{exportar: []sqlc.ListExportarHistoricoRow{{
-		Origen: "dataset", Dataset: "Lluvias", Colonia: "Popotla", Latitude: 32.29, Longitude: -117.04,
-		CreatedAt: time.Date(2023, 8, 1, 19, 0, 0, 0, time.UTC), Categoria: "Inundación", PersonasAfectadas: ptr(21),
+		Origen: "Importado", Dataset: "abc123", Colonia: "Popotla", Latitude: 32.29, Longitude: -117.04,
+		CreatedAt: time.Date(2023, 8, 1, 19, 0, 0, 0, time.UTC), Categoria: "Inundación",
 	}}}
 	s := NewService(f, zonaPrueba)
 	s.ahora = func() time.Time { return time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC) }
@@ -547,8 +549,8 @@ func TestService_Exportar(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Exportar: %v", err)
 	}
-	want := "\xEF\xBB\xBFColonia,Latitud,Longitud,Mes/año del Incidente,Categoria,Personas afectadas (total),Fallecidos,Origen,Dataset\n" +
-		"Popotla,32.29,-117.04,2023-08-01,Inundación,21,,dataset,Lluvias\n"
+	want := "\xEF\xBB\xBFColonia,Latitud,Longitud,Mes/año del Incidente,Categoria,Origen,Dataset\n" +
+		"Popotla,32.29,-117.04,2023-08-01,Inundación,Importado,abc123\n"
 	if a.Nombre != "riesgo-historico-2026-11-19.csv" || a.ContentType != "text/csv" || string(a.Contenido) != want {
 		t.Errorf("archivo = %s %s\n%q", a.Nombre, a.ContentType, a.Contenido)
 	}
@@ -563,5 +565,27 @@ func TestService_Exportar(t *testing.T) {
 
 	if _, err := s.Exportar(context.Background(), Filtro{Desde: fecha("2026-02-01T00:00:00Z"), Hasta: fecha("2026-01-01T00:00:00Z")}, FormatoCSV); !errors.Is(err, ErrPeriodoInvalido) {
 		t.Errorf("periodo invertido: err = %v", err)
+	}
+}
+
+func TestReporteDeFila(t *testing.T) {
+	// Fila con colonia y personas: la colonia va después del separador (sin
+	// calle) y el mes se conserva en UTC (mediodía en Tijuana).
+	r := ReporteDeFila(FilaDataset{Colonia: ptr("Popotla"), PersonasAfectadas: ptr(21), Fecha: time.Date(2023, 8, 1, 0, 0, 0, 0, time.UTC)})
+	if r.Direccion != " · Popotla" || r.Avistamientos != 21 {
+		t.Errorf("reporte = %+v", r)
+	}
+	if got := r.CreatedAt.UTC(); got != time.Date(2023, 8, 1, 19, 0, 0, 0, time.UTC) {
+		t.Errorf("created_at = %v", got)
+	}
+	// La vista saca la colonia con split_part(direccion, ' · ', 2).
+	if partes := strings.SplitN(r.Direccion, SeparadorColonia, 3); len(partes) != 2 || partes[1] != "Popotla" {
+		t.Errorf("split = %q", partes)
+	}
+
+	// Sin colonia ni personas: dirección vacía (NULL en la base) y 0 avistamientos.
+	r = ReporteDeFila(FilaDataset{Fecha: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC)})
+	if r.Direccion != "" || r.Avistamientos != 0 || r.CreatedAt.UTC().Month() != time.December {
+		t.Errorf("reporte = %+v", r)
 	}
 }

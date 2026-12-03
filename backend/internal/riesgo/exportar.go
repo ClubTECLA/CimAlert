@@ -27,9 +27,11 @@ const (
 	ColDataset = "Dataset"
 )
 
-// columnasExportadas: las del formato de importación, en su orden, más el origen.
+// columnasExportadas: las del formato de importación, en su orden, más el
+// origen. Sin Personas afectadas ni Fallecidos: los reportes de la app no
+// traen esos datos (al importar son opcionales).
 var columnasExportadas = []string{
-	ColColonia, ColLatitud, ColLongitud, ColFecha, ColCategoria, ColPersonas, ColFallecidos, ColOrigen, ColDataset,
+	ColColonia, ColLatitud, ColLongitud, ColFecha, ColCategoria, ColOrigen, ColDataset,
 }
 
 // zonaTijuana para escribir la fecha del incidente en hora local. Con una
@@ -43,17 +45,15 @@ var zonaTijuana = func() *time.Location {
 	return loc
 }()
 
-// FilaExportada es un incidente histórico de cualquiera de las dos fuentes.
+// FilaExportada es un reporte histórico, de la app o importado.
 type FilaExportada struct {
-	Colonia           string
-	Latitude          float64
-	Longitude         float64
-	Fecha             time.Time
-	Categoria         string
-	PersonasAfectadas *int
-	Fallecidos        *int
-	Origen            string // "reporte" o "dataset"
-	Dataset           string // vacío si es un reporte
+	Colonia   string
+	Latitude  float64
+	Longitude float64
+	Fecha     time.Time
+	Categoria string
+	Origen    string // "Reporte" o "Importado"
+	Dataset   string // sha256 del archivo; vacío si es un reporte de la app
 }
 
 // Archivo exportado.
@@ -79,8 +79,6 @@ func EscribirCSV(filas []FilaExportada) ([]byte, error) {
 			strconv.FormatFloat(f.Longitude, 'f', -1, 64),
 			f.Fecha.In(zonaTijuana).Format("2006-01-02"),
 			textoSeguro(f.Categoria),
-			conteoTexto(f.PersonasAfectadas),
-			conteoTexto(f.Fallecidos),
 			f.Origen,
 			textoSeguro(f.Dataset),
 		}); err != nil {
@@ -131,8 +129,6 @@ func EscribirXLSX(filas []FilaExportada) ([]byte, error) {
 			fila.Longitude,
 			excelize.Cell{StyleID: estiloFecha, Value: time.Date(fecha.Year(), fecha.Month(), fecha.Day(), 0, 0, 0, 0, time.UTC)},
 			fila.Categoria,
-			conteoCelda(fila.PersonasAfectadas),
-			conteoCelda(fila.Fallecidos),
 			fila.Origen,
 			fila.Dataset,
 		}); err != nil {
@@ -174,18 +170,4 @@ func sinProteccion(s string) string {
 		return s[1:]
 	}
 	return s
-}
-
-func conteoTexto(n *int) string {
-	if n == nil {
-		return ""
-	}
-	return strconv.Itoa(*n)
-}
-
-func conteoCelda(n *int) any {
-	if n == nil {
-		return nil
-	}
-	return *n
 }

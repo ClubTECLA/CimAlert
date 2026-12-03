@@ -21,7 +21,7 @@ type consultas interface {
 	ListColoniasHistorico(ctx context.Context, arg sqlc.ListColoniasHistoricoParams) ([]sqlc.ListColoniasHistoricoRow, error)
 	ListConteoCategorias(ctx context.Context, arg sqlc.ListConteoCategoriasParams) ([]sqlc.ListConteoCategoriasRow, error)
 	ListCategoriasCatalogo(ctx context.Context) ([]sqlc.ListCategoriasCatalogoRow, error)
-	ListDatasetsHistoricos(ctx context.Context) ([]sqlc.DatasetHistorico, error)
+	ListDatasetsHistoricos(ctx context.Context) ([]sqlc.ListDatasetsHistoricosRow, error)
 	ListExportarHistorico(ctx context.Context, arg sqlc.ListExportarHistoricoParams) ([]sqlc.ListExportarHistoricoRow, error)
 }
 
@@ -31,8 +31,8 @@ type consultas interface {
 type store interface {
 	consultas
 	LeerMismaFoto(ctx context.Context, fn func(consultas) error) error
-	ImportarDataset(ctx context.Context, arg ImportarTxParams) (sqlc.DatasetHistorico, error)
-	EliminarDataset(ctx context.Context, id, actorID uuid.UUID) error
+	ImportarDataset(ctx context.Context, arg ImportarTxParams) (Dataset, error)
+	EliminarDataset(ctx context.Context, sha256 string, actorID uuid.UUID) error
 }
 
 type Service struct {
@@ -211,9 +211,11 @@ func (s *Service) ObtenerResumen(ctx context.Context, filtro Filtro) (Resumen, e
 }
 
 // ImportarDataset valida el archivo completo y, si todas sus filas son
-// válidas, lo guarda como un dataset nuevo. Si alguna fila es inválida
-// devuelve *FilasInvalidasError y no guarda nada.
-func (s *Service) ImportarDataset(ctx context.Context, actorID uuid.UUID, nombre, archivo string, contenido []byte) (Dataset, error) {
+// válidas, guarda cada una como un reporte histórico. Si alguna fila es
+// inválida devuelve *FilasInvalidasError y no guarda nada; si ese archivo ya
+// se importó, ErrDatasetDuplicado. archivo (el nombre original) solo va al
+// historial.
+func (s *Service) ImportarDataset(ctx context.Context, actorID uuid.UUID, archivo string, contenido []byte) (Dataset, error) {
 	filasCatalogo, err := s.store.ListCategoriasCatalogo(ctx)
 	if err != nil {
 		return Dataset{}, err
@@ -229,23 +231,16 @@ func (s *Service) ImportarDataset(ctx context.Context, actorID uuid.UUID, nombre
 	}
 
 	suma := sha256.Sum256(contenido)
-	d, err := s.store.ImportarDataset(ctx, ImportarTxParams{
-		Nombre:  NombreDataset(nombre, archivo),
-		Archivo: NombreDataset(archivo, ""),
+	return s.store.ImportarDataset(ctx, ImportarTxParams{
 		Sha256:  hex.EncodeToString(suma[:]),
+		Archivo: archivo,
 		ActorID: actorID,
 		Filas:   filas,
 	})
-	if err != nil {
-		if db.IsUniqueViolation(err) {
-			return Dataset{}, ErrDatasetDuplicado
-		}
-		return Dataset{}, err
-	}
-	return toDataset(d), nil
 }
 
-// ListarDatasets devuelve los datasets importados, del más reciente al más antiguo.
+// ListarDatasets devuelve los archivos importados con cuántos reportes quedan
+// de cada uno.
 func (s *Service) ListarDatasets(ctx context.Context) ([]Dataset, error) {
 	filas, err := s.store.ListDatasetsHistoricos(ctx)
 	if err != nil {
@@ -253,14 +248,14 @@ func (s *Service) ListarDatasets(ctx context.Context) ([]Dataset, error) {
 	}
 	out := make([]Dataset, len(filas))
 	for i, d := range filas {
-		out[i] = toDataset(d)
+		out[i] = Dataset{Sha256: d.Sha256, Reportes: d.Reportes}
 	}
 	return out, nil
 }
 
-// EliminarDataset borra el dataset y todos sus incidentes.
-func (s *Service) EliminarDataset(ctx context.Context, id, actorID uuid.UUID) error {
-	if err := s.store.EliminarDataset(ctx, id, actorID); err != nil {
+// EliminarDataset borra todos los reportes importados de ese archivo.
+func (s *Service) EliminarDataset(ctx context.Context, sha256 string, actorID uuid.UUID) error {
+	if err := s.store.EliminarDataset(ctx, sha256, actorID); err != nil {
 		if db.IsNotFound(err) {
 			return ErrDatasetNoEncontrado
 		}
@@ -269,8 +264,8 @@ func (s *Service) EliminarDataset(ctx context.Context, id, actorID uuid.UUID) er
 	return nil
 }
 
-// Exportar arma el archivo con los incidentes históricos de las dos fuentes
-// que cumplen el filtro.
+// Exportar arma el archivo con los reportes históricos (de la app e
+// importados) que cumplen el filtro.
 func (s *Service) Exportar(ctx context.Context, filtro Filtro, formato Formato) (Archivo, error) {
 	if err := validarFiltro(filtro); err != nil {
 		return Archivo{}, err
@@ -286,15 +281,13 @@ func (s *Service) Exportar(ctx context.Context, filtro Filtro, formato Formato) 
 	exportadas := make([]FilaExportada, len(filas))
 	for i, f := range filas {
 		exportadas[i] = FilaExportada{
-			Colonia:           f.Colonia,
-			Latitude:          f.Latitude,
-			Longitude:         f.Longitude,
-			Fecha:             f.CreatedAt,
-			Categoria:         f.Categoria,
-			PersonasAfectadas: f.PersonasAfectadas,
-			Fallecidos:        f.Fallecidos,
-			Origen:            f.Origen,
-			Dataset:           f.Dataset,
+			Colonia:   f.Colonia,
+			Latitude:  f.Latitude,
+			Longitude: f.Longitude,
+			Fecha:     f.CreatedAt,
+			Categoria: f.Categoria,
+			Origen:    f.Origen,
+			Dataset:   f.Dataset,
 		}
 	}
 
@@ -311,17 +304,6 @@ func (s *Service) Exportar(ctx context.Context, filtro Filtro, formato Formato) 
 		return Archivo{}, err
 	}
 	return Archivo{Nombre: nombre + ".csv", ContentType: "text/csv", Contenido: contenido}, nil
-}
-
-func toDataset(d sqlc.DatasetHistorico) Dataset {
-	return Dataset{
-		ID:         d.ID,
-		Nombre:     d.Nombre,
-		Archivo:    d.Archivo,
-		Filas:      d.Filas,
-		CargadoPor: d.CargadoPor,
-		CreatedAt:  d.CreatedAt,
-	}
 }
 
 func validarFiltro(f Filtro) error {

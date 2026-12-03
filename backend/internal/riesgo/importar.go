@@ -26,7 +26,6 @@ const (
 	MaxFilasDataset      = 50000
 	MaxErroresDevueltos  = 100
 	maxColoniaRunas      = 200
-	maxNombreDatasetRuna = 200
 	maxPersonas          = 1000000
 	xlsxMaxDescomprimido = 64 << 20
 	xlsxMaxXML           = 32 << 20
@@ -265,21 +264,6 @@ func LeerDataset(contenido []byte, catalogo []Categoria, zona Zona, ahora time.T
 		return nil, formatoInvalido("el archivo no tiene filas de datos")
 	}
 	return validas, nil
-}
-
-// NombreDataset es el nombre pedido o, si viene vacío, el del archivo.
-func NombreDataset(pedido, archivo string) string {
-	n := strings.TrimSpace(pedido)
-	if n == "" {
-		n = strings.TrimSpace(archivo)
-	}
-	if n == "" {
-		n = "Dataset sin nombre"
-	}
-	if r := []rune(n); len(r) > maxNombreDatasetRuna {
-		n = string(r[:maxNombreDatasetRuna])
-	}
-	return n
 }
 
 // filaVacia: un renglón sin nada en las columnas del formato se salta (las

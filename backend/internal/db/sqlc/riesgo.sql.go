@@ -10,76 +10,124 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createDatasetHistorico = `-- name: CreateDatasetHistorico :one
-INSERT INTO dataset_historico (nombre, archivo, sha256, filas, cargado_por)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, nombre, archivo, sha256, filas, cargado_por, created_at
+const bloquearDataset = `-- name: BloquearDataset :exec
+SELECT pg_advisory_xact_lock(hashtext($1::text))
+`
+
+// Serializa las importaciones del mismo archivo hasta el fin de la
+// transacción: sha256 no es único (un renglón por reporte), así que sin esto
+// dos importaciones simultáneas del mismo archivo pasarían las dos.
+func (q *Queries) BloquearDataset(ctx context.Context, sha256 string) error {
+	_, err := q.db.Exec(ctx, bloquearDataset, sha256)
+	return err
+}
+
+const createDatasetHistorico = `-- name: CreateDatasetHistorico :exec
+INSERT INTO dataset_historico (reporte_id, sha256)
+SELECT unnest($1::uuid[]), $2::text
 `
 
 type CreateDatasetHistoricoParams struct {
-	Nombre     string     `json:"nombre"`
-	Archivo    string     `json:"archivo"`
-	Sha256     string     `json:"sha256"`
-	Filas      int        `json:"filas"`
-	CargadoPor *uuid.UUID `json:"cargado_por"`
+	ReporteIds []uuid.UUID `json:"reporte_ids"`
+	Sha256     string      `json:"sha256"`
 }
 
-func (q *Queries) CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) (DatasetHistorico, error) {
-	row := q.db.QueryRow(ctx, createDatasetHistorico,
-		arg.Nombre,
-		arg.Archivo,
-		arg.Sha256,
-		arg.Filas,
-		arg.CargadoPor,
-	)
-	var i DatasetHistorico
-	err := row.Scan(
-		&i.ID,
-		&i.Nombre,
-		&i.Archivo,
-		&i.Sha256,
-		&i.Filas,
-		&i.CargadoPor,
-		&i.CreatedAt,
-	)
-	return i, err
+func (q *Queries) CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error {
+	_, err := q.db.Exec(ctx, createDatasetHistorico, arg.ReporteIds, arg.Sha256)
+	return err
 }
 
-type CreateIncidentesHistoricosParams struct {
-	DatasetID         uuid.UUID   `json:"dataset_id"`
-	Fila              int         `json:"fila"`
-	IncidenteID       int         `json:"incidente_id"`
-	Colonia           *string     `json:"colonia"`
-	Fecha             pgtype.Date `json:"fecha"`
-	Latitude          float64     `json:"latitude"`
-	Longitude         float64     `json:"longitude"`
-	PersonasAfectadas *int        `json:"personas_afectadas"`
-	Fallecidos        *int        `json:"fallecidos"`
-}
-
-const deleteDatasetHistorico = `-- name: DeleteDatasetHistorico :one
-DELETE FROM dataset_historico
-WHERE id = $1
-RETURNING id, nombre, archivo, sha256, filas, cargado_por, created_at
+const createLocationsHistoricas = `-- name: CreateLocationsHistoricas :exec
+INSERT INTO location (reporte_id, latitude, longitude, user_id)
+SELECT u.reporte_id, u.latitude, u.longitude, $1::uuid
+FROM (
+    SELECT unnest($2::uuid[]) AS reporte_id,
+           unnest($3::float8[]) AS latitude,
+           unnest($4::float8[]) AS longitude
+) u
 `
 
-// Sus filas se borran con él (ON DELETE CASCADE).
-func (q *Queries) DeleteDatasetHistorico(ctx context.Context, id uuid.UUID) (DatasetHistorico, error) {
-	row := q.db.QueryRow(ctx, deleteDatasetHistorico, id)
-	var i DatasetHistorico
-	err := row.Scan(
-		&i.ID,
-		&i.Nombre,
-		&i.Archivo,
-		&i.Sha256,
-		&i.Filas,
-		&i.CargadoPor,
-		&i.CreatedAt,
+type CreateLocationsHistoricasParams struct {
+	UserID     uuid.UUID   `json:"user_id"`
+	ReporteIds []uuid.UUID `json:"reporte_ids"`
+	Latitudes  []float64   `json:"latitudes"`
+	Longitudes []float64   `json:"longitudes"`
+}
+
+// El trigger trg_update_puntos_origen crea el puntos_origen de cada reporte.
+func (q *Queries) CreateLocationsHistoricas(ctx context.Context, arg CreateLocationsHistoricasParams) error {
+	_, err := q.db.Exec(ctx, createLocationsHistoricas,
+		arg.UserID,
+		arg.ReporteIds,
+		arg.Latitudes,
+		arg.Longitudes,
 	)
-	return i, err
+	return err
+}
+
+const createReportesHistoricos = `-- name: CreateReportesHistoricos :exec
+INSERT INTO reporte (id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at)
+SELECT u.id, u.incidente_id, NULLIF(u.direccion, ''), u.avistamientos, true, true, 'Verificado', u.created_at
+FROM (
+    -- Varios unnest en el SELECT avanzan juntos (todos los arreglos miden lo
+    -- mismo); sqlc no reconoce unnest con varios arreglos en el FROM.
+    SELECT unnest($1::uuid[]) AS id,
+           unnest($2::int[]) AS incidente_id,
+           unnest($3::text[]) AS direccion,
+           unnest($4::int[]) AS avistamientos,
+           unnest($5::timestamptz[]) AS created_at
+) u
+`
+
+type CreateReportesHistoricosParams struct {
+	Ids           []uuid.UUID `json:"ids"`
+	IncidenteIds  []int       `json:"incidente_ids"`
+	Direcciones   []string    `json:"direcciones"`
+	Avistamientos []int       `json:"avistamientos"`
+	Fechas        []time.Time `json:"fechas"`
+}
+
+// Una fila por reporte, en una sola sentencia. Los ids los genera Go para
+// enlazar después location y dataset_historico sin depender del orden de
+// RETURNING. direccion ” = sin colonia (text[] no lleva NULL en sqlc).
+func (q *Queries) CreateReportesHistoricos(ctx context.Context, arg CreateReportesHistoricosParams) error {
+	_, err := q.db.Exec(ctx, createReportesHistoricos,
+		arg.Ids,
+		arg.IncidenteIds,
+		arg.Direcciones,
+		arg.Avistamientos,
+		arg.Fechas,
+	)
+	return err
+}
+
+const deleteDatasetHistorico = `-- name: DeleteDatasetHistorico :execrows
+DELETE FROM reporte
+WHERE id IN (SELECT reporte_id FROM dataset_historico WHERE sha256 = $1::text)
+`
+
+// Borra los reportes del archivo en una sola sentencia; su location,
+// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
+// CASCADE). 0 filas = no existe.
+func (q *Queries) DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDatasetHistorico, sha256)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const existeDataset = `-- name: ExisteDataset :one
+SELECT EXISTS (SELECT 1 FROM dataset_historico WHERE sha256 = $1::text)
+`
+
+func (q *Queries) ExisteDataset(ctx context.Context, sha256 string) (bool, error) {
+	row := q.db.QueryRow(ctx, existeDataset, sha256)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listCategoriasCatalogo = `-- name: ListCategoriasCatalogo :many
@@ -131,7 +179,7 @@ FROM (
                          $1::float8,
                          $1::float8) AS celda,
            h.peso
-    FROM riesgo_historico h
+    FROM reporte_historico_peso h
     WHERE h.geom && ST_MakeEnvelope($2::float8, $3::float8,
                                     $4::float8, $5::float8, 4326)::geography
     -- && compara cajas e incluye el borde: un área ancha se pide en tramos
@@ -174,9 +222,9 @@ type ListCeldasCalorRow struct {
 	CeldaY    float64 `json:"celda_y"`
 }
 
-// Las consultas del riesgo leen la vista riesgo_historico (migración 004): los
-// reportes históricos válidos y las filas de los datasets importados, con su
-// peso. Ver backend/GUIA_RIESGO.md.
+// Las consultas del riesgo leen la vista reporte_historico_peso (migración
+// 002): los reportes históricos válidos con su peso, incluidos los importados
+// de un dataset (migración 004). Ver backend/GUIA_RIESGO.md.
 //
 // sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 // cast explícito; sin él se generaría como interface{}. Los filtros de tipo de
@@ -229,7 +277,7 @@ const listColoniasHistorico = `-- name: ListColoniasHistorico :many
 SELECT h.colonia::text AS colonia,
        count(*)::int AS reportes,
        sum(h.peso)::float8 AS peso
-FROM riesgo_historico h
+FROM reporte_historico_peso h
 WHERE h.colonia IS NOT NULL
 AND ($1::int[] IS NULL OR h.incidente_id = ANY($1::int[]))
 AND ($2::timestamptz IS NULL OR h.created_at >= $2::timestamptz)
@@ -282,7 +330,7 @@ func (q *Queries) ListColoniasHistorico(ctx context.Context, arg ListColoniasHis
 const listConteoCategorias = `-- name: ListConteoCategorias :many
 SELECT h.incidente_id,
        count(*)::int AS total
-FROM riesgo_historico h
+FROM reporte_historico_peso h
 WHERE ($1::int[] IS NULL OR h.incidente_id = ANY($1::int[]))
 AND ($2::timestamptz IS NULL OR h.created_at >= $2::timestamptz)
 AND ($3::timestamptz IS NULL OR h.created_at <= $3::timestamptz)
@@ -323,29 +371,28 @@ func (q *Queries) ListConteoCategorias(ctx context.Context, arg ListConteoCatego
 }
 
 const listDatasetsHistoricos = `-- name: ListDatasetsHistoricos :many
-SELECT d.id, d.nombre, d.archivo, d.sha256, d.filas, d.cargado_por, d.created_at
+SELECT d.sha256, count(*)::int AS reportes
 FROM dataset_historico d
-ORDER BY d.created_at DESC, d.id
+GROUP BY d.sha256
+ORDER BY d.sha256
 `
 
-func (q *Queries) ListDatasetsHistoricos(ctx context.Context) ([]DatasetHistorico, error) {
+type ListDatasetsHistoricosRow struct {
+	Sha256   string `json:"sha256"`
+	Reportes int    `json:"reportes"`
+}
+
+// Un renglón por archivo importado, con cuántos de sus reportes siguen ahí.
+func (q *Queries) ListDatasetsHistoricos(ctx context.Context) ([]ListDatasetsHistoricosRow, error) {
 	rows, err := q.db.Query(ctx, listDatasetsHistoricos)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DatasetHistorico
+	var items []ListDatasetsHistoricosRow
 	for rows.Next() {
-		var i DatasetHistorico
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Archivo,
-			&i.Sha256,
-			&i.Filas,
-			&i.CargadoPor,
-			&i.CreatedAt,
-		); err != nil {
+		var i ListDatasetsHistoricosRow
+		if err := rows.Scan(&i.Sha256, &i.Reportes); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -357,22 +404,20 @@ func (q *Queries) ListDatasetsHistoricos(ctx context.Context) ([]DatasetHistoric
 }
 
 const listExportarHistorico = `-- name: ListExportarHistorico :many
-SELECT h.origen,
-       COALESCE(d.nombre, '')::text AS dataset,
+SELECT (CASE WHEN d.reporte_id IS NULL THEN 'Reporte' ELSE 'Importado' END)::text AS origen,
+       COALESCE(d.sha256, '')::text AS dataset,
        COALESCE(h.colonia, '')::text AS colonia,
        ST_Y(h.geom::geometry)::float8 AS latitude,
        ST_X(h.geom::geometry)::float8 AS longitude,
        h.created_at,
-       i.etiqueta::text AS categoria,
-       h.personas_afectadas,
-       h.fallecidos
-FROM riesgo_historico h
+       i.etiqueta::text AS categoria
+FROM reporte_historico_peso h
 JOIN incidentes i ON i.id = h.incidente_id
-LEFT JOIN dataset_historico d ON d.id = h.dataset_id
+LEFT JOIN dataset_historico d ON d.reporte_id = h.reporte_id
 WHERE ($1::int[] IS NULL OR h.incidente_id = ANY($1::int[]))
 AND ($2::timestamptz IS NULL OR h.created_at >= $2::timestamptz)
 AND ($3::timestamptz IS NULL OR h.created_at <= $3::timestamptz)
-ORDER BY h.created_at, h.origen, latitude, longitude
+ORDER BY h.created_at, origen, latitude, longitude
 `
 
 type ListExportarHistoricoParams struct {
@@ -382,19 +427,19 @@ type ListExportarHistoricoParams struct {
 }
 
 type ListExportarHistoricoRow struct {
-	Origen            string    `json:"origen"`
-	Dataset           string    `json:"dataset"`
-	Colonia           string    `json:"colonia"`
-	Latitude          float64   `json:"latitude"`
-	Longitude         float64   `json:"longitude"`
-	CreatedAt         time.Time `json:"created_at"`
-	Categoria         string    `json:"categoria"`
-	PersonasAfectadas *int      `json:"personas_afectadas"`
-	Fallecidos        *int      `json:"fallecidos"`
+	Origen    string    `json:"origen"`
+	Dataset   string    `json:"dataset"`
+	Colonia   string    `json:"colonia"`
+	Latitude  float64   `json:"latitude"`
+	Longitude float64   `json:"longitude"`
+	CreatedAt time.Time `json:"created_at"`
+	Categoria string    `json:"categoria"`
 }
 
-// Lo que se exporta: las dos fuentes, con las columnas del formato de
-// importación más el origen. Mismo filtro que el resumen.
+// Lo que se exporta: los reportes históricos con las columnas del formato de
+// importación (sin personas afectadas ni fallecidos: los reportes de la app no
+// los tienen) más el origen y el sha256 del archivo si es importado. Mismo
+// filtro que el resumen.
 func (q *Queries) ListExportarHistorico(ctx context.Context, arg ListExportarHistoricoParams) ([]ListExportarHistoricoRow, error) {
 	rows, err := q.db.Query(ctx, listExportarHistorico, arg.IncidenteIds, arg.Desde, arg.Hasta)
 	if err != nil {
@@ -412,8 +457,6 @@ func (q *Queries) ListExportarHistorico(ctx context.Context, arg ListExportarHis
 			&i.Longitude,
 			&i.CreatedAt,
 			&i.Categoria,
-			&i.PersonasAfectadas,
-			&i.Fallecidos,
 		); err != nil {
 			return nil, err
 		}
@@ -428,7 +471,7 @@ func (q *Queries) ListExportarHistorico(ctx context.Context, arg ListExportarHis
 const listZonasRiesgo = `-- name: ListZonasRiesgo :many
 WITH puntos AS (
     SELECT h.colonia, h.peso, a_metros(h.geom::geometry) AS g
-    FROM riesgo_historico h
+    FROM reporte_historico_peso h
     WHERE ($2::int[] IS NULL OR h.incidente_id = ANY($2::int[]))
     AND ($3::timestamptz IS NULL OR h.created_at >= $3::timestamptz)
     AND ($4::timestamptz IS NULL OR h.created_at <= $4::timestamptz)

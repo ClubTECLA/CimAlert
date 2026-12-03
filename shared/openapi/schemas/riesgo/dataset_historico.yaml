@@ -1,28 +1,14 @@
 type: object
 description: >-
-  Archivo de incidentes históricos importado (.xlsx o .csv). Sus filas cuentan para el riesgo junto con los reportes
-  marcados como históricos.
-required: [id, nombre, archivo, filas, cargado_por, created_at]
+  Archivo de incidentes históricos importado (.xlsx o .csv). Cada fila se guardó como un reporte histórico, que cuenta
+  para el riesgo igual que los reportes de la app marcados como históricos.
+required: [sha256, reportes]
 properties:
-  id:
+  sha256:
     type: string
-    format: uuid
-  nombre:
-    type: string
-    description: Nombre que se le dio al importar; si no se dio, el del archivo.
-    example: Lluvias Rosarito 1980-2026
-  archivo:
-    type: string
-    description: Nombre original del archivo subido.
-    example: Tijuana_Reporta_categorias_con_municipios.xlsx
-  filas:
+    pattern: '^[0-9a-f]{64}$'
+    description: SHA-256 del contenido del archivo, en hexadecimal. Identifica al dataset para borrarlo.
+    example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+  reportes:
     type: integer
-    description: Incidentes importados.
-  cargado_por:
-    type: string
-    format: uuid
-    nullable: true
-    description: Usuario que lo importó; null si ese usuario ya no existe.
-  created_at:
-    type: string
-    format: date-time
+    description: Reportes históricos que quedan de ese archivo.

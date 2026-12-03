@@ -8,20 +8,15 @@ import (
 	"io"
 	"math"
 	"path/filepath"
+	"strings"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 )
 
-// Campos del multipart de la importación.
-const (
-	campoArchivo = "file"
-	campoNombre  = "nombre"
-	// maxCampoNombre corta el campo nombre al leerlo; el contrato permite 200
-	// caracteres (hasta 4 bytes cada uno en UTF-8).
-	maxCampoNombre = 1 << 10
-)
+// Campo del multipart de la importación con el archivo.
+const campoArchivo = "file"
 
 // Handler implementa las operaciones de riesgo del contrato; el servidor lo
 // embebe junto con los de las demás funcionalidades.
@@ -143,8 +138,8 @@ func (h *Handler) ListarDatasetsHistoricos(ctx context.Context, _ httpapi.Listar
 	return out, nil
 }
 
-// ImportarDatasetHistorico lee el multipart (file y, opcional, nombre) e
-// importa el archivo. Si hay filas inválidas responde 422 con cada error.
+// ImportarDatasetHistorico lee el multipart (file) e importa el archivo; otros
+// campos se ignoran. Si hay filas inválidas responde 422 con cada error.
 func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.ImportarDatasetHistoricoRequestObject) (httpapi.ImportarDatasetHistoricoResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
@@ -154,7 +149,6 @@ func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.
 	var (
 		contenido []byte
 		archivo   string
-		nombre    string
 		hayFile   bool
 	)
 	for {
@@ -172,12 +166,6 @@ func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.
 				return httpapi.ImportarDatasetHistorico400JSONResponse{Message: "petición multipart inválida"}, nil
 			}
 			archivo, hayFile = filepath.Base(parte.FileName()), true
-		case campoNombre:
-			b, err := io.ReadAll(io.LimitReader(parte, maxCampoNombre))
-			if err != nil {
-				return httpapi.ImportarDatasetHistorico400JSONResponse{Message: "petición multipart inválida"}, nil
-			}
-			nombre = string(bytes.ToValidUTF8(b, nil))
 		}
 		_ = parte.Close()
 	}
@@ -187,8 +175,9 @@ func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.
 	if archivo == "." || archivo == "/" {
 		archivo = ""
 	}
+	archivo = strings.ToValidUTF8(archivo, "")
 
-	d, err := h.svc.ImportarDataset(ctx, userID, nombre, archivo, contenido)
+	d, err := h.svc.ImportarDataset(ctx, userID, archivo, contenido)
 	var filasInvalidas *FilasInvalidasError
 	switch {
 	case errors.As(err, &filasInvalidas):
@@ -210,13 +199,13 @@ func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.
 	return httpapi.ImportarDatasetHistorico201JSONResponse(toDatasetHTTP(d)), nil
 }
 
-// EliminarDatasetHistorico borra el dataset y sus incidentes.
+// EliminarDatasetHistorico borra los reportes importados de ese archivo.
 func (h *Handler) EliminarDatasetHistorico(ctx context.Context, request httpapi.EliminarDatasetHistoricoRequestObject) (httpapi.EliminarDatasetHistoricoResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
 	}
-	if err := h.svc.EliminarDataset(ctx, request.DatasetId, userID); err != nil {
+	if err := h.svc.EliminarDataset(ctx, request.Sha256, userID); err != nil {
 		return nil, err
 	}
 	return httpapi.EliminarDatasetHistorico204Response{}, nil
@@ -247,14 +236,7 @@ func (h *Handler) ExportarRiesgo(ctx context.Context, request httpapi.ExportarRi
 }
 
 func toDatasetHTTP(d Dataset) httpapi.DatasetHistorico {
-	return httpapi.DatasetHistorico{
-		Id:         d.ID,
-		Nombre:     d.Nombre,
-		Archivo:    d.Archivo,
-		Filas:      d.Filas,
-		CargadoPor: d.CargadoPor,
-		CreatedAt:  d.CreatedAt,
-	}
+	return httpapi.DatasetHistorico{Sha256: d.Sha256, Reportes: d.Reportes}
 }
 
 func deref(ids *[]int) []int {

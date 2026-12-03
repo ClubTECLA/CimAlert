@@ -2,31 +2,27 @@ package server_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/hex"
 	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
-	"github.com/google/uuid"
 )
 
-// importar manda el archivo en el campo file (y nombre si no es vacío) a
-// POST /v1/riesgo/datasets.
-func (c *testClient) importar(archivo string, contenido []byte, nombre string) *httptest.ResponseRecorder {
+// importar manda el archivo en el campo file a POST /v1/riesgo/datasets.
+func (c *testClient) importar(archivo string, contenido []byte) *httptest.ResponseRecorder {
 	c.t.Helper()
 
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
-	if nombre != "" {
-		if err := w.WriteField("nombre", nombre); err != nil {
-			c.t.Fatal(err)
-		}
-	}
 	fw, err := w.CreateFormFile("file", archivo)
 	if err != nil {
 		c.t.Fatalf("CreateFormFile() = %v", err)
@@ -44,9 +40,9 @@ func (c *testClient) importar(archivo string, contenido []byte, nombre string) *
 	return rec
 }
 
-func (c *testClient) importarEsperando(want int, archivo string, contenido []byte, nombre string) *httptest.ResponseRecorder {
+func (c *testClient) importarEsperando(want int, archivo string, contenido []byte) *httptest.ResponseRecorder {
 	c.t.Helper()
-	rec := c.importar(archivo, contenido, nombre)
+	rec := c.importar(archivo, contenido)
 	if rec.Code != want {
 		c.t.Fatalf("POST /v1/riesgo/datasets = %d, quería %d: %s", rec.Code, want, rec.Body.String())
 	}
@@ -78,12 +74,40 @@ func TestDatasetsHistoricos(t *testing.T) {
 	t.Run("importar", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		d = decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo), ""))
-		if d.Nombre != "lluvias.csv" || d.Archivo != "lluvias.csv" || d.Filas != 6 || d.CargadoPor == nil {
+		d = decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo)))
+		suma := sha256.Sum256([]byte(archivo))
+		if d.Sha256 != hex.EncodeToString(suma[:]) || d.Reportes != 6 {
 			t.Errorf("dataset = %+v", d)
 		}
-		if n := contarHistorial(t, "riesgo.importar_dataset", "dataset_historico", d.Id.String()); n != 1 {
+		// Un solo evento por importación, no uno por reporte.
+		if n := contarHistorial(t, "riesgo.importar_dataset", "dataset_historico", d.Sha256); n != 1 {
 			t.Errorf("eventos de importar_dataset = %d, quería 1", n)
+		}
+
+		// Cada fila es un reporte histórico, oficial y verificado, con las
+		// personas afectadas como avistamientos y la colonia en la dirección;
+		// tiene su location y su puntos_origen, y no está en users_reports.
+		var (
+			reportes, oficiales, conPunto, enUsuarios, avistamientos21 int
+			direccion                                                  string
+		)
+		err := testPool(t).QueryRow(t.Context(), `
+			SELECT count(*),
+			       count(*) FILTER (WHERE r.es_historico AND r.es_oficial AND r.estado_actual = 'Verificado'),
+			       count(p.reporte_id),
+			       (SELECT count(*) FROM users_reports u JOIN dataset_historico x ON x.reporte_id = u.reporte_id WHERE x.sha256 = $1),
+			       count(*) FILTER (WHERE r.avistamientos = 21),
+			       max(r.direccion) FILTER (WHERE r.avistamientos = 21)
+			FROM dataset_historico d
+			JOIN reporte r ON r.id = d.reporte_id
+			LEFT JOIN puntos_origen p ON p.reporte_id = r.id
+			WHERE d.sha256 = $1`, d.Sha256).Scan(&reportes, &oficiales, &conPunto, &enUsuarios, &avistamientos21, &direccion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reportes != 6 || oficiales != 6 || conPunto != 6 || enUsuarios != 0 || avistamientos21 != 1 || direccion != " · Colonia Dataset" {
+			t.Errorf("reportes = %d, oficiales = %d, con punto = %d, en users_reports = %d, con 21 = %d, direccion = %q",
+				reportes, oficiales, conPunto, enUsuarios, avistamientos21, direccion)
 		}
 
 		res := resumen(&tc)
@@ -121,7 +145,7 @@ func TestDatasetsHistoricos(t *testing.T) {
 		tc := *admin
 		tc.t = t
 		ds := decode[[]httpapi.DatasetHistorico](t, tc.expect(http.StatusOK, http.MethodGet, "/v1/riesgo/datasets", nil))
-		if !slices.ContainsFunc(ds, func(x httpapi.DatasetHistorico) bool { return x.Id == d.Id && x.Filas == 6 }) {
+		if !slices.ContainsFunc(ds, func(x httpapi.DatasetHistorico) bool { return x.Sha256 == d.Sha256 && x.Reportes == 6 }) {
 			t.Errorf("el dataset importado no aparece en la lista")
 		}
 	})
@@ -129,7 +153,32 @@ func TestDatasetsHistoricos(t *testing.T) {
 	t.Run("el mismo archivo no se importa dos veces", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		tc.importarEsperando(http.StatusConflict, "otra-vez.csv", []byte(archivo), "Otro nombre")
+		tc.importarEsperando(http.StatusConflict, "otra-vez.csv", []byte(archivo))
+	})
+
+	t.Run("dos importaciones simultáneas del mismo archivo", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		// sha256 no es único en la tabla: el lock por archivo hace que una
+		// espere a la otra y responda 409.
+		nuevo := "Latitud,Longitud,Fecha,Categoria\n32.45,-116.9,2019-05," + inc.Nombre + "\n"
+		codigos := make(chan int, 2)
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() { codigos <- tc.importar("simultaneo.csv", []byte(nuevo)).Code })
+		}
+		wg.Wait()
+		close(codigos)
+		var got []int
+		for c := range codigos {
+			got = append(got, c)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, []int{http.StatusCreated, http.StatusConflict}) {
+			t.Fatalf("códigos = %v, quería un 201 y un 409", got)
+		}
+		suma := sha256.Sum256([]byte(nuevo))
+		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+hex.EncodeToString(suma[:]), nil)
 	})
 
 	t.Run("filas inválidas", func(t *testing.T) {
@@ -138,7 +187,7 @@ func TestDatasetsHistoricos(t *testing.T) {
 		// La fila 4 está en San Diego: coordenadas válidas, fuera de Baja California.
 		malo := "Latitud,Longitud,Fecha,Categoria\n32.45,-116.9,2023-01," + inc.Nombre + "\n32.45,-116.9,,Otro\n" +
 			"32.7157,-117.1611,2023-01," + inc.Nombre + "\n"
-		res := decode[httpapi.ErrorImportacion](t, tc.importarEsperando(http.StatusUnprocessableEntity, "malo.csv", []byte(malo), ""))
+		res := decode[httpapi.ErrorImportacion](t, tc.importarEsperando(http.StatusUnprocessableEntity, "malo.csv", []byte(malo)))
 		want := []httpapi.ErrorFilaImportacion{
 			{Fila: 3, Columna: "Mes/año del Incidente", Mensaje: "falta la fecha"},
 			{Fila: 3, Columna: "Categoria", Mensaje: `la categoría "Otro" no existe en el catálogo`},
@@ -156,17 +205,17 @@ func TestDatasetsHistoricos(t *testing.T) {
 	t.Run("archivo sin el formato", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		rec := tc.importarEsperando(http.StatusBadRequest, "x.csv", []byte("Colonia,Lat\nCentro,32\n"), "")
+		rec := tc.importarEsperando(http.StatusBadRequest, "x.csv", []byte("Colonia,Lat\nCentro,32\n"))
 		if msg := decode[httpapi.ErrorResponse](t, rec).Message; !strings.Contains(msg, "faltan columnas del formato") {
 			t.Errorf("message = %q", msg)
 		}
-		tc.importarEsperando(http.StatusRequestEntityTooLarge, "grande.csv", bytes.Repeat([]byte("a"), 1<<20), "")
+		tc.importarEsperando(http.StatusRequestEntityTooLarge, "grande.csv", bytes.Repeat([]byte("a"), 1<<20))
 	})
 
 	t.Run("exportar", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		// Un reporte marcado a mano también se exporta: el riesgo junta las dos fuentes.
+		// Un reporte de la app marcado a mano también se exporta, junto con los importados.
 		r := decode[httpapi.Reporte](t, tc.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
 			"incidente_id": inc.Id, "latitude": 32.4501, "longitude": -116.9001, "direccion": "Calle 1 · Colonia Reporte",
 		}))
@@ -181,19 +230,23 @@ func TestDatasetsHistoricos(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(filas) != 8 || filas[0][0] != "Colonia" || filas[0][8] != "Dataset" {
+		// Sin Personas afectadas ni Fallecidos.
+		if len(filas) != 8 || strings.Join(filas[0], "|") != "Colonia|Latitud|Longitud|Mes/año del Incidente|Categoria|Origen|Dataset" {
 			t.Fatalf("CSV = %v, quería encabezado + 7 filas", filas)
 		}
 		// Ordenado por fecha: el primero es el de 1998.
-		if got := strings.Join(filas[1], "|"); got != "Colonia Dataset|32.4502|-116.9004|1998-02-01|"+inc.Etiqueta+"|0||dataset|lluvias.csv" {
+		if got := strings.Join(filas[1], "|"); got != "Colonia Dataset|32.4502|-116.9004|1998-02-01|"+inc.Etiqueta+"|Importado|"+d.Sha256 {
 			t.Errorf("primera fila = %s", got)
 		}
 		origenes := map[string]int{}
 		for _, f := range filas[1:] {
-			origenes[f[7]]++
+			origenes[f[5]]++
+			if f[5] == "Reporte" && (f[0] != "Colonia Reporte" || f[6] != "") {
+				t.Errorf("fila del reporte = %v", f)
+			}
 		}
-		if origenes["dataset"] != 6 || origenes["reporte"] != 1 {
-			t.Errorf("origenes = %v, quería 6 de dataset y 1 de reporte", origenes)
+		if origenes["Importado"] != 6 || origenes["Reporte"] != 1 {
+			t.Errorf("origenes = %v, quería 6 importados y 1 reporte", origenes)
 		}
 
 		x := tc.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/riesgo/exportar?formato=xlsx&incidente_id=%d", inc.Id), nil)
@@ -203,11 +256,11 @@ func TestDatasetsHistoricos(t *testing.T) {
 		tc.expect(http.StatusBadRequest, http.MethodGet, "/v1/riesgo/exportar?formato=pdf", nil)
 
 		// Lo exportado se vuelve a importar (es otro archivo: lleva el reporte).
-		re := decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "exportado.xlsx", x.Body.Bytes(), "Reimportado"))
-		if re.Filas != 7 {
-			t.Errorf("reimportado: filas = %d, quería 7", re.Filas)
+		re := decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "exportado.xlsx", x.Body.Bytes()))
+		if re.Reportes != 7 {
+			t.Errorf("reimportado: reportes = %d, quería 7", re.Reportes)
 		}
-		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+re.Id.String(), nil)
+		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+re.Sha256, nil)
 		tc.expect(http.StatusOK, http.MethodDelete, "/v1/reportes/"+r.Id.String()+"/historico", nil)
 	})
 
@@ -216,8 +269,8 @@ func TestDatasetsHistoricos(t *testing.T) {
 		ciudadano.login()
 		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/datasets", nil)
 		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/exportar", nil)
-		ciudadano.expect(http.StatusForbidden, http.MethodDelete, "/v1/riesgo/datasets/"+d.Id.String(), nil)
-		if rec := ciudadano.importar("a.csv", []byte(archivo), ""); rec.Code != http.StatusForbidden {
+		ciudadano.expect(http.StatusForbidden, http.MethodDelete, "/v1/riesgo/datasets/"+d.Sha256, nil)
+		if rec := ciudadano.importar("a.csv", []byte(archivo)); rec.Code != http.StatusForbidden {
 			t.Errorf("ciudadano importando = %d, quería 403", rec.Code)
 		}
 		for _, rol := range []string{"moderador", "analista", "proteccion_civil", "rescatista"} {
@@ -229,25 +282,38 @@ func TestDatasetsHistoricos(t *testing.T) {
 		analista := newTestClient(t)
 		analista.loginComo("analista")
 		otro := "Latitud,Longitud,Fecha,Categoria\n32.45,-116.9,2023-01," + inc.Nombre + "\n"
-		od := decode[httpapi.DatasetHistorico](t, analista.importarEsperando(http.StatusCreated, "analista.csv", []byte(otro), ""))
-		analista.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+od.Id.String(), nil)
+		od := decode[httpapi.DatasetHistorico](t, analista.importarEsperando(http.StatusCreated, "analista.csv", []byte(otro)))
+		analista.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+od.Sha256, nil)
 	})
 
 	t.Run("eliminar", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
-		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+d.Id.String(), nil)
-		if n := contarHistorial(t, "riesgo.eliminar_dataset", "dataset_historico", d.Id.String()); n != 1 {
+		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+d.Sha256, nil)
+		if n := contarHistorial(t, "riesgo.eliminar_dataset", "dataset_historico", d.Sha256); n != 1 {
 			t.Errorf("eventos de eliminar_dataset = %d, quería 1", n)
 		}
 		if r := resumen(&tc); r.TotalHistoricos != 0 {
 			t.Errorf("total_historicos = %d tras borrar el dataset, quería 0", r.TotalHistoricos)
 		}
-		tc.expect(http.StatusNotFound, http.MethodDelete, "/v1/riesgo/datasets/"+d.Id.String(), nil)
-		tc.expect(http.StatusNotFound, http.MethodDelete, "/v1/riesgo/datasets/"+uuid.NewString(), nil)
-		tc.expect(http.StatusBadRequest, http.MethodDelete, "/v1/riesgo/datasets/no-es-uuid", nil)
+		// Con los reportes se fueron sus location, puntos_origen y renglones de dataset_historico.
+		var quedan int
+		if err := testPool(t).QueryRow(t.Context(), `
+			SELECT (SELECT count(*) FROM dataset_historico WHERE sha256 = $1)
+			     + (SELECT count(*) FROM location l JOIN reporte r ON r.id = l.reporte_id WHERE r.incidente_id = $2 AND r.direccion LIKE ' · %')
+			     + (SELECT count(*) FROM puntos_origen p JOIN reporte r ON r.id = p.reporte_id WHERE r.incidente_id = $2 AND r.direccion LIKE ' · %')`,
+			d.Sha256, inc.Id).Scan(&quedan); err != nil {
+			t.Fatal(err)
+		}
+		if quedan != 0 {
+			t.Errorf("quedaron %d filas del dataset borrado", quedan)
+		}
+		tc.expect(http.StatusNotFound, http.MethodDelete, "/v1/riesgo/datasets/"+d.Sha256, nil)
+		tc.expect(http.StatusNotFound, http.MethodDelete, "/v1/riesgo/datasets/"+strings.Repeat("0", 64), nil)
+		tc.expect(http.StatusBadRequest, http.MethodDelete, "/v1/riesgo/datasets/no-es-sha256", nil)
+		tc.expect(http.StatusBadRequest, http.MethodDelete, "/v1/riesgo/datasets/"+strings.ToUpper(d.Sha256), nil)
 		// Borrado, el mismo archivo se puede volver a importar.
-		again := decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo), ""))
-		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+again.Id.String(), nil)
+		again := decode[httpapi.DatasetHistorico](t, tc.importarEsperando(http.StatusCreated, "lluvias.csv", []byte(archivo)))
+		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/riesgo/datasets/"+again.Sha256, nil)
 	})
 }
