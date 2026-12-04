@@ -42,7 +42,7 @@ properties:
     type: integer
     minimum: 0
     maximum: 2147483647
-    description: Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400).
+    description: Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella (si no, 400); sin capacidad, cualquier valor desde 0.
     example: 12
   activo:
     type: boolean

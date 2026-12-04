@@ -31,7 +31,7 @@ properties:
     description: Dirección enviada por el cliente al crear el reporte.
   avistamientos:
     type: integer
-    description: Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0).
+    description: Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas.
   es_historico:
     type: boolean
     description: 'Si es histórico: no sale en Incidentes y cuenta para el riesgo.'

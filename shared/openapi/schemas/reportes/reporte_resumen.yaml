@@ -22,7 +22,7 @@ properties:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
   avistamientos:
     type: integer
-    description: Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0).
+    description: Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas.
   es_oficial:
     type: boolean
     description: Si lo creó una autoridad como reporte oficial.

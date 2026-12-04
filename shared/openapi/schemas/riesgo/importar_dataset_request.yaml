@@ -13,4 +13,4 @@ properties:
   file:
     type: string
     format: binary
-    description: Archivo .xlsx o .csv de hasta 1 MiB y 50,000 filas.
+    description: Archivo .xlsx o .csv de hasta 50,000 filas. El body completo de la petición (archivo incluido) no puede pasar de 1 MiB; si pasa, responde 413.

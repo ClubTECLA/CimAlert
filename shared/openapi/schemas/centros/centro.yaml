@@ -57,7 +57,7 @@ properties:
     minimum: 0
     maximum: 2147483647
     nullable: true
-    description: Personas que hay en el centro; no puede ser mayor que la capacidad.
+    description: Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella; sin capacidad, cualquier valor desde 0.
   activo:
     type: boolean
     description: Si el centro está activo; los inactivos no salen en el mapa.

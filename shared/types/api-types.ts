@@ -822,7 +822,7 @@ export interface components {
              */
             created_at: string;
             estado_actual: components["schemas"]["estado_reporte"];
-            /** @description Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0). */
+            /** @description Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas. */
             avistamientos: number;
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
@@ -961,7 +961,7 @@ export interface components {
             titulo: components["schemas"]["titulo_reporte"];
             /** @description Dirección enviada por el cliente al crear el reporte. */
             direccion?: string;
-            /** @description Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0). */
+            /** @description Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas. */
             avistamientos: number;
             /** @description Si es histórico: no sale en Incidentes y cuenta para el riesgo. */
             es_historico: boolean;
@@ -1387,7 +1387,7 @@ export interface components {
             longitude: number;
             /** @description Capacidad máxima de personas. */
             capacidad: number | null;
-            /** @description Personas que hay en el centro; no puede ser mayor que la capacidad. */
+            /** @description Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella; sin capacidad, cualquier valor desde 0. */
             cantidad: number | null;
             /** @description Si el centro está activo; los inactivos no salen en el mapa. */
             activo: boolean;
@@ -1432,7 +1432,7 @@ export interface components {
              */
             capacidad?: number;
             /**
-             * @description Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400).
+             * @description Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella (si no, 400); sin capacidad, cualquier valor desde 0.
              * @example 12
              */
             cantidad?: number;
@@ -1556,7 +1556,7 @@ export interface components {
             radio_m: number;
             /**
              * Format: double
-             * @description Peso de la zona entre el de la zona con más peso (0 a 1).
+             * @description Peso de la zona entre el mayor peso de esta misma respuesta (0 a 1). Depende de los filtros, así que no sirve para comparar consultas distintas.
              */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
@@ -1574,7 +1574,7 @@ export interface components {
             reportes: number;
             /**
              * Format: double
-             * @description Peso de la colonia entre el de la colonia con más peso (0 a 1).
+             * @description Peso de la colonia entre el mayor peso de esta misma respuesta (0 a 1). Depende de los filtros, así que no sirve para comparar consultas distintas.
              */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
@@ -1620,7 +1620,7 @@ export interface components {
         importar_dataset_request: {
             /**
              * Format: binary
-             * @description Archivo .xlsx o .csv de hasta 1 MiB y 50,000 filas.
+             * @description Archivo .xlsx o .csv de hasta 50,000 filas. El body completo de la petición (archivo incluido) no puede pasar de 1 MiB; si pasa, responde 413.
              */
             file: string;
         };

@@ -14,6 +14,6 @@ properties:
     format: double
     minimum: 0
     maximum: 1
-    description: Peso de la colonia entre el de la colonia con más peso (0 a 1).
+    description: Peso de la colonia entre el mayor peso de esta misma respuesta (0 a 1). Depende de los filtros, así que no sirve para comparar consultas distintas.
   nivel:
     $ref: '../../openapi.yaml#/components/schemas/NivelRiesgo'
