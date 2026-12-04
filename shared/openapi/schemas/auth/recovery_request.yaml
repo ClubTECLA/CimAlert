@@ -5,3 +5,4 @@ properties:
   email:
     type: string
     format: email
+    description: Correo de la cuenta. Por seguridad, responde 202 aunque no exista.

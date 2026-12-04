@@ -7,9 +7,12 @@ required: [message, total_errores, errores]
 properties:
   message:
     type: string
+    description: Resumen del error.
   total_errores:
     type: integer
+    description: Errores en todo el archivo.
   errores:
     type: array
+    description: Los primeros 100 errores, por fila.
     items:
       $ref: '../../openapi.yaml#/components/schemas/ErrorFilaImportacion'

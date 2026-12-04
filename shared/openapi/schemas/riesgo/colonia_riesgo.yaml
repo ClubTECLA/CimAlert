@@ -5,12 +5,15 @@ properties:
   nombre:
     type: string
     example: Col. Obrera
+    description: Nombre de la colonia, tomado de la dirección de sus reportes.
   reportes:
     type: integer
+    description: Reportes históricos de la colonia en el periodo.
   score:
     type: number
     format: double
     minimum: 0
     maximum: 1
+    description: Peso de la colonia entre el de la colonia con más peso (0 a 1).
   nivel:
     $ref: '../../openapi.yaml#/components/schemas/NivelRiesgo'

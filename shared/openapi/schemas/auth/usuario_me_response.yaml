@@ -1,13 +1,18 @@
+description: Cuenta del usuario autenticado.
 type: object
 required: [id, email, username, rol_name]
 properties:
   id:
     type: string
     format: uuid
+    description: UUID del usuario.
   email:
     type: string
     format: email
+    description: Correo de la cuenta.
   username:
     type: string
+    description: Nombre visible del usuario.
   rol_name:
     type: string
+    description: Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista).

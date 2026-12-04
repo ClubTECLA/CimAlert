@@ -1,12 +1,16 @@
+description: 'Sesión abierta: token de acceso y datos de la cuenta.'
 type: object
 required: [access_token, token_type, expires_in, user]
 properties:
   access_token:
     type: string
+    description: 'JWT para el header `Authorization: Bearer <token>` de las rutas protegidas.'
   token_type:
     type: string
+    description: Siempre `Bearer`.
   expires_in:
     type: integer
+    description: Segundos de vida del token de acceso.
   user:
     $ref: './usuario.yaml'
   refresh_token:

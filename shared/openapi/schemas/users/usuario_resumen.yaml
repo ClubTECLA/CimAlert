@@ -10,13 +10,18 @@ properties:
   id:
     type: string
     format: uuid
+    description: UUID del usuario.
   username:
     type: string
+    description: Nombre visible del usuario.
   email:
     type: string
     format: email
     nullable: true
+    description: Correo de la cuenta; puede ser null.
   rol_name:
     type: string
+    description: Nombre del rol.
   reportes_count:
     type: integer
+    description: Reportes que ha creado.

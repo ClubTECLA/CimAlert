@@ -27,7 +27,9 @@ properties:
     format: double
     minimum: 0
     maximum: 1
+    description: Peso de la zona entre el de la zona con más peso (0 a 1).
   nivel:
     $ref: '../../openapi.yaml#/components/schemas/NivelRiesgo'
   reportes:
     type: integer
+    description: Reportes históricos de la zona.

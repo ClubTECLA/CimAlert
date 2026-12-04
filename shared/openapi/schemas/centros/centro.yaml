@@ -16,6 +16,7 @@ properties:
   id:
     type: string
     format: uuid
+    description: UUID del centro.
   tipo_centro:
     type: integer
     description: Id del tipo de centro
@@ -24,34 +25,43 @@ properties:
   nombre:
     type: string
     maxLength: 50
+    description: Nombre del centro.
   descripcion:
     type: string
     nullable: true
+    description: Descripción libre del centro.
   image_path:
     type: string
     nullable: true
+    description: Ruta de la imagen del centro; se sirve en `/multimedia/{image_path}`.
   latitude:
     type: number
     format: double
     minimum: -90
     maximum: 90
+    description: Latitud del centro.
   longitude:
     type: number
     format: double
     minimum: -180
     maximum: 180
+    description: Longitud del centro.
   capacidad:
     type: integer
     minimum: 0
     maximum: 2147483647
     nullable: true
+    description: Capacidad máxima de personas.
   cantidad:
     type: integer
     minimum: 0
     maximum: 2147483647
     nullable: true
+    description: Personas que hay en el centro; no puede ser mayor que la capacidad.
   activo:
     type: boolean
+    description: Si el centro está activo; los inactivos no salen en el mapa.
   created_at:
     type: string
     format: date-time  
+    description: Fecha de registro del centro.

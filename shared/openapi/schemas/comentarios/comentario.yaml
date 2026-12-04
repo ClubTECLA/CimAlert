@@ -1,20 +1,28 @@
+description: Comentario de un usuario en un reporte.
 type: object
 required: [id, reporte_id, user_id, comentario, created_at]
 properties:
   id:
     type: integer
+    description: ID del comentario.
   reporte_id:
     type: string
     format: uuid
+    description: UUID del reporte comentado.
   user_id:
     type: string
     format: uuid
+    description: UUID del autor.
   username:
     type: string
+    description: Nombre visible del autor.
   rol_name:
     type: string
+    description: Rol del autor.
   comentario:
     type: string
+    description: Texto del comentario.
   created_at:
     type: string
     format: date-time
+    description: Fecha del comentario.

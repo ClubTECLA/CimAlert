@@ -799,20 +799,32 @@ export interface components {
          * @example Socavón en Calle Flores Magón 8267 · Zona Centro
          */
         titulo_reporte: string;
-        /** @enum {string} */
+        /**
+         * @description Estado de un reporte. Avanza de Pendiente a Probable, Verificado y Resuelto; Descartado y Resuelto son finales.
+         * @enum {string}
+         */
         estado_reporte: "Pendiente" | "Probable" | "Verificado" | "Resuelto" | "Descartado";
         /** @description Versión ligera de un reporte para pintar pines en el mapa. */
         reporte_resumen: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte.
+             */
             id: string;
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
             titulo: components["schemas"]["titulo_reporte"];
             /** @description Dirección enviada por el cliente al crear el reporte. */
             direccion?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de creación.
+             */
             created_at: string;
             estado_actual: components["schemas"]["estado_reporte"];
+            /** @description Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0). */
             avistamientos: number;
+            /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             /**
              * Format: double
@@ -827,66 +839,125 @@ export interface components {
         };
         /** @description Error devuelto por la API. El detalle del error se incluye en `message`. */
         error_response: {
+            /** @description Mensaje del error. */
             message: string;
         };
+        /** @description Datos del reporte nuevo. La foto o el video se suben después. */
         crear_reporte_request: {
+            /** @description ID del tipo de incidente (ver GET /incidentes); debe existir. */
             incidente_id: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del reporte; debe estar dentro de la zona permitida.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del reporte; debe estar dentro de la zona permitida.
+             */
             longitude: number;
-            /** @default false */
+            /**
+             * @description Marca el reporte como oficial. Un ciudadano no puede (403).
+             * @default false
+             */
             es_oficial?: boolean;
+            /** @description Dirección legible del punto; arma el título del reporte. */
             direccion?: string;
         };
+        /** @description Comentario de un usuario en un reporte. */
         comentario: {
+            /** @description ID del comentario. */
             id: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte comentado.
+             */
             reporte_id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del autor.
+             */
             user_id: string;
+            /** @description Nombre visible del autor. */
             username?: string;
+            /** @description Rol del autor. */
             rol_name?: string;
+            /** @description Texto del comentario. */
             comentario: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del comentario.
+             */
             created_at: string;
         };
         /** @description Archivo (foto o video) que un usuario adjuntó a un reporte. */
         multimedia: {
+            /** @description ID del archivo. */
             id: number;
+            /** @description Ruta del archivo; se sirve en `/multimedia/{path}` y termina en .jpg o .mp4. */
             path: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario que lo subió.
+             */
             user_id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de subida.
+             */
             created_at: string;
         };
+        /** @description Etiqueta confirmada en un reporte, con su conteo. */
         tag: {
+            /** @description ID del tag del catálogo. */
             id: number;
+            /** @description Nombre del tag. */
             nombre: string;
             /** @description Cuántos usuarios han confirmado este tag en el reporte. */
             count: number;
         };
+        /** @description Punto registrado para un reporte. Hoy solo se guarda el del creador al crearlo. */
         location: {
+            /** @description ID del punto. */
             id: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del punto.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del punto.
+             */
             longitude: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario que lo registró.
+             */
             user_id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del registro.
+             */
             created_at: string;
         };
         /** @description Detalle completo de un reporte. */
         reporte: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte.
+             */
             id: string;
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
             titulo: components["schemas"]["titulo_reporte"];
             /** @description Dirección enviada por el cliente al crear el reporte. */
             direccion?: string;
+            /** @description Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0). */
             avistamientos: number;
+            /** @description Si es histórico: no sale en Incidentes y cuenta para el riesgo. */
             es_historico: boolean;
+            /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
@@ -899,15 +970,26 @@ export interface components {
              * @description Centroide de todas las locations (tabla puntos_origen).
              */
             longitude: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de creación.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del último cambio.
+             */
             updated_at: string;
+            /** @description Comentarios del reporte. */
             comentarios: components["schemas"]["comentario"][];
+            /** @description Fotos y videos adjuntos. */
             multimedia: components["schemas"]["multimedia"][];
+            /** @description Etiquetas confirmadas, con cuántos usuarios confirmaron cada una. */
             tags: components["schemas"]["tag"][];
+            /** @description Puntos registrados para el reporte. */
             locations: components["schemas"]["location"][];
         };
+        /** @description Reporte resumido con su distancia al punto consultado. */
         reporte_cercano: components["schemas"]["reporte_resumen"] & {
             /**
              * Format: double
@@ -915,19 +997,26 @@ export interface components {
              */
             distancia_m: number;
         };
+        /** @description Comentario nuevo. */
         crear_comentario_request: {
+            /** @description Texto del comentario. */
             comentario: string;
         };
         /** @description Foto (JPEG) o video (MP4) que el creador de un reporte sube a su reporte. */
         subir_multimedia_request: {
-            /** Format: binary */
+            /**
+             * Format: binary
+             * @description El archivo: JPEG de hasta 3 MiB y 16 MP, o MP4 (H.264) de hasta 8 MiB por defecto.
+             */
             file: string;
         };
+        /** @description Estado nuevo del reporte. */
         cambiar_estado_reporte_request: {
             estado: components["schemas"]["estado_reporte"];
         };
         /** @description Tags que el usuario autenticado confirma en el reporte. Reemplaza los que ya había confirmado: se agregan los nuevos y se quitan los que no vengan. Una lista vacía quita todos los suyos. Los tags deben ser del catálogo del tipo de incidente del reporte. */
         actualizar_tags_reporte_request: {
+            /** @description IDs de los tags confirmados, sin repetir. */
             tag_ids: number[];
         };
         /** @description Contraseña local. Registro y recuperación comparten esta regla. */
@@ -938,9 +1027,14 @@ export interface components {
          * @enum {string}
          */
         cliente: "web" | "mobile";
+        /** @description Datos de la cuenta nueva. */
         register_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta; no puede estar registrado.
+             */
             email: string;
+            /** @description Nombre visible del usuario. */
             username: string;
             password: components["schemas"]["password"];
             /**
@@ -950,27 +1044,48 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description Cuenta de usuario. */
         usuario: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
+            /** @description Nombre visible del usuario. */
             username: string;
+            /** @description ID del rol (ver GET /roles). */
             rol_id: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de registro.
+             */
             created_at: string;
         };
+        /** @description Sesión abierta: token de acceso y datos de la cuenta. */
         auth_response: {
+            /** @description JWT para el header `Authorization: Bearer <token>` de las rutas protegidas. */
             access_token: string;
+            /** @description Siempre `Bearer`. */
             token_type: string;
+            /** @description Segundos de vida del token de acceso. */
             expires_in: number;
             user: components["schemas"]["usuario"];
             /** @description Solo con `client` = `mobile`. En el web el refresh token va en la cookie HttpOnly `refresh_token`. */
             refresh_token?: string;
         };
+        /** @description Credenciales para iniciar sesión. */
         login_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
+            /** @description Contraseña de la cuenta. */
             password: string;
             /**
              * @description Con true la sesión dura hasta 90 días (30 sin usarse); con false, hasta 7 días (1 sin usarse) y la cookie se borra al cerrar el navegador.
@@ -979,6 +1094,7 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description ID token de Google para iniciar sesión. */
         google_login_request: {
             /** @description ID token de Google obtenido con el SDK de inicio de sesión del cliente. */
             id_token: string;
@@ -989,30 +1105,47 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description Sesión abierta con Google. Igual que AuthResponse, más `created`. */
         google_auth_response: components["schemas"]["auth_response"] & {
             /** @description true si esta petición creó la cuenta. */
             created: boolean;
         };
+        /** @description Cuenta del usuario autenticado. */
         usuario_me_response: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
+            /** @description Nombre visible del usuario. */
             username: string;
+            /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
             rol_name: string;
         };
+        /** @description Refresh token de una sesión móvil. */
         refresh_request: {
             /** @description Refresh token de una sesión móvil. El web no manda body; usa la cookie. */
             refresh_token: string;
         };
         /** @description Solicitud para recuperar la contraseña de un usuario. */
         recovery_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta. Por seguridad, responde 202 aunque no exista.
+             */
             email: string;
         };
         /** @description Solicitud para verificar el código de recuperación de contraseña. */
         verify_recovery_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo al que se envió el código.
+             */
             email: string;
             /** @description Código de verificación enviado al correo del usuario. */
             pin: string;
@@ -1030,37 +1163,65 @@ export interface components {
         };
         /** @description Tag del catálogo de un tipo de incidente (tabla tags), sin conteos por reporte. */
         tag_catalogo: {
+            /** @description ID del tag. */
             id: number;
+            /** @description Nombre del tag; único dentro de su tipo de incidente (sin importar mayúsculas). */
             nombre: string;
+            /** @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag. */
             peso: number;
         };
+        /** @description Tipo de incidente del catálogo, con sus etiquetas. */
         incidente: {
+            /** @description ID del tipo de incidente. */
             id: number;
+            /** @description Identificador del tipo (slug, p. ej. `socavon`). */
             nombre: string;
             /** @description Texto legible del incidente; es el que se muestra y arma el título del reporte. */
             etiqueta: string;
+            /** @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla. */
             tiempo_limite: number | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros; el web lo dibuja alrededor del reporte.
+             */
             radio: number | null;
-            /** @example #EF6C33 */
+            /**
+             * @description Color con el que se pinta en el mapa.
+             * @example #EF6C33
+             */
             color: string;
+            /** @description Etiquetas del catálogo de este tipo. */
             tags: components["schemas"]["tag_catalogo"][];
+            /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
         };
         /** @description Tag nuevo del catálogo. El incidente al que pertenece lo da el contexto (el incidente que se está creando), no el cliente. */
         crear_tag_request: {
+            /** @description Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas). */
             nombre: string;
-            /** @default 1 */
+            /**
+             * @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
+             * @default 1
+             */
             peso?: number;
         };
+        /** @description Tipo de incidente nuevo. */
         crear_incidente_request: {
+            /** @description Identificador del tipo (slug, p. ej. `socavon`); no se puede repetir. */
             nombre: string;
             /** @description Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre. */
             etiqueta?: string;
+            /** @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla. */
             tiempo_limite?: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros.
+             */
             radio?: number;
-            /** @default true */
+            /**
+             * @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
+             * @default true
+             */
             esta_activo?: boolean;
             /**
              * @description Se usa el gris por defecto (#757575).
@@ -1070,81 +1231,151 @@ export interface components {
             /** @description Tags del catálogo del incidente. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["crear_tag_request"][];
         };
+        /** @description Configuración completa del tipo de incidente; reemplaza la anterior (las etiquetas no se tocan). */
         actualizar_incidente_request: {
+            /** @description Identificador del tipo (slug); no puede ser el de otro tipo. */
             nombre: string;
             /** @description Texto legible del incidente (p. ej. "Socavón"); es el que se muestra y arma el título del reporte. */
             etiqueta: string;
+            /** @description Tiempo límite configurado para el tipo; null lo borra. */
             tiempo_limite: number | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros; null lo borra.
+             */
             radio: number | null;
-            /** @example #EF6C33 */
+            /**
+             * @description Color con el que se pinta en el mapa.
+             * @example #EF6C33
+             */
             color: string;
+            /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
         };
         /** @description Un usuario del sistema. */
         usuario_resumen: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
+            /** @description Nombre visible del usuario. */
             username: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta; puede ser null.
+             */
             email: string | null;
+            /** @description Nombre del rol. */
             rol_name: string;
+            /** @description Reportes que ha creado. */
             reportes_count: number;
         };
         /** @description Usuario encontrado por su correo. */
         usuario_correo: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
+            /** @description Nombre visible del usuario. */
             username: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
         };
+        /** @description Rol del sistema. */
         rol: {
+            /** @description ID del rol. */
             id: number;
+            /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
             nombre: string;
         };
+        /** @description Tipo de centro del catálogo (p. ej. Refugios o Salud). */
         tipos_centro: {
+            /** @description ID del tipo de centro. */
             id: number;
+            /** @description Nombre del tipo de centro. */
             nombre: string;
         };
+        /** @description Tipo de centro nuevo. */
         crear_tipo_centro_request: {
+            /** @description Nombre del tipo de centro; no se puede repetir. */
             nombre: string;
         };
         /** @description Detalle completo de un Centroide */
         centro: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del centro.
+             */
             id: string;
             /** @description Id del tipo de centro */
             tipo_centro: number;
+            /** @description Nombre del centro. */
             nombre: string;
+            /** @description Descripción libre del centro. */
             descripcion: string | null;
+            /** @description Ruta de la imagen del centro; se sirve en `/multimedia/{image_path}`. */
             image_path: string | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del centro.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del centro.
+             */
             longitude: number;
+            /** @description Capacidad máxima de personas. */
             capacidad: number | null;
+            /** @description Personas que hay en el centro; no puede ser mayor que la capacidad. */
             cantidad: number | null;
+            /** @description Si el centro está activo; los inactivos no salen en el mapa. */
             activo: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de registro del centro.
+             */
             created_at: string;
         };
+        /** @description Datos del centro nuevo. */
         crear_centro_request: {
+            /** @description ID del tipo de centro (ver GET /tipos-centro). */
             tipo_centro: number;
+            /** @description Nombre del centro. */
             nombre: string;
+            /** @description Descripción libre del centro. */
             descripcion?: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del centro.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del centro.
+             */
             longitude: number;
+            /** @description Capacidad máxima de personas. */
             capacidad?: number;
+            /** @description Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400). */
             cantidad?: number;
-            /** @default true */
+            /**
+             * @description Si el centro está activo; los inactivos no salen en el mapa.
+             * @default true
+             */
             activo?: boolean;
         };
         /** @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice. */
         poligono: {
-            /** @enum {string} */
+            /**
+             * @description Tipo de geometría GeoJSON; siempre `Polygon`.
+             * @enum {string}
+             */
             type: "Polygon";
             /** @description Un solo anillo exterior; los huecos se incorporarían como anillos adicionales. */
             coordinates: number[][][];
@@ -1155,14 +1386,22 @@ export interface components {
         };
         /** @description Reportes y centros activos cuyo centroide cae dentro del polígono. Los filtros de categoría, estado o capacidad se siguen aplicando en el cliente sobre este subconjunto. */
         buscar_area_response: {
+            /** @description Reportes activos dentro del polígono. */
             reportes: components["schemas"]["reporte_resumen"][];
+            /** @description Centros activos dentro del polígono. */
             centros: components["schemas"]["centro"][];
         };
         /** @description Celda de la cuadrícula del mapa de calor. Su punto es el promedio de la posición de sus reportes (no el centro de la celda), así que no se mueve al cambiar el zoom: un reporte solo queda siempre en su lugar. */
         celda_calor: {
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud promedio de los reportes de la celda.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud promedio de los reportes de la celda.
+             */
             longitude: number;
             /**
              * Format: double
@@ -1184,6 +1423,7 @@ export interface components {
              * @description Mayor peso entre las celdas devueltas (0 si no hay celdas); sirve para normalizar la intensidad.
              */
             peso_maximo: number;
+            /** @description Celdas con al menos un reporte. */
             celdas: components["schemas"]["celda_calor"][];
         };
         /**
@@ -1213,23 +1453,36 @@ export interface components {
              * @description Radio del círculo de la zona, en metros: el percentil 90 de las distancias de sus reportes al centro, no la máxima. Algunos reportes de la zona pueden quedar fuera del círculo.
              */
             radio_m: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Peso de la zona entre el de la zona con más peso (0 a 1).
+             */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
+            /** @description Reportes históricos de la zona. */
             reportes: number;
         };
         /** @description Colonia con su conteo de reportes históricos en el periodo (pestaña Histórico). */
         colonia_riesgo: {
-            /** @example Col. Obrera */
+            /**
+             * @description Nombre de la colonia, tomado de la dirección de sus reportes.
+             * @example Col. Obrera
+             */
             nombre: string;
+            /** @description Reportes históricos de la colonia en el periodo. */
             reportes: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Peso de la colonia entre el de la colonia con más peso (0 a 1).
+             */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
         };
         /** @description Cuántos reportes históricos hay de un tipo de incidente; el nombre y el color salen del catálogo (GET /incidentes). */
         conteo_categoria: {
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
+            /** @description Reportes históricos de ese tipo en el periodo. */
             total: number;
         };
         /** @description Resumen de riesgo de toda la ciudad para el panel "Riesgo e histórico". Todo sale de los reportes históricos (es_historico); los reportes activos son de Incidentes. */
@@ -1243,6 +1496,7 @@ export interface components {
             version_modelo: number;
             /** @description Reportes históricos del periodo que cuentan para el riesgo (sin los descartados). */
             total_historicos: number;
+            /** @description Cuántas de las zonas tienen nivel alto. */
             zonas_alto_riesgo: number;
             /** @description Zonas de mayor riesgo (grupos de reportes históricos cercanos entre sí), de mayor a menor score. */
             zonas: components["schemas"]["zona_riesgo"][];
@@ -1263,7 +1517,10 @@ export interface components {
         };
         /** @description Archivo .xlsx o .csv con el formato de importación: una fila de encabezados y un incidente por fila. Columnas obligatorias: Latitud, Longitud, Mes/año del Incidente y Categoria. Opcionales: Colonia, Personas afectadas (total) y Fallecidos (pueden faltar o ir vacías). No importan el orden, las mayúsculas ni los acentos, y las columnas de más se ignoran. En un .xlsx se lee la primera hoja que tenga esos encabezados; en un .csv el separador puede ser coma, punto y coma o tabulador. La fecha va como fecha de Excel, AAAA-MM, AAAA-MM-DD, MM/AAAA o DD/MM/AAAA; solo se guardan el mes y el año. Cada fila se guarda como un reporte histórico verificado en la categoría, con las personas afectadas como avistamientos y la colonia en la dirección; Fallecidos se valida pero no se guarda. */
         importar_dataset_request: {
-            /** Format: binary */
+            /**
+             * Format: binary
+             * @description Archivo .xlsx o .csv de hasta 1 MiB y 50,000 filas.
+             */
             file: string;
         };
         /** @description Problema de una fila del archivo importado. */
@@ -1278,13 +1535,19 @@ export interface components {
              * @example Mes/año del Incidente
              */
             columna: string;
-            /** @example falta la fecha */
+            /**
+             * @description Qué está mal en la fila o la celda.
+             * @example falta la fecha
+             */
             mensaje: string;
         };
         /** @description El archivo tiene filas inválidas y no se importó nada. errores trae los primeros 100 errores y total_errores cuenta todos los errores del archivo, no las filas: una fila inválida puede tener varios (por ejemplo, fecha y categoría). */
         error_importacion: {
+            /** @description Resumen del error. */
             message: string;
+            /** @description Errores en todo el archivo. */
             total_errores: number;
+            /** @description Los primeros 100 errores, por fila. */
             errores: components["schemas"]["error_fila_importacion"][];
         };
     };

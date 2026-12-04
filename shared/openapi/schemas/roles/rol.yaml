@@ -1,7 +1,10 @@
+description: Rol del sistema.
 type: object
 required: [id, nombre]
 properties:
   id:
     type: integer
+    description: ID del rol.
   nombre:
     type: string
+    description: Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista).

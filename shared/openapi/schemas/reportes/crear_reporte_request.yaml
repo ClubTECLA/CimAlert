@@ -1,21 +1,27 @@
+description: Datos del reporte nuevo. La foto o el video se suben después.
 type: object
 required: [incidente_id, latitude, longitude]
 properties:
   incidente_id:
     type: integer
+    description: ID del tipo de incidente (ver GET /incidentes); debe existir.
   latitude:
     type: number
     format: double
     minimum: -90
     maximum: 90
+    description: Latitud del reporte; debe estar dentro de la zona permitida.
   longitude:
     type: number
     format: double
     minimum: -180
     maximum: 180
+    description: Longitud del reporte; debe estar dentro de la zona permitida.
   es_oficial:
     type: boolean
     default: false
+    description: Marca el reporte como oficial. Un ciudadano no puede (403).
   direccion:
     type: string
     maxLength: 255
+    description: Dirección legible del punto; arma el título del reporte.

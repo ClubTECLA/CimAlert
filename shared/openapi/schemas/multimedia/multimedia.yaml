@@ -4,11 +4,15 @@ required: [id, path, user_id, created_at]
 properties:
   id:
     type: integer
+    description: ID del archivo.
   path:
     type: string
+    description: Ruta del archivo; se sirve en `/multimedia/{path}` y termina en .jpg o .mp4.
   user_id:
     type: string
     format: uuid
+    description: UUID del usuario que lo subió.
   created_at:
     type: string
     format: date-time
+    description: Fecha de subida.

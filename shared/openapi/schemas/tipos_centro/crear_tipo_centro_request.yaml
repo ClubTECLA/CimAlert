@@ -1,3 +1,4 @@
+description: Tipo de centro nuevo.
 type: object
 required: [nombre]
 properties:
@@ -5,3 +6,4 @@ properties:
     type: string
     minLength: 1
     maxLength: 50
+    description: Nombre del tipo de centro; no se puede repetir.

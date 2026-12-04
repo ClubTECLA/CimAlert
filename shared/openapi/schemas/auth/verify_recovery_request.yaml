@@ -5,6 +5,7 @@ properties:
   email:
     type: string
     format: email
+    description: Correo al que se envió el código.
   pin:
     type: string
     pattern: '^[0-9]{6}$'

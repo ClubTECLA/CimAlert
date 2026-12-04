@@ -1,13 +1,16 @@
+description: Datos de la cuenta nueva.
 type: object
 required: [email, username, password]
 properties:
   email:
     type: string
     format: email
+    description: Correo de la cuenta; no puede estar registrado.
   username:
     type: string
     minLength: 1
     maxLength: 100
+    description: Nombre visible del usuario.
   password:
     $ref: './password.yaml'
   remember_me:

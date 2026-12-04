@@ -1,3 +1,4 @@
+description: Estado nuevo del reporte.
 type: object
 required: [estado]
 properties:

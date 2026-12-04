@@ -20,8 +20,10 @@ properties:
   id:
     type: string
     format: uuid
+    description: UUID del reporte.
   incidente_id:
     type: integer
+    description: ID del tipo de incidente.
   titulo:
     $ref: '../../openapi.yaml#/components/schemas/TituloReporte'
   direccion:
@@ -29,10 +31,13 @@ properties:
     description: Dirección enviada por el cliente al crear el reporte.
   avistamientos:
     type: integer
+    description: Avistamientos sumados al reporte con agregarAvistamiento (empieza en 0).
   es_historico:
     type: boolean
+    description: 'Si es histórico: no sale en Incidentes y cuenta para el riesgo.'
   es_oficial:
     type: boolean
+    description: Si lo creó una autoridad como reporte oficial.
   estado_actual:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
   latitude:
@@ -46,22 +51,28 @@ properties:
   created_at:
     type: string
     format: date-time
+    description: Fecha de creación.
   updated_at:
     type: string
     format: date-time
+    description: Fecha del último cambio.
   comentarios:
     type: array
+    description: Comentarios del reporte.
     items:
       $ref: '../../openapi.yaml#/components/schemas/Comentario'
   multimedia:
     type: array
+    description: Fotos y videos adjuntos.
     items:
       $ref: '../../openapi.yaml#/components/schemas/Multimedia'
   tags:
     type: array
+    description: Etiquetas confirmadas, con cuántos usuarios confirmaron cada una.
     items:
       $ref: '../../openapi.yaml#/components/schemas/Tag'
   locations:
     type: array
+    description: Puntos registrados para el reporte.
     items:
       $ref: '../../openapi.yaml#/components/schemas/Location'

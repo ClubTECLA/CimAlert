@@ -5,3 +5,4 @@ required: [message]
 properties:
   message:
     type: string
+    description: Mensaje del error.
