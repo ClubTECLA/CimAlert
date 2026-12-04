@@ -31,12 +31,6 @@ const (
 	rolKey
 )
 
-// AuthState es lo que Auth consulta del usuario en cada petición.
-type AuthState struct {
-	PasswordChangedAt *time.Time
-	Rol               string // nombre del rol vigente en la base
-}
-
 // ContextWithRol agrega el rol del usuario autenticado al contexto. La llama
 // Auth con el claim "rol" del JWT.
 func ContextWithRol(ctx context.Context, rol string) context.Context {
@@ -81,7 +75,7 @@ func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 //
 // passwordChangedAt se consulta en cada petición autenticada para rechazar
 // los tokens emitidos antes del último cambio de contraseña.
-func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.Context) {
+func Auth(secret string, scopesKey string, passwordChangedAt PasswordChangedAtFunc) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		if _, protected := c.Get(scopesKey); !protected {
 			c.Next()
@@ -123,7 +117,7 @@ func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.C
 			return
 		}
 
-		estado, err := estadoDe(c.Request.Context(), userID)
+		changedAt, err := passwordChangedAt(c.Request.Context(), userID)
 		if db.IsNotFound(err) {
 			httperr.Responder(c, httperr.ErrTokenInvalido)
 			return
@@ -135,18 +129,12 @@ func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.C
 		// Sin "pwd_at" (tokens viejos o de usuarios que nunca cambiaron la
 		// contraseña) el claim vale "" y solo pasa si password_changed_at es nil.
 		pwdAt, _ := claims[ClaimVersionCredencial].(string)
-		if tokenAnteriorAlCambio(pwdAt, estado.PasswordChangedAt) {
+		if tokenAnteriorAlCambio(pwdAt, changedAt) {
 			httperr.Responder(c, httperr.ErrTokenInvalido)
 			return
 		}
 
-		// El rol del token debe ser el vigente: un cambio de rol surte efecto
-		// de inmediato, no cuando expire el token.
-		rol, tieneRol := claims["rol"].(string)
-		if tieneRol && rol != estado.Rol {
-			httperr.Responder(c, httperr.ErrTokenInvalido)
-			return
-		}
+		rol, _ := claims["rol"].(string)
 
 		ctx := ContextWithUserID(c.Request.Context(), userID)
 		ctx = ContextWithRol(ctx, rol)
@@ -251,10 +239,9 @@ func RequestLogger() gin.HandlerFunc {
 	}
 }
 
-// AuthStateFunc devuelve el estado vigente del usuario (fecha del último
-// cambio de contraseña y rol actual). Auth lo usa para rechazar los JWT
-// emitidos antes de un reset de contraseña o de un cambio de rol.
-type AuthStateFunc func(ctx context.Context, userID uuid.UUID) (AuthState, error)
+// PasswordChangedAtFunc devuelve users.password_changed_at del usuario (nil si nunca cambió).
+// Auth la usará para rechazar los JWT emitidos antes de un reset.
+type PasswordChangedAtFunc func(ctx context.Context, userID uuid.UUID) (*time.Time, error)
 
 // ClaimVersionCredencial es el claim del JWT con la versión de la contraseña
 // (password_changed_at) contra la que se validó el login.

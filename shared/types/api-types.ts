@@ -426,23 +426,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/{userId}/rol": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** @description Cambia el rol de un usuario. Solo para administradores. */
-        patch: operations["cambiarRolUsuario"];
-        trace?: never;
-    };
     "/roles": {
         parameters: {
             query?: never;
@@ -674,7 +657,6 @@ export interface components {
         CrearIncidenteRequest: components["schemas"]["crear_incidente_request"];
         ActualizarIncidenteRequest: components["schemas"]["actualizar_incidente_request"];
         UsuarioResumen: components["schemas"]["usuario_resumen"];
-        UsuarioRol: components["schemas"]["usuario_rol"];
         UsuarioCorreo: components["schemas"]["usuario_correo"];
         Rol: components["schemas"]["rol"];
         TiposCentro: components["schemas"]["tipos_centro"];
@@ -692,7 +674,6 @@ export interface components {
         ImportarDatasetRequest: components["schemas"]["importar_dataset_request"];
         ErrorFilaImportacion: components["schemas"]["error_fila_importacion"];
         ErrorImportacion: components["schemas"]["error_importacion"];
-        CambiarRolRequest: components["schemas"]["cambiar_rol_request"];
         /**
          * @description Derivado, no almacenado: etiqueta del incidente + " en " + direccion (p. ej. "Socavón en Calle Flores Magón 8267 · Zona Centro"). Sin dirección, solo la etiqueta.
          * @example Socavón en Calle Flores Magón 8267 · Zona Centro
@@ -997,17 +978,6 @@ export interface components {
             username: string;
             /** Format: email */
             email: string;
-        };
-        cambiar_rol_request: {
-            rol: string;
-        };
-        usuario_rol: {
-            /** Format: uuid */
-            id: string;
-            username: string;
-            /** Format: email */
-            email: string | null;
-            rol_name: string;
         };
         rol: {
             id: number;
@@ -2963,86 +2933,6 @@ export interface operations {
             };
             /** @description No hay un usuario con ese email */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description Error interno del servidor */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-        };
-    };
-    cambiarRolUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["cambiar_rol_request"];
-            };
-        };
-        responses: {
-            /** @description Rol actualizado */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["usuario_rol"];
-                };
-            };
-            /** @description Rol inexistente o datos inválidos */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description No autenticado */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description El usuario no tiene rol de administrador */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description Usuario no encontrado */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description La operación dejaría al sistema sin administradores */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

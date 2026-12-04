@@ -132,7 +132,7 @@ var _ httpapi.StrictServerInterface = api{}
 //
 // passwordChangedAt deja que middleware.Auth rechace los tokens emitidos
 // antes del último cambio de contraseña del usuario.
-func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, opts ...RouterOption) *gin.Engine {
+func NewRouter(h Handlers, jwtSecret string, passwordChangedAt middleware.PasswordChangedAtFunc, opts ...RouterOption) *gin.Engine {
 	cfg := routerConfig{
 		maxMultimediaBytes: defaultMaxMultimediaBytes,
 		rateLimitRafaga:    middleware.RateLimitRafaga,
@@ -227,7 +227,7 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 			httperr.ResponderConStatus(c, status, err.Error())
 		},
 		Middlewares: []httpapi.MiddlewareFunc{
-			middleware.Auth(jwtSecret, string(httpapi.BearerAuthScopes), estadoDe),
+			middleware.Auth(jwtSecret, string(httpapi.BearerAuthScopes), passwordChangedAt),
 			middleware.RequireRole(string(httpapi.BearerAuthScopes)),
 			// Límite por IP de recuperación de contraseña, para frenar la fuerza bruta de PINs entre cuentas.
 			middleware.RateLimitPorIP(cfg.rateLimitRafaga, middleware.RateLimitIntervalo, "/v1/auth/recovery", "/v1/auth/recovery/verify", "/v1/auth/recovery/reset"),

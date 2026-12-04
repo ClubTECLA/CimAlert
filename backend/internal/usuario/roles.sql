@@ -6,6 +6,3 @@ WHERE nombre = 'ciudadano';
 SELECT id, nombre
 FROM roles
 ORDER BY id;
-
--- name: GetRolByNombre :one
-SELECT id, nombre FROM roles WHERE nombre = $1;
