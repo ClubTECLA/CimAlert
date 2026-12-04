@@ -29,6 +29,7 @@ export default function DatasetDropzone({ busy = false, onSelect }: DatasetDropz
             className={`
                 flex w-full shrink-0 flex-col items-center gap-1.5 rounded-2xl
                 border border-dashed p-4.5 text-center
+                focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand
                 ${dragging ? "border-brand bg-brand-subtle" : "border-line-strong bg-subtle"}
                 ${busy ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-line-soft/60"}
             `}

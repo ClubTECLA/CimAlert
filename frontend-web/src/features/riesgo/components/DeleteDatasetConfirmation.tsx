@@ -33,6 +33,7 @@ export default function DeleteDatasetConfirmation({ dataset, onDeleted }: Delete
             if (typeof error === "object" && error !== null && "status" in error && error.status === 404) {
                 onDeleted(dataset.sha256);
                 closeModal();
+                return;
             }
             showMessage(error instanceof Error ? error.message : "No se pudo borrar el dataset.", {
                 color: "red", showTime: 4000, title: "No se pudo borrar", type: "float",

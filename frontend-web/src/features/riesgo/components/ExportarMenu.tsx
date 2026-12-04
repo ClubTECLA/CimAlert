@@ -55,6 +55,14 @@ export default function ExportarMenu() {
         }
     };
 
+    // Como IncidentMoreActions: al cerrar con Escape o Tab, el foco vuelve al botón (el visible: hay uno para
+    // teléfono y otro para escritorio) en lugar de perderse con la opción que desaparece.
+    const cerrar = () => {
+        setOpen(false);
+        const botones = wrapperRef.current?.querySelectorAll<HTMLButtonElement>(":scope > button") ?? [];
+        Array.from(botones).find((boton) => boton.offsetParent !== null)?.focus();
+    };
+
     const titulo = exportando ? "Exportando…" : "Exportar";
     const toggle = () => setOpen((value) => !value);
 
@@ -67,7 +75,7 @@ export default function ExportarMenu() {
                 className="max-sm:hidden" onClick={toggle} />
             {open &&
                 <div className="absolute right-0 top-full z-20 mt-2">
-                    <OptionsMenu id={menuId} ariaLabel="Formato de exportación" onClose={() => setOpen(false)}>
+                    <OptionsMenu id={menuId} ariaLabel="Formato de exportación" onClose={cerrar}>
                         <OptionsTile id="csv" title="CSV (Excel, UTF-8)" onClick={() => void exportar("csv")} />
                         <OptionsTile id="xlsx" title="XLSX" onClick={() => void exportar("xlsx")} />
                     </OptionsMenu>

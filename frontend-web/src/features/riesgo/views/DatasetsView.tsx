@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuCircleAlert, LuCircleCheck, LuTrash2 } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
 import useModals from "@/panels/useModals";
@@ -65,14 +65,18 @@ export default function DatasetsView() {
     const [importando, setImportando] = useState(false);
     const [resultado, setResultado] = useState<ResultadoImportacion | null>(null);
 
+    // Solo la carga más reciente escribe la lista: una respuesta vieja que llega tarde no la pisa.
+    const ultimaCarga = useRef(0);
+
     const cargar = useCallback(async (signal?: AbortSignal) => {
+        const carga = ++ultimaCarga.current;
         try {
             const data = await listarDatasets(signal);
-            if (signal?.aborted) return;
+            if (signal?.aborted || carga !== ultimaCarga.current) return;
             setDatasets(data);
             setErrorLista(null);
         } catch (err) {
-            if (isAbort(err) || signal?.aborted) return;
+            if (isAbort(err) || signal?.aborted || carga !== ultimaCarga.current) return;
             setErrorLista(err instanceof Error ? err.message : "No se pudieron cargar los datasets.");
         }
     }, []);
@@ -109,7 +113,7 @@ export default function DatasetsView() {
                 setDatasets((actuales) => actuales?.filter((d) => d.sha256 !== sha256) ?? null);
                 void cargar();
             },
-        });
+        }, { fullFocus: true });
     };
 
     return (
