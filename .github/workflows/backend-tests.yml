@@ -37,12 +37,13 @@ jobs:
 
       - name: generated.go coincide con el contrato OpenAPI
         run: |
-          version=$(go list -m -f '{{.Version}}' github.com/oapi-codegen/oapi-codegen/v2)
-          go install "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${version}"
-          export PATH="$(go env GOPATH)/bin:$PATH"
-          oapi-codegen -config "$OAPI_CONFIG" ../shared/openapi/openapi.yaml
+          # go tool, igual que task generate: compila oapi-codegen con las
+          # dependencias de nuestro go.mod. go install pkg@version las ignora y
+          # usa las del go.mod de oapi-codegen, así que al subir kin-openapi en
+          # el nuestro el CI generaba otro archivo que el de las máquinas locales.
+          go tool oapi-codegen -config "$OAPI_CONFIG" ../shared/openapi/openapi.yaml
           if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::generated.go no coincide con shared/openapi/openapi.yaml. Corre en backend/: oapi-codegen -config $OAPI_CONFIG ../shared/openapi/openapi.yaml y sube los cambios."
+            echo "::error::generated.go no coincide con shared/openapi/openapi.yaml. Corre en backend/: task generate (o go tool oapi-codegen -config $OAPI_CONFIG ../shared/openapi/openapi.yaml) y sube los cambios."
             git status --short
             exit 1
           fi
