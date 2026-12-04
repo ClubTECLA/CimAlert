@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { almacenSesion } from './almacenSesion';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { env } from './env';
@@ -86,7 +87,7 @@ export const useSessionStore = create<SessionState>()(
     {
       // Con "Recordarme" se entra directo al mapa en la siguiente apertura; ver `aGuardar`.
       name: 'sesion',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => almacenSesion),
       partialize: aGuardar,
       // Sesiones guardadas antes de existir "Recordarme" (sin el campo): se siguen recordando.
       merge: (guardado, actual) => {

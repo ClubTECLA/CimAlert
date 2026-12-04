@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// La sesión se guarda en AsyncStorage (módulo nativo); aquí basta un almacenamiento en memoria.
+// Los tokens van al almacén seguro (expo-secure-store) y el resto del estado a AsyncStorage. Ambos son
+// módulos nativos; aquí bastan almacenamientos en memoria. `seguro` se expone para inspeccionarlo.
+const seguro = vi.hoisted(() => new Map<string, string>());
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async (k: string) => seguro.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => void seguro.set(k, v),
+  deleteItemAsync: async (k: string) => void seguro.delete(k),
+}));
 vi.mock('@react-native-async-storage/async-storage', () => {
   const datos = new Map<string, string>();
   return {
@@ -119,5 +126,67 @@ describe('Recordarme', () => {
     await AsyncStorage.setItem('sesion', JSON.stringify({ state: { token: 'viejo', modo: 'usuario' }, version: 0 }));
     await useSessionStore.persist.rehydrate();
     expect(useSessionStore.getState()).toMatchObject({ token: 'viejo', modo: 'usuario', recordar: true, refreshToken: null });
+  });
+});
+
+// Los valores son únicos ('...-secreto') para poder buscarlos como texto dentro de lo guardado.
+describe('almacenamiento seguro de los tokens', () => {
+  const vaciarCola = () => new Promise((r) => setTimeout(r, 0));
+
+  beforeEach(async () => {
+    useSessionStore.getState().clear();
+    await vaciarCola();
+    seguro.clear();
+  });
+
+  it('con "Recordarme" los tokens van al almacén seguro y no a AsyncStorage', async () => {
+    useSessionStore.getState().iniciarSesion('tok-secreto', { refreshToken: 'ref-secreto', recordar: true });
+
+    await vi.waitFor(() => expect([...seguro.values()].sort()).toEqual(['ref-secreto', 'tok-secreto']));
+
+    const enAsyncStorage = await AsyncStorage.getItem('sesion');
+    expect(enAsyncStorage).not.toContain('tok-secreto');
+    expect(enAsyncStorage).not.toContain('ref-secreto');
+    expect(enAsyncStorage).toContain('usuario'); // el resto del estado sí queda ahí
+  });
+
+  it('sin "Recordarme" no se guarda ningún token en ninguna parte', async () => {
+    useSessionStore.getState().iniciarSesion('tok-secreto', { refreshToken: 'ref-secreto', recordar: false });
+    await vaciarCola();
+
+    expect(seguro.size).toBe(0);
+    expect(await AsyncStorage.getItem('sesion')).not.toContain('tok-secreto');
+  });
+
+  it('cerrar sesión borra los tokens del almacén seguro', async () => {
+    useSessionStore.getState().iniciarSesion('tok-secreto', { refreshToken: 'ref-secreto', recordar: true });
+    await vi.waitFor(() => expect(seguro.size).toBe(2));
+
+    useSessionStore.getState().clear();
+
+    await vi.waitFor(() => expect(seguro.size).toBe(0));
+  });
+
+  it('migra los tokens que versiones anteriores dejaron en texto plano en AsyncStorage', async () => {
+    await AsyncStorage.setItem(
+      'sesion',
+      JSON.stringify({
+        state: { token: 'tok-viejo-secreto', refreshToken: 'ref-viejo-secreto', modo: 'usuario', recordar: true },
+        version: 0,
+      }),
+    );
+
+    await useSessionStore.persist.rehydrate();
+
+    // La sesión se conserva, pero los tokens ya solo están en el almacén seguro.
+    expect(useSessionStore.getState()).toMatchObject({
+      token: 'tok-viejo-secreto',
+      refreshToken: 'ref-viejo-secreto',
+      modo: 'usuario',
+    });
+    expect([...seguro.values()].sort()).toEqual(['ref-viejo-secreto', 'tok-viejo-secreto']);
+    const enAsyncStorage = await AsyncStorage.getItem('sesion');
+    expect(enAsyncStorage).not.toContain('tok-viejo-secreto');
+    expect(enAsyncStorage).not.toContain('ref-viejo-secreto');
   });
 });
