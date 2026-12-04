@@ -147,7 +147,7 @@ rolDeUsuario:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UsuarioResumen'
+              $ref: '#/components/schemas/UsuarioRol'
       '400':
         description: Rol inexistente o datos inválidos
         content:
@@ -193,6 +193,8 @@ components:
       $ref: '../schemas/users/usuario_resumen.yaml'
     UsuarioCorreo:
       $ref: '../schemas/users/usuario_correo.yaml'
+    UsuarioRol:
+      $ref: '../schemas/users/usuario_rol.yaml'
     CambiarRolRequest:
       $ref: '../schemas/users/cambiar_rol_request.yaml'
     ErrorResponse:

@@ -674,6 +674,7 @@ export interface components {
         CrearIncidenteRequest: components["schemas"]["crear_incidente_request"];
         ActualizarIncidenteRequest: components["schemas"]["actualizar_incidente_request"];
         UsuarioResumen: components["schemas"]["usuario_resumen"];
+        UsuarioRol: components["schemas"]["usuario_rol"];
         UsuarioCorreo: components["schemas"]["usuario_correo"];
         Rol: components["schemas"]["rol"];
         TiposCentro: components["schemas"]["tipos_centro"];
@@ -999,6 +1000,14 @@ export interface components {
         };
         cambiar_rol_request: {
             rol: string;
+        };
+        usuario_rol: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** Format: email */
+            email: string | null;
+            rol_name: string;
         };
         rol: {
             id: number;
@@ -2993,7 +3002,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["usuario_resumen"];
+                    "application/json": components["schemas"]["usuario_rol"];
                 };
             };
             /** @description Rol inexistente o datos inválidos */

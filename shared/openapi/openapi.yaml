@@ -180,6 +180,8 @@ components:
       $ref: './schemas/incidentes/actualizar_incidente_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
+    UsuarioRol:
+      $ref: './schemas/users/usuario_rol.yaml'
     UsuarioCorreo:
       $ref: './schemas/users/usuario_correo.yaml'
     Rol:
