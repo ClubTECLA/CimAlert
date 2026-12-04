@@ -106,10 +106,13 @@ function refreshAccess(generation: number): Promise<RefreshResult> {
 async function throwApiError(response: Response): Promise<never> {
     const responseBody = await response.text()
     let message = response.statusText || 'No se pudo completar la solicitud.'
+    // El cuerpo JSON completo, para quien necesite más que el mensaje (p. ej. los errores por fila al importar).
+    let data: unknown
 
     if (responseBody) {
         try {
             const errorData: unknown = JSON.parse(responseBody)
+            data = errorData
             if (
                 typeof errorData === 'object'
                 && errorData !== null
@@ -125,7 +128,7 @@ async function throwApiError(response: Response): Promise<never> {
         }
     }
 
-    throw Object.assign(new Error(message), { status: response.status })
+    throw Object.assign(new Error(message), { status: response.status, data })
 }
 
 // Sin respuesta en este tiempo se aborta; quien sube archivos puede pasar su propio `signal` con más margen.
@@ -173,7 +176,25 @@ export interface ApiRequestInit extends Omit<RequestInit, 'body'> {
 }
 
 /** Petición a la API: `path` es relativo a apiUrl (p. ej. "/reportes"). Devuelve el JSON, o undefined con 202/204/205. */
-export async function apiRequest<T>(path: string, { json, body, query, auth = true, headers, ...init }: ApiRequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+    const response = await apiResponse(path, init)
+
+    if ([202, 204, 205].includes(response.status)) {
+        return undefined as T
+    }
+
+    try {
+        return await response.json() as T
+    } catch (error) {
+        throw requestError(error, 'El servidor envió una respuesta inválida.')
+    }
+}
+
+/**
+ * Como apiRequest, pero devuelve la respuesta (ya comprobada) sin leer el cuerpo: para descargar archivos.
+ * El tiempo límite cubre la respuesta y también la lectura del cuerpo.
+ */
+export async function apiResponse(path: string, { json, body, query, auth = true, headers, ...init }: ApiRequestInit = {}): Promise<Response> {
     const startedGeneration = sessionToken.generation()
     const initialToken = auth ? sessionToken.get() : null
     if (auth && !initialToken) {
@@ -228,13 +249,5 @@ export async function apiRequest<T>(path: string, { json, body, query, auth = tr
         return throwApiError(response)
     }
 
-    if ([202, 204, 205].includes(response.status)) {
-        return undefined as T
-    }
-
-    try {
-        return await response.json() as T
-    } catch (error) {
-        throw requestError(error, 'El servidor envió una respuesta inválida.')
-    }
+    return response
 }

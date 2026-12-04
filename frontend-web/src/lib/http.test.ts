@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, apiUrl, onSessionExpired, sessionToken } from "./http";
+import { apiRequest, apiResponse, apiUrl, onSessionExpired, sessionToken } from "./http";
 
 const jsonResponse = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -212,5 +212,37 @@ describe("apiRequest", () => {
         await expect(apiRequest("/auth/logout", { method: "POST", auth: false })).resolves.toBeUndefined();
         const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
         expect(init.credentials).toBe("include");
+    });
+});
+
+describe("errores con cuerpo y respuestas sin leer", () => {
+    it("el error lleva el status y el cuerpo JSON completo", async () => {
+        sessionToken.set("t1");
+        const cuerpo = { message: "hay 2 errores", errores: [{ fila: 3, columna: "Latitud", mensaje: "x" }], total_errores: 2 };
+        fetchMock.mockResolvedValue(jsonResponse(422, cuerpo));
+
+        const error = await apiRequest("/riesgo/datasets", { method: "POST" }).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ message: "hay 2 errores", status: 422, data: cuerpo });
+    });
+
+    it("apiResponse devuelve la respuesta sin leer el cuerpo, con el mismo token y errores", async () => {
+        sessionToken.set("t1");
+        fetchMock.mockResolvedValueOnce(new Response("a,b\n", {
+            status: 200,
+            headers: { "Content-Disposition": 'attachment; filename="x.csv"' },
+        }));
+
+        const response = await apiResponse("/riesgo/exportar", { query: { formato: "csv" } });
+
+        expect(await response.text()).toBe("a,b\n");
+        expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="x.csv"');
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        expect(url).toBe(`${apiUrl}/riesgo/exportar?formato=csv`);
+        expect(new Headers(init.headers).get("Authorization")).toBe("Bearer t1");
+
+        fetchMock.mockResolvedValueOnce(jsonResponse(400, { message: "formato inválido" }));
+        await expect(apiResponse("/riesgo/exportar")).rejects.toMatchObject({ status: 400, message: "formato inválido" });
     });
 });

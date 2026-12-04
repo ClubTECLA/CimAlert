@@ -121,3 +121,9 @@ export type ApiConteoCategoria = components['schemas']['conteo_categoria']
 export type ApiResumenRiesgo = components['schemas']['resumen_riesgo']
 export type ApiObtenerMapaCalorQuery = operations['obtenerMapaCalor']['parameters']['query']
 export type ApiObtenerResumenRiesgoQuery = NonNullable<operations['obtenerResumenRiesgo']['parameters']['query']>
+
+// Datasets históricos importados y exportación del riesgo
+export type ApiDatasetHistorico = components['schemas']['dataset_historico']
+export type ApiErrorImportacion = components['schemas']['error_importacion']
+export type ApiErrorFilaImportacion = components['schemas']['error_fila_importacion']
+export type ApiExportarRiesgoQuery = NonNullable<operations['exportarRiesgo']['parameters']['query']>

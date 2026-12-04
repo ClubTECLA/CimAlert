@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LuDownload, LuInfo, LuMap } from "react-icons/lu";
+import { LuDatabase, LuInfo, LuMap } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
 import Button from "@/components/ui/Button";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
@@ -8,6 +8,7 @@ import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useRiesgo } from "../useRiesgo";
 import { barrasCategorias, formatCount, subtituloModelo } from "../riesgo";
 import RiesgoRow from "../components/RiesgoRow";
+import ExportarMenu from "../components/ExportarMenu";
 
 const sectionTitleStyle = "text-xs font-semibold tracking-[0.72px] text-ink-muted";
 const noteStyle = "py-6 text-center text-sm text-ink-muted";
@@ -24,10 +25,11 @@ function Metric({ value, label, color }: { value: string; label: string; color: 
 
 // "28. Riesgo - RiesgoHistorico" del Figma: zonas de riesgo estimadas y colonias con más incidentes, a partir de
 // los reportes históricos. El mapa (RiesgoLayer) muestra a la vez el calor y las zonas.
-// shortcut: sin "Exportar", filtros ni el detalle de zona del Figma; quedan para cuando existan en el backend.
+// "Datasets" (sin diseño en el Figma) abre el panel para importar y borrar datasets históricos.
+// shortcut: sin filtros ni el detalle de zona del Figma; quedan para cuando existan en el backend.
 export default function RiesgoView() {
     const { resumen, error, enfocarZona, setPanelAbierto, verEnMapa } = useRiesgo();
-    const { closePanel } = useCommonPanel();
+    const { closePanel, openPanel } = useCommonPanel();
     const { categories } = useReportes();
     const [tab, setTab] = useState(0);
     // El subtítulo dice "hoy 14:20": se recalcula cada minuto por si el panel queda abierto al cambiar de día.
@@ -56,8 +58,9 @@ export default function RiesgoView() {
             title="Riesgo e histórico"
             subtitle={resumen ? subtituloModelo(resumen.generado_en, resumen.version_modelo, now) : "Cargando modelo…"}
             headerActions={<>
-                <Button size="md" variant="subtle" icon={<LuDownload />} ariaLabel="Exportar" tooltip="Exportar (próximamente)" disabled className="sm:hidden" />
-                <Button size="md" variant="subtle" icon={<LuDownload />} title="Exportar" disabled tooltip="Próximamente" className="max-sm:hidden" />
+                <Button size="md" variant="subtle" icon={<LuDatabase />} ariaLabel="Datasets" tooltip="Datasets históricos" className="sm:hidden" onClick={() => openPanel("Datasets históricos")} />
+                <Button size="md" variant="subtle" icon={<LuDatabase />} title="Datasets" tooltip="Datasets históricos" className="max-sm:hidden" onClick={() => openPanel("Datasets históricos")} />
+                <ExportarMenu />
             </>}
             arrangementSubsections="toDown"
             className="min-h-0"
@@ -99,7 +102,7 @@ export default function RiesgoView() {
                     {!error && !resumen && <span className={noteStyle}>Cargando riesgo…</span>}
                     {vacio &&
                         <span className={noteStyle}>
-                            Todavía no hay reportes históricos. Un reporte cuenta para el riesgo cuando un rol oficial lo pasa a histórico desde su detalle.
+                            Todavía no hay reportes históricos. Un reporte cuenta para el riesgo cuando un rol oficial lo pasa a histórico desde su detalle, o cuando se importa un dataset (botón "Datasets").
                         </span>
                     }
 
