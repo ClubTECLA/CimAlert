@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Los tokens van al almacén seguro (expo-secure-store) y el resto del estado a AsyncStorage. Ambos son
 // módulos nativos; aquí bastan almacenamientos en memoria. `seguro` se expone para inspeccionarlo.
 const seguro = vi.hoisted(() => new Map<string, string>());
+const fallos = vi.hoisted(() => ({ escritura: false }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => seguro.get(k) ?? null,
-  setItemAsync: async (k: string, v: string) => void seguro.set(k, v),
+  setItemAsync: async (k: string, v: string) => {
+    if (fallos.escritura) throw new Error('fallo simulado del almacén seguro');
+    seguro.set(k, v);
+  },
   deleteItemAsync: async (k: string) => void seguro.delete(k),
 }));
 vi.mock('@react-native-async-storage/async-storage', () => {
@@ -188,5 +192,48 @@ describe('almacenamiento seguro de los tokens', () => {
     const enAsyncStorage = await AsyncStorage.getItem('sesion');
     expect(enAsyncStorage).not.toContain('tok-viejo-secreto');
     expect(enAsyncStorage).not.toContain('ref-viejo-secreto');
+  });
+});
+
+describe('guardados incompletos y usuarios sin credenciales', () => {
+  const vaciarCola = () => new Promise((r) => setTimeout(r, 0));
+
+  beforeEach(async () => {
+    fallos.escritura = false;
+    useSessionStore.getState().clear();
+    await vaciarCola();
+    seguro.clear();
+  });
+
+  it('si falla guardar los tokens de una sesión nueva, al reabrir no se restaura la anterior', async () => {
+    useSessionStore.getState().iniciarSesion('tok-a-secreto', { refreshToken: 'ref-a-secreto', recordar: true });
+    await vi.waitFor(() => expect(seguro.size).toBe(2));
+
+    fallos.escritura = true;
+    try {
+      useSessionStore.getState().iniciarSesion('tok-b-secreto', { refreshToken: 'ref-b-secreto', recordar: true });
+      await vaciarCola();
+    } finally {
+      fallos.escritura = false;
+    }
+
+    // La sesión nueva sigue activa en memoria...
+    expect(useSessionStore.getState().token).toBe('tok-b-secreto');
+
+    // ...pero al reabrir la app no vuelve ni la anterior ni nada a medias.
+    await useSessionStore.persist.rehydrate();
+    expect(useSessionStore.getState()).toMatchObject({ token: null, refreshToken: null, modo: null });
+    expect(seguro.size).toBe(0);
+  });
+
+  it('un usuario recordado sin token guardado se restaura sin sesión', async () => {
+    await AsyncStorage.setItem(
+      'sesion',
+      JSON.stringify({ state: { token: null, refreshToken: null, modo: 'usuario', recordar: true }, version: 0 }),
+    );
+
+    await useSessionStore.persist.rehydrate();
+
+    expect(useSessionStore.getState()).toMatchObject({ token: null, modo: null });
   });
 });

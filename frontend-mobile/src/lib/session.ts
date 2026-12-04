@@ -92,6 +92,8 @@ export const useSessionStore = create<SessionState>()(
       // Sesiones guardadas antes de existir "Recordarme" (sin el campo): se siguen recordando.
       merge: (guardado, actual) => {
         const g = (guardado ?? {}) as Partial<Guardado>;
+        // Sin token guardado (lectura segura fallida o escritura omitida) no hay sesión que restaurar.
+        if (g.modo === 'usuario' && !g.token) return { ...actual, ...SIN_SESION, modo: null };
         return { ...actual, ...g, recordar: g.recordar ?? g.modo === 'usuario', refreshToken: g.refreshToken ?? null };
       },
     },
