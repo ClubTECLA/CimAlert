@@ -23,11 +23,11 @@ type Querier interface {
 	CancelPINByUserID(ctx context.Context, userID uuid.UUID) error
 	// Cierra el token de reset; 0 filas si ya se usó, se canceló o expiró.
 	ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, error)
+	CountActiveUsersByRol(ctx context.Context, rolID int) (int, error)
 	CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
-	CountUsersByRol(ctx context.Context, rolID int) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
@@ -79,6 +79,7 @@ type Querier interface {
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
 	GetActiveResetByTokenHash(ctx context.Context, resetTokenHash []byte) (GetActiveResetByTokenHashRow, error)
+	GetActiveUserRol(ctx context.Context, id uuid.UUID) (int, error)
 	GetAuthStateByUserId(ctx context.Context, id uuid.UUID) (GetAuthStateByUserIdRow, error)
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
@@ -102,7 +103,7 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
-	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (int, error)
+	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)

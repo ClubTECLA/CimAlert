@@ -243,8 +243,18 @@ WHERE
     user_id = $1
     AND provider = 'local';
 
+-- name: CountActiveUsersByRol :one
+SELECT count(*)::int
+FROM users
+WHERE rol_id = $1 AND state IS DISTINCT FROM 'Suspendido';
+
+-- name: GetActiveUserRol :one
+SELECT rol_id FROM users
+WHERE id = $1 AND state IS DISTINCT FROM 'Suspendido';
+
 -- name: GetUserRolForUpdate :one
-SELECT rol_id FROM users WHERE id = $1 FOR UPDATE;
+SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users WHERE id = $1 FOR UPDATE;
 
 -- name: LockCambioRol :exec
 -- Serializa los cambios de rol: sin esto, dos admins que se degradan entre
@@ -257,6 +267,3 @@ UPDATE users
 SET rol_id = sqlc.arg(rol_id), updated_at = now()
 WHERE id = sqlc.arg(id)
 RETURNING id, email, username, rol_id;
-
--- name: CountUsersByRol :one
-SELECT count(*)::int FROM users WHERE rol_id = $1;
