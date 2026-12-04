@@ -53,7 +53,11 @@ function normalizeSearchValue(value: string) {
 
 function isAuthorizedEmail(email: string) {
   const domain = email.trim().toLowerCase().split("@").pop();
-  return domain !== undefined && authorizedDomains.includes(domain);
+  // POR AHORA NO SE SABE SI SE USARÁN CORREOS ESPECÍFICOS
+  // Se hará que siempre mande true para no eliminar la función
+  // así si piden solo dominios autorizados simplemente se quite el true 
+  // y se agreguen los dominios
+  return domain !== undefined && authorizedDomains.includes(domain) || true;
 }
 
 interface UserSuggestionsProps {
