@@ -79,6 +79,7 @@ type Querier interface {
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
 	GetActiveResetByTokenHash(ctx context.Context, resetTokenHash []byte) (GetActiveResetByTokenHashRow, error)
+	GetAuthStateByUserId(ctx context.Context, id uuid.UUID) (GetAuthStateByUserIdRow, error)
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
 	GetDefaultRole(ctx context.Context) (Role, error)
@@ -90,7 +91,6 @@ type Querier interface {
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
 	GetLatestActivePINByUserID(ctx context.Context, userID uuid.UUID) (RecoveryPin, error)
-	GetPasswordChangedAtByUserID(ctx context.Context, id uuid.UUID) (*time.Time, error)
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)

@@ -233,6 +233,25 @@ func (q *Queries) GetActiveResetByTokenHash(ctx context.Context, resetTokenHash 
 	return i, err
 }
 
+const getAuthStateByUserId = `-- name: GetAuthStateByUserId :one
+SELECT u.password_changed_at, r.nombre AS rol_name
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+`
+
+type GetAuthStateByUserIdRow struct {
+	PasswordChangedAt *time.Time `json:"password_changed_at"`
+	RolName           string     `json:"rol_name"`
+}
+
+func (q *Queries) GetAuthStateByUserId(ctx context.Context, id uuid.UUID) (GetAuthStateByUserIdRow, error) {
+	row := q.db.QueryRow(ctx, getAuthStateByUserId, id)
+	var i GetAuthStateByUserIdRow
+	err := row.Scan(&i.PasswordChangedAt, &i.RolName)
+	return i, err
+}
+
 const getGoogleProviderIDByUserID = `-- name: GetGoogleProviderIDByUserID :one
 SELECT
     provider_id
@@ -282,22 +301,6 @@ func (q *Queries) GetLatestActivePINByUserID(ctx context.Context, userID uuid.UU
 		&i.ResetExpiresAt,
 	)
 	return i, err
-}
-
-const getPasswordChangedAtByUserID = `-- name: GetPasswordChangedAtByUserID :one
-SELECT
-    password_changed_at
-FROM
-    users
-WHERE
-    id = $1
-`
-
-func (q *Queries) GetPasswordChangedAtByUserID(ctx context.Context, id uuid.UUID) (*time.Time, error) {
-	row := q.db.QueryRow(ctx, getPasswordChangedAtByUserID, id)
-	var password_changed_at *time.Time
-	err := row.Scan(&password_changed_at)
-	return password_changed_at, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one

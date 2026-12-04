@@ -176,13 +176,11 @@ WHERE
     AND verified_at IS NOT NULL
     AND reset_expires_at > clock_timestamp();
 
--- name: GetPasswordChangedAtByUserID :one
-SELECT
-    password_changed_at
-FROM
-    users
-WHERE
-    id = $1;
+-- name: GetAuthStateByUserId :one
+SELECT u.password_changed_at, r.nombre AS rol_name
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1;
 
 -- name: GetUserWithRolByGoogleSub :one
 SELECT
