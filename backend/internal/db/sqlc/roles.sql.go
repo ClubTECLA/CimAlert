@@ -21,6 +21,17 @@ func (q *Queries) GetDefaultRole(ctx context.Context) (Role, error) {
 	return i, err
 }
 
+const getRolByNombre = `-- name: GetRolByNombre :one
+SELECT id, nombre FROM roles WHERE nombre = $1
+`
+
+func (q *Queries) GetRolByNombre(ctx context.Context, nombre string) (Role, error) {
+	row := q.db.QueryRow(ctx, getRolByNombre, nombre)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT id, nombre
 FROM roles

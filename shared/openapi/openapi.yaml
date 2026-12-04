@@ -79,6 +79,8 @@ paths:
     $ref: './paths/usuarios.yaml#/coleccionUsuarios'
   /users/buscar:
     $ref: './paths/usuarios.yaml#/buscarUsuarioPorCorreo'
+  /users/{userId}/rol:
+    $ref: './paths/usuarios.yaml#/rolDeUsuario'
   /roles:
     $ref: './paths/usuarios.yaml#/coleccionRoles'
   /tipos-centro:
@@ -178,6 +180,8 @@ components:
       $ref: './schemas/incidentes/actualizar_incidente_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
+    UsuarioRol:
+      $ref: './schemas/users/usuario_rol.yaml'
     UsuarioCorreo:
       $ref: './schemas/users/usuario_correo.yaml'
     Rol:
@@ -212,6 +216,8 @@ components:
       $ref: './schemas/riesgo/error_fila_importacion.yaml'
     ErrorImportacion:
       $ref: './schemas/riesgo/error_importacion.yaml'
+    CambiarRolRequest:
+      $ref: './schemas/users/cambiar_rol_request.yaml'
   securitySchemes:
     bearerAuth:
       type: http
