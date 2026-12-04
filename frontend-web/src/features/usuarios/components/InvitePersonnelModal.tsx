@@ -452,7 +452,7 @@ export default function InvitePersonnelModal({
           ? "No se encontró un usuario con este correo."
           : currentLookup?.status === "error"
             ? "No se pudo verificar el correo. Inténtalo de nuevo."
-            : "Solo dominios autorizados: tijuana.gob.mx, pc.bc.gob.mx";
+            : "Solo dominios autorizados: tijuana.gob.mx, pc.bc.gob.mx (EN PROGRESO)";
 
   return (
     <SubSection

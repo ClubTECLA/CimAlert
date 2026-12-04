@@ -59,6 +59,8 @@ export default function UserView() {
   const [userOptionsOpen, setUserOptionsOpen] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 8;
   const usersFilter = users.filter(
     (user) =>
       user.rol_name !== EXCLUDED_ROLE &&
@@ -67,6 +69,9 @@ export default function UserView() {
         user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
         user.email?.toLowerCase().includes(searchQuery.toLowerCase())),
   );
+
+  const totalPages = Math.max(1, Math.ceil(usersFilter.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
   const [roles, setRoles] = useState<ApiListarRolesResponse | null>(null);
   const rolesOptions = useMemo<OptionTileProps[]>(
@@ -94,25 +99,28 @@ export default function UserView() {
     usersRef.current = users;
   }, [users]);
 
-  const cargarUsuarios = useCallback(
-    () =>
-      listarUsuarios()
-        .then(setUsers)
-        .catch((err) => {
-          console.error("Error al listar usuarios: ", err);
-          showMessage("Error al obtener la lista de usuarios", {
-            color: "red",
-            showTime: 3000,
-            title: "Error",
-            type: "float",
-          });
-        }),
-    [showMessage],
-  );
+  const latestRequestRef = useRef(0);
+
+  const cargarUsuarios = useCallback(async () => {
+    const requestId = ++latestRequestRef.current;
+
+    try {
+      const res = await listarUsuarios();
+      if (requestId !== latestRequestRef.current) return;
+      setUsers(res);
+    } catch (err) {
+      if (requestId !== latestRequestRef.current) return;
+      console.error("Error al listar usuarios: ", err);
+      showMessage("Error al obtener la lista de usuarios", {
+        color: "red",
+        showTime: 3000,
+        title: "Error",
+        type: "float",
+      });
+    }
+  }, [showMessage]);
 
   const { openModal } = useModals();
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 8;
 
   const tableBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -134,6 +142,10 @@ export default function UserView() {
 
   useEffect(() => {
     void cargarUsuarios();
+    const latestRequest = latestRequestRef;
+    return () => {
+      latestRequest.current++;
+    };
   }, [cargarUsuarios]);
 
   const handleChangeSearch = (query: string) => {
@@ -205,7 +217,7 @@ export default function UserView() {
         <FooterUsersView
           userLenght={usersFilter.length}
           onChangePage={handleChangePage}
-          currentPage={currentPage}
+          currentPage={safePage}
           pageSize={pageSize}
         />
       }
@@ -249,7 +261,7 @@ export default function UserView() {
             format="col"
           >
             {usersFilter
-              .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+              .slice((safePage - 1) * pageSize, safePage * pageSize)
               .map((user) => (
                 <TRow key={getUserKey(user.username, user.email)}>
                   <TCell>
