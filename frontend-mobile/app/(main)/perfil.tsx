@@ -1,10 +1,13 @@
 import React from 'react';
 import { router } from 'expo-router';
+import Constants from 'expo-constants';
 import { PerfilScreen } from '@/screens/PerfilScreen';
 import { puedeSimularSesion, useEsInvitado, useSessionStore } from '@/lib/session';
 import { sesionApi } from '@/features/sesion/api';
+import { cerrarSesionGoogle } from '@/services/googleAuth';
 import { useMiPerfil, useMisReportes } from '@/features/perfil/hooks';
 import { nombreVisible } from '@/features/perfil/nombre';
+import { textoVersion } from '@/features/acercaDe/acercaDe';
 
 export default function Perfil() {
   // Al limpiar la sesión, app/_layout.tsx saca el mapa del historial y vuelve a la Bienvenida.
@@ -15,9 +18,13 @@ export default function Perfil() {
   const misReportes = useMisReportes();
 
   const cerrarSesion = () => {
-    // Avisa al backend sin esperar: la sesión se cierra en el teléfono aunque la petición falle.
+    // Avisa al backend sin esperar: la sesión se cierra en el teléfono aunque la petición falle. Con el
+    // refresh token el backend revoca la sesión, que si no se podría seguir renovando.
     if (!esInvitado && !puedeSimularSesion) {
-      sesionApi.logout().catch((error: unknown) => console.warn('Logout request failed:', error));
+      const { refreshToken } = useSessionStore.getState();
+      sesionApi.logout(refreshToken).catch((error: unknown) => console.warn('Logout request failed:', error));
+      // Si entró con Google, la próxima vez vuelve a salir el selector de cuentas.
+      void cerrarSesionGoogle();
     }
     // app/_layout.tsx borra de la caché el perfil y los reportes del usuario al quedar sin token.
     limpiarSesion();
@@ -36,6 +43,8 @@ export default function Perfil() {
       onBack={() => router.back()}
       onMisReportes={() => router.push('/(main)/mis-reportes')}
       onAlertas={() => router.push('/(main)/alertas')}
+      version={textoVersion(Constants.expoConfig?.version)}
+      onAcercaDe={() => router.push('/(main)/acerca-de')}
       onCerrarSesion={cerrarSesion}
     />
   );

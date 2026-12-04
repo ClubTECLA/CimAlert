@@ -17,7 +17,13 @@ describe('iniciarSesionYEntrar con intentos', () => {
   it('la respuesta del intento más reciente abre la sesión', () => {
     const intento = nuevoIntentoDeSesion();
     expect(iniciarSesionYEntrar('tok-nuevo', intento)).toBe(true);
-    expect(iniciarSesion).toHaveBeenCalledWith('tok-nuevo');
+    expect(iniciarSesion).toHaveBeenCalledWith('tok-nuevo', undefined);
+  });
+
+  it('pasa el refresh token y "Recordarme" a la sesión', () => {
+    const intento = nuevoIntentoDeSesion();
+    iniciarSesionYEntrar('tok', intento, { refreshToken: 'ref', recordar: false });
+    expect(iniciarSesion).toHaveBeenCalledWith('tok', { refreshToken: 'ref', recordar: false });
   });
 
   it('una respuesta vieja que llega después de un intento más nuevo se ignora', () => {
@@ -28,7 +34,7 @@ describe('iniciarSesionYEntrar con intentos', () => {
     // La respuesta del primer intento llega al final: no debe pisar la sesión del segundo.
     expect(iniciarSesionYEntrar('tok-primero', primero)).toBe(false);
     expect(iniciarSesion).toHaveBeenCalledTimes(1);
-    expect(iniciarSesion).toHaveBeenCalledWith('tok-segundo');
+    expect(iniciarSesion).toHaveBeenCalledWith('tok-segundo', undefined);
   });
 
   it('un intento descartado al salir de la pantalla no abre sesión cuando responde', () => {

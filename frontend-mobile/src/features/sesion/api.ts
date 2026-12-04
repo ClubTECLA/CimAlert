@@ -1,28 +1,56 @@
 import { ApiError, ErrorRed, http } from '@/lib/http';
 
-/** Respuesta de POST /auth/login y /auth/register (shared/openapi/schemas/auth/auth_response.yaml). */
+/** Respuesta de POST /auth/login, /auth/register y /auth/refresh (shared/openapi/schemas/auth/auth_response.yaml). */
 export interface AuthResponseApi {
   access_token: string;
   token_type: string;
   expires_in: number;
   user: { id: string; email: string; username: string };
+  /** Llega porque la app pide `client: "mobile"`; con él se renueva el token de acceso al vencer. */
+  refresh_token?: string;
+}
+
+/** Respuesta de POST /auth/google: además dice si esta petición creó la cuenta. */
+export interface GoogleAuthResponseApi extends AuthResponseApi {
+  created: boolean;
 }
 
 // Todas son rutas públicas (security: [] en el contrato): van sin el token de la sesión (`auth: false`).
 // Así, si alguien con sesión abierta se equivoca de contraseña, el 401 no le cierra la sesión.
 const publica = { auth: false } as const;
 
+/** Lo que piden todas las formas de abrir sesión: `remember_me` es "Recordarme" (la sesión dura hasta
+ * 90 días en vez de 7) y `client: "mobile"` hace que el refresh token llegue en el body. */
+const sesion = (recordar: boolean) => ({ remember_me: recordar, client: 'mobile' as const });
+
 export const sesionApi = {
-  login: (email: string, password: string) =>
-    http<AuthResponseApi>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, publica),
-  register: (email: string, username: string, password: string) =>
+  login: (email: string, password: string, recordar: boolean) =>
     http<AuthResponseApi>(
-      '/auth/register',
-      { method: 'POST', body: JSON.stringify({ email, username, password }) },
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify({ email, password, ...sesion(recordar) }) },
       publica,
     ),
-  // El backend no guarda el token: solo responde 204.
-  logout: () => http<void>('/auth/logout', { method: 'POST' }, publica),
+  register: (email: string, username: string, password: string, recordar: boolean) =>
+    http<AuthResponseApi>(
+      '/auth/register',
+      { method: 'POST', body: JSON.stringify({ email, username, password, ...sesion(recordar) }) },
+      publica,
+    ),
+  /** Inicia sesión con el ID token que da el SDK de Google; si no hay cuenta, la crea (`created`). */
+  loginGoogle: (idToken: string, recordar: boolean) =>
+    http<GoogleAuthResponseApi>(
+      '/auth/google',
+      { method: 'POST', body: JSON.stringify({ id_token: idToken, ...sesion(recordar) }) },
+      publica,
+    ),
+  /** Revoca el refresh token de la sesión (204 aunque ya no exista). Sin refresh token (una sesión de antes
+   * de la renovación) no hay nada que revocar y se manda sin body. */
+  logout: (refreshToken?: string | null) =>
+    http<void>(
+      '/auth/logout',
+      { method: 'POST', ...(refreshToken && { body: JSON.stringify({ refresh_token: refreshToken }) }) },
+      publica,
+    ),
   /** Manda un PIN de 6 dígitos al correo. Responde 202 exista o no la cuenta, para no revelar cuáles existen. */
   solicitarRecuperacion: (email: string) =>
     http<void>('/auth/recovery', { method: 'POST', body: JSON.stringify({ email }) }, publica),
@@ -60,11 +88,18 @@ export function esErrorDeCodigo(error: unknown): boolean {
   return error instanceof ApiError && error.status === 400 && !/password/i.test(error.message);
 }
 
-/** Mensaje para el usuario según el error del login, el registro o la recuperación de contraseña. */
-export function mensajeErrorAuth(error: unknown, accion: 'login' | 'registro' | 'recuperacion'): string {
+/** Mensaje para el usuario según el error del login, el registro, el inicio con Google o la recuperación. */
+export function mensajeErrorAuth(error: unknown, accion: 'login' | 'registro' | 'google' | 'recuperacion'): string {
   if (error instanceof ErrorRed) return 'No hay conexión con el servidor. Inténtalo de nuevo.';
   if (error instanceof ApiError) {
     if (accion === 'login' && error.status === 401) return 'Correo o contraseña incorrectos.';
+    if (accion === 'google') {
+      // 401: el token no es válido para esta app o Google no verificó el correo.
+      if (error.status === 401) return 'No pudimos verificar tu cuenta de Google. Inténtalo de nuevo.';
+      // 403 y 409 traen un mensaje fijo y ya pensado para el usuario (p. ej. "inicia sesión con tu contraseña").
+      if (error.status === 403 || error.status === 409) return error.message;
+      if (error.status === 503) return 'El inicio de sesión con Google no está disponible por ahora.';
+    }
     if (accion === 'registro' && error.status === 409) return 'Ese correo ya está registrado.';
     if (error.status === 429) return 'Hiciste demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
     if (accion === 'recuperacion' && esErrorDeCodigo(error)) {

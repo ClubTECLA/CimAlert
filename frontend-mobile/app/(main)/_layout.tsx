@@ -16,6 +16,8 @@ export default function MainLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="buscar" />
+      <Stack.Screen name="acerca-de" />
+      <Stack.Screen name="legal/[id]" />
       {/* El invitado solo ve el mapa, los reportes y su detalle: si llega a estas rutas
           (p. ej. por un enlace) expo-router lo regresa al mapa. */}
       <Stack.Protected guard={!esInvitado}>

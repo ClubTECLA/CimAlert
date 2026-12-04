@@ -88,3 +88,64 @@ describe('mensajeErrorAuth', () => {
     expect(mensajeErrorAuth(new ApiError(500, 'boom'), 'login')).toBe('Algo salió mal. Inténtalo de nuevo.');
   });
 });
+
+describe('abrir y cerrar sesión', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const responder = (status: number, body?: unknown) => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(body === undefined ? null : JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+  const cuerpo = (fetchMock: ReturnType<typeof vi.fn>) => JSON.parse(fetchMock.mock.calls[0][1].body);
+
+  it('el login manda "Recordarme" y pide el refresh token en el body (client mobile)', async () => {
+    const fetchMock = responder(200, { access_token: 'a', refresh_token: 'r' });
+    await sesionApi.login('a@b.mx', 'secreta123', false);
+    expect(cuerpo(fetchMock)).toEqual({ email: 'a@b.mx', password: 'secreta123', remember_me: false, client: 'mobile' });
+  });
+
+  it('el registro también', async () => {
+    const fetchMock = responder(201, { access_token: 'a' });
+    await sesionApi.register('a@b.mx', 'ana', 'secreta123', true);
+    expect(cuerpo(fetchMock)).toMatchObject({ remember_me: true, client: 'mobile' });
+  });
+
+  it('Google manda el ID token a /auth/google', async () => {
+    const fetchMock = responder(200, { access_token: 'a', refresh_token: 'r', created: true });
+    await expect(sesionApi.loginGoogle('id-token', true)).resolves.toMatchObject({ created: true });
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/auth\/google$/);
+    expect(cuerpo(fetchMock)).toEqual({ id_token: 'id-token', remember_me: true, client: 'mobile' });
+  });
+
+  it('cerrar sesión manda el refresh token para revocarlo; sin él, va sin body', async () => {
+    let fetchMock = responder(204);
+    await sesionApi.logout('ref-1');
+    expect(cuerpo(fetchMock)).toEqual({ refresh_token: 'ref-1' });
+
+    fetchMock = responder(204);
+    await sesionApi.logout(null);
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined();
+  });
+});
+
+describe('mensajeErrorAuth con Google', () => {
+  it('un token rechazado se explica sin el mensaje técnico', () => {
+    expect(mensajeErrorAuth(new ApiError(401, 'token de Google inválido'), 'google')).toMatch(/verificar tu cuenta de Google/);
+  });
+
+  it('403 y 409 muestran el mensaje del backend, que ya está pensado para el usuario', () => {
+    const msg = 'esta cuenta no puede vincularse con Google; inicia sesión con tu contraseña';
+    expect(mensajeErrorAuth(new ApiError(409, msg), 'google')).toBe(msg);
+    expect(mensajeErrorAuth(new ApiError(403, 'usuario suspendido'), 'google')).toBe('usuario suspendido');
+  });
+
+  it('sin GOOGLE_CLIENT_IDS en el backend (503) avisa que no está disponible', () => {
+    expect(mensajeErrorAuth(new ApiError(503, 'x'), 'google')).toMatch(/no está disponible/);
+  });
+});

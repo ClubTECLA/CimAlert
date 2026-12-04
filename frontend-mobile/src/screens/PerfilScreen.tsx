@@ -21,6 +21,9 @@ interface PerfilScreenProps {
   onBack?: () => void;
   onMisReportes?: () => void;
   onAlertas?: () => void;
+  /** "Versión 1.0.0", bajo la fila de Acerca de. */
+  version?: string;
+  onAcercaDe?: () => void;
   onCerrarSesion?: () => void;
 }
 
@@ -36,6 +39,8 @@ export const PerfilScreen = ({
   onBack,
   onMisReportes,
   onAlertas,
+  version,
+  onAcercaDe,
   onCerrarSesion,
 }: PerfilScreenProps) => {
   const total =
@@ -93,6 +98,11 @@ export const PerfilScreen = ({
             value={`${radioAlertasKm.toFixed(1)} km`}
             onPress={onAlertas}
           />
+        </Card>
+
+        <Text style={styles.section}>Más</Text>
+        <Card style={styles.block}>
+          <MenuRow icon="info" title="Acerca de CimAlert" subtitle={version} onPress={onAcercaDe} />
           <View style={styles.divider} />
           <MenuRow icon="log-out" title="Cerrar sesión" danger onPress={onCerrarSesion} />
         </Card>
