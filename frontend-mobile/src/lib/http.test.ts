@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// La sesión persiste en AsyncStorage (módulo nativo): aquí solo importa el token.
-const { expirarSesion } = vi.hoisted(() => ({ expirarSesion: vi.fn() }));
-vi.mock('./session', () => ({ useSessionStore: { getState: () => ({ token: 'tok-123', expirarSesion }) } }));
+// La sesión persiste en AsyncStorage (módulo nativo): aquí solo importan los tokens.
+const { expirarSesion, renovarTokens, sesion } = vi.hoisted(() => {
+  const sesion = { token: 'tok-123' as string | null, refreshToken: null as string | null, idSesion: 1 };
+  const renovarTokens = vi.fn((token: string, refreshToken: string | null) => {
+    sesion.token = token;
+    sesion.refreshToken = refreshToken;
+  });
+  return { expirarSesion: vi.fn(), renovarTokens, sesion };
+});
+vi.mock('./session', () => ({
+  useSessionStore: { getState: () => ({ ...sesion, expirarSesion, renovarTokens }) },
+}));
 vi.mock('./env', () => ({ env: { apiUrl: 'http://localhost/api/v1', useMocks: false } }));
 
 import { ErrorRed, http } from './http';
@@ -19,6 +28,9 @@ describe('http', () => {
   beforeEach(() => {
     fetchMock = vi.fn(async () => respuestaJson({ ok: true }));
     vi.stubGlobal('fetch', fetchMock);
+    Object.assign(sesion, { token: 'tok-123', refreshToken: null, idSesion: 1 });
+    expirarSesion.mockClear();
+    renovarTokens.mockClear();
   });
 
   afterEach(() => {
@@ -157,6 +169,145 @@ describe('http', () => {
 
       await vi.advanceTimersByTimeAsync(30_000);
       await expect(peticion).rejects.toBeInstanceOf(ErrorRed);
+    });
+  });
+
+  describe('renovar el token vencido', () => {
+    // Responde según la ruta: /auth/refresh con `refresh`, y el resto según el token que se mandó.
+    const servidor = (refresh: () => Response | Promise<Response>, aceptado = 'tok-nuevo') =>
+      fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+        if (url.endsWith('/auth/refresh')) return refresh();
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === `Bearer ${aceptado}` ? respuestaJson({ ok: true }) : respuestaJson({ message: 'no autenticado' }, 401);
+      });
+    const llamadasA = (ruta: string) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith(ruta));
+
+    beforeEach(() => {
+      sesion.refreshToken = 'ref-123';
+    });
+
+    it('con un 401 renueva con el refresh token, guarda los nuevos y repite la petición', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo', refresh_token: 'ref-nuevo' }));
+
+      await expect(http('/auth/me')).resolves.toEqual({ ok: true });
+      expect(JSON.parse(llamadasA('/auth/refresh')[0][1].body)).toEqual({ refresh_token: 'ref-123' });
+      expect(renovarTokens).toHaveBeenCalledWith('tok-nuevo', 'ref-nuevo');
+      expect(llamadasA('/auth/me')).toHaveLength(2);
+      expect(expirarSesion).not.toHaveBeenCalled();
+    });
+
+    it('si el backend responde el refresh token vacío (gracia de rotación), conserva el que tenía', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo', refresh_token: '' }));
+
+      await expect(http('/auth/me')).resolves.toEqual({ ok: true });
+      expect(renovarTokens).toHaveBeenCalledWith('tok-nuevo', 'ref-123');
+    });
+
+    it('si la renovación también es rechazada, cierra la sesión', async () => {
+      servidor(() => respuestaJson({ message: 'sesión inválida o expirada' }, 401));
+
+      await expect(http('/auth/me')).rejects.toMatchObject({ status: 401 });
+      expect(expirarSesion).toHaveBeenCalledWith('tok-123');
+      expect(renovarTokens).not.toHaveBeenCalled();
+    });
+
+    it('varias peticiones rechazadas a la vez comparten una sola renovación', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo', refresh_token: 'ref-nuevo' }));
+
+      await Promise.all([http('/auth/me'), http('/reportes'), http('/auth/me')]);
+      expect(llamadasA('/auth/refresh')).toHaveLength(1);
+    });
+
+    it('una sesión nueva no se cuelga de la renovación que seguía en curso de la anterior', async () => {
+      // La sesión A (tok-123) empieza a renovarse y la respuesta tarda.
+      let responderA: (r: Response) => void = () => {};
+      const refreshDeA = new Promise<Response>((r) => (responderA = r));
+      let llamadasRefresh = 0;
+      fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+        if (url.endsWith('/auth/refresh')) {
+          llamadasRefresh += 1;
+          const { refresh_token } = JSON.parse(init.body as string);
+          return refresh_token === 'ref-123' ? refreshDeA : respuestaJson({ access_token: 'tok-b2', refresh_token: 'ref-b2' });
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === 'Bearer tok-b2' ? respuestaJson({ ok: true }) : respuestaJson({ message: 'no autenticado' }, 401);
+      });
+      const peticionA = http('/auth/me').catch(() => undefined);
+      await vi.waitFor(() => expect(llamadasRefresh).toBe(1));
+
+      // Mientras tanto se entra con la cuenta B, cuyo token también es rechazado.
+      Object.assign(sesion, { token: 'tok-b', refreshToken: 'ref-b', idSesion: 2 });
+      await expect(http('/auth/me')).resolves.toEqual({ ok: true });
+      expect(llamadasRefresh).toBe(2);
+      expect(renovarTokens).toHaveBeenCalledWith('tok-b2', 'ref-b2');
+
+      responderA(respuestaJson({ access_token: 'tok-a2', refresh_token: 'ref-a2' }));
+      await peticionA;
+      // La renovación tardía de A no pisa la sesión de B.
+      expect(renovarTokens).not.toHaveBeenCalledWith('tok-a2', 'ref-a2');
+    });
+
+    it('una petición de la cuenta anterior que recibe 401 no se repite con el token de la cuenta nueva', async () => {
+      // La petición de A sale y, antes de que responda, se entra con la cuenta B.
+      let responderA: (r: Response) => void = () => {};
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.endsWith('/auth/refresh')) return respuestaJson({ access_token: 'x', refresh_token: 'y' });
+        return new Promise<Response>((r) => (responderA = r));
+      });
+      const peticionA = http('/reportes', { method: 'POST', body: JSON.stringify({ titulo: 'de A' }) });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      Object.assign(sesion, { token: 'tok-b', refreshToken: 'ref-b', idSesion: 2 });
+
+      responderA(respuestaJson({ message: 'no autenticado' }, 401));
+      await expect(peticionA).rejects.toMatchObject({ status: 401 });
+      // Ni se renovó la sesión de B ni se volvió a mandar el reporte de A con el token de B.
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(renovarTokens).not.toHaveBeenCalled();
+    });
+
+    it('sin red durante la renovación no cierra la sesión: se podrá renovar después', async () => {
+      servidor(() => Promise.reject(new TypeError('Network request failed')));
+
+      await expect(http('/auth/me')).rejects.toBeInstanceOf(ErrorRed);
+      expect(expirarSesion).not.toHaveBeenCalled();
+    });
+
+    it('un error del servidor al renovar (500) tampoco cierra la sesión', async () => {
+      servidor(() => respuestaJson({ message: 'boom' }, 500));
+
+      await expect(http('/auth/me')).rejects.toMatchObject({ status: 500 });
+      expect(expirarSesion).not.toHaveBeenCalled();
+    });
+
+    it('si la petición repetida vuelve a fallar con 401, no renueva otra vez y cierra la sesión', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo', refresh_token: 'ref-nuevo' }), 'ninguno');
+
+      await expect(http('/auth/me')).rejects.toMatchObject({ status: 401 });
+      expect(llamadasA('/auth/refresh')).toHaveLength(1);
+      expect(expirarSesion).toHaveBeenCalledWith('tok-nuevo');
+    });
+
+    it('sin refresh token (sesión de antes) no intenta renovar', async () => {
+      sesion.refreshToken = null;
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo' }));
+
+      await expect(http('/auth/me')).rejects.toMatchObject({ status: 401 });
+      expect(llamadasA('/auth/refresh')).toHaveLength(0);
+      expect(expirarSesion).toHaveBeenCalledWith('tok-123');
+    });
+
+    it('tampoco se renueva si quien llama pone a mano el mismo token que la sesión', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo' }));
+
+      await expect(http('/auth/me', { headers: { authorization: 'Bearer tok-123' } })).rejects.toMatchObject({ status: 401 });
+      expect(llamadasA('/auth/refresh')).toHaveLength(0);
+    });
+
+    it('un token puesto por quien llama no se renueva', async () => {
+      servidor(() => respuestaJson({ access_token: 'tok-nuevo' }));
+
+      await expect(http('/auth/me', { headers: { Authorization: 'Bearer otro' } })).rejects.toMatchObject({ status: 401 });
+      expect(llamadasA('/auth/refresh')).toHaveLength(0);
     });
   });
 });
