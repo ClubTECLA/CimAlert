@@ -32,8 +32,12 @@ var (
 
 	// Búsqueda de usuario por correo (admin). No se reusa ErrUserNotFound,
 	// que significa "no autenticado" (401).
-	ErrEmailInvalido       = errors.New("invalid email")
-	ErrUsuarioNoEncontrado = errors.New("user not found by email")
+	ErrEmailInvalido         = errors.New("invalid email")
+	ErrUsuarioNoEncontrado   = errors.New("user not found by email")
+	ErrRolInexistente        = errors.New("rol inexistente")
+	ErrUltimoAdmin           = errors.New("no se puede dejar el sistema sin administradores")
+	ErrCambiarRolPropio      = errors.New("no puedes cambiar tu propio rol")
+	ErrCambiarRolNoPermitido = errors.New("solo un administrador puede cambiar roles")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -55,4 +59,8 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrSesionInvalida, Status: http.StatusUnauthorized, Message: "sesión inválida o expirada"},
 	{Err: ErrEmailInvalido, Status: http.StatusBadRequest, Message: "email inválido"},
 	{Err: ErrUsuarioNoEncontrado, Status: http.StatusNotFound, Message: "usuario no encontrado"},
+	{Err: ErrRolInexistente, Status: http.StatusBadRequest, Message: "el rol indicado no existe"},
+	{Err: ErrUltimoAdmin, Status: http.StatusConflict, Message: "no se puede dejar el sistema sin administradores"},
+	{Err: ErrCambiarRolPropio, Status: http.StatusForbidden, Message: "no puedes cambiar tu propio rol"},
+	{Err: ErrCambiarRolNoPermitido, Status: http.StatusForbidden, Message: "solo un administrador puede cambiar roles"},
 }
