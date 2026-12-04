@@ -5,6 +5,7 @@ properties:
   type:
     type: string
     enum: [Polygon]
+    description: Tipo de geometría GeoJSON; siempre `Polygon`.
   coordinates:
     type: array
     description: Un solo anillo exterior; los huecos se incorporarían como anillos adicionales.
@@ -23,3 +24,4 @@ properties:
         items:
           type: number
           format: double
+example: {type: Polygon, coordinates: [[[-117.04, 32.53], [-117.03, 32.53], [-117.03, 32.54], [-117.04, 32.54], [-117.04, 32.53]]]}

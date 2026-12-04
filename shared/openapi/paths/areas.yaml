@@ -1,6 +1,7 @@
 buscarArea:
   post:
     operationId: buscarArea
+    summary: Buscar reportes y centros en un área
     description: Devuelve los reportes y centros activos dentro de un polígono GeoJSON. Sustituye al filtrado por punto en el navegador; ambos clientes comparten la misma regla espacial.
     tags: [Áreas]
     requestBody:
@@ -18,6 +19,18 @@ buscarArea:
               $ref: '#/components/schemas/BuscarAreaResponse'
       '400':
         description: El polígono no es válido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
         content:
           application/json:
             schema:

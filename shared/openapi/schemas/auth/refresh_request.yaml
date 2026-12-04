@@ -1,3 +1,4 @@
+description: Refresh token de una sesión móvil.
 type: object
 required: [refresh_token]
 properties:

@@ -1,12 +1,15 @@
+description: Etiqueta confirmada en un reporte, con su conteo.
 type: object
 required: [id, nombre, count]
 properties:
   id:
     type: integer
+    description: ID del tag del catálogo.
   nombre:
     type: string
     minLength: 1
     maxLength: 50
+    description: Nombre del tag.
   count:
     type: integer
     description: Cuántos usuarios han confirmado este tag en el reporte.

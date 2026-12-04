@@ -3,7 +3,7 @@ import ColSection from "@/components/layout/ColSection";
 import RowSection from "@/components/layout/RowSection";
 import FilterSelected from "@/components/ui/FilterSelected";
 import type { OptionTileProps } from "@/components/ui/OptionsMenu";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { listarRoles, listarUsuarios } from "../usuarios.services";
 import type {
   ApiListarRolesResponse,
@@ -27,6 +27,7 @@ import { roleLabel } from "@/lib/roles";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import SubSection from "@/components/layout/SubSection";
 import { FaUserEdit, FaUserMinus } from "react-icons/fa";
+import useModals from "@/panels/useModals";
 
 const EXCLUDED_ROLE = "ciudadano";
 
@@ -58,13 +59,19 @@ export default function UserView() {
   const [userOptionsOpen, setUserOptionsOpen] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 8;
   const usersFilter = users.filter(
     (user) =>
+      user.rol_name !== EXCLUDED_ROLE &&
       (roleFilter === "all" || user.rol_name === roleFilter) &&
       (searchQuery === "" ||
         user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
         user.email?.toLowerCase().includes(searchQuery.toLowerCase())),
   );
+
+  const totalPages = Math.max(1, Math.ceil(usersFilter.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
   const [roles, setRoles] = useState<ApiListarRolesResponse | null>(null);
   const rolesOptions = useMemo<OptionTileProps[]>(
@@ -75,15 +82,45 @@ export default function UserView() {
               .map((role) => role.nombre)
               .filter((nombre) => nombre !== EXCLUDED_ROLE), // esta vista no lista ciudadanos
           ) // catálogo completo, sin ciudadano
-        : getRoleOptions(users.map((user) => user.rol_name)), // respaldo si /roles falla o aún no llega
+        : getRoleOptions(
+            users
+              .map((user) => user.rol_name)
+              .filter((name) => name !== EXCLUDED_ROLE),
+          ), // respaldo si /roles falla o aún no llega
     [roles, users],
   );
 
   const roleColor = (role: string): ColorBadgeColor =>
     Object.hasOwn(roleColors, role) ? roleColors[role] : "gray";
   const { showMessage } = useSysMessage();
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 8;
+
+  const usersRef = useRef(users);
+  useEffect(() => {
+    usersRef.current = users;
+  }, [users]);
+
+  const latestRequestRef = useRef(0);
+
+  const cargarUsuarios = useCallback(async () => {
+    const requestId = ++latestRequestRef.current;
+
+    try {
+      const res = await listarUsuarios();
+      if (requestId !== latestRequestRef.current) return;
+      setUsers(res);
+    } catch (err) {
+      if (requestId !== latestRequestRef.current) return;
+      console.error("Error al listar usuarios: ", err);
+      showMessage("Error al obtener la lista de usuarios", {
+        color: "red",
+        showTime: 3000,
+        title: "Error",
+        type: "float",
+      });
+    }
+  }, [showMessage]);
+
+  const { openModal } = useModals();
 
   const tableBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -104,20 +141,12 @@ export default function UserView() {
   }, []);
 
   useEffect(() => {
-    listarUsuarios()
-      .then((res) => {
-        setUsers(res.filter((u) => u.rol_name !== EXCLUDED_ROLE));
-      })
-      .catch((err) => {
-        console.error("Error al listar usuarios: ", err);
-        showMessage("Error al obtener la lista de usuarios", {
-          color: "red",
-          showTime: 3000,
-          title: "Error",
-          type: "float",
-        });
-      });
-  }, [showMessage]);
+    void cargarUsuarios();
+    const latestRequest = latestRequestRef;
+    return () => {
+      latestRequest.current++;
+    };
+  }, [cargarUsuarios]);
 
   const handleChangeSearch = (query: string) => {
     setCurrentPage(1);
@@ -153,13 +182,42 @@ export default function UserView() {
       subtitle={`${usersFilter.length} cuentas de personal`}
       className="gap-4 flex-1 min-h-0"
       headerActions={
-        <Button icon={<BiPlus />} title="Invitar personal" variant="primary" />
+        <Button
+          icon={<BiPlus />}
+          title="Agregar personal"
+          variant="primary"
+          onClick={() =>
+            openModal(
+              "Invitar personal autorizado",
+              {
+                roles:
+                  roles
+                    ?.map((role) => role.nombre)
+                    .filter((name) => name !== EXCLUDED_ROLE) ?? null,
+                onRoleChanged: (updatedUser) => {
+                  if (usersRef.current.some((user) => user.id === updatedUser.id)) {
+                    setUsers((currentUsers) =>
+                      currentUsers.map((user) =>
+                        user.id === updatedUser.id
+                          ? { ...user, rol_name: updatedUser.rol_name }
+                          : user,
+                      ),
+                    );
+                  } else {
+                    void cargarUsuarios();
+                  }
+                },
+              },
+              { fullFocus: true },
+            )
+          }
+        />
       }
       footerElement={
         <FooterUsersView
           userLenght={usersFilter.length}
           onChangePage={handleChangePage}
-          currentPage={currentPage}
+          currentPage={safePage}
           pageSize={pageSize}
         />
       }
@@ -203,7 +261,7 @@ export default function UserView() {
             format="col"
           >
             {usersFilter
-              .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+              .slice((safePage - 1) * pageSize, safePage * pageSize)
               .map((user) => (
                 <TRow key={getUserKey(user.username, user.email)}>
                   <TCell>

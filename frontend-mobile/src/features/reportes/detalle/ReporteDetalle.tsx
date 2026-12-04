@@ -75,10 +75,11 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
   const [categoriaPrincipal, ...categoriasExtra] = reporte.categorias;
   const catalogo = useCategorias();
   const colorDe = (slug: string) => resolverCategoria(slug, catalogo).color;
-  const comentariosQuery = useComentarios(reporte.id);
-  const comentarios = comentariosQuery.data ?? [];
-  const estadoHilo = estadoDeQuery(comentariosQuery, (lista) => lista.length === 0);
-  const comentar = useComentar(reporte.id);
+  // DESHABILITADO (fotos/comentarios): no se piden ni se publican comentarios.
+  // const comentariosQuery = useComentarios(reporte.id);
+  // const comentarios = comentariosQuery.data ?? [];
+  // const estadoHilo = estadoDeQuery(comentariosQuery, (lista) => lista.length === 0);
+  // const comentar = useComentar(reporte.id);
   const enLinea = useEnLinea();
   const [texto, setTexto] = useState('');
   const hilo = useRef<ScrollView>(null);
@@ -111,18 +112,19 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
     };
   }, []);
 
-  const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
+  // DESHABILITADO (fotos/comentarios): envío de comentarios.
+  // const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
 
-  /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
-  const enviar = () => {
-    if (!puedeEnviar) return;
-    comentar.mutate(texto.trim(), {
-      onSuccess: () => {
-        setTexto('');
-        setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
-      },
-    });
-  };
+  // /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
+  // const enviar = () => {
+    // if (!puedeEnviar) return;
+    // comentar.mutate(texto.trim(), {
+      // onSuccess: () => {
+        // setTexto('');
+        // setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
+      // },
+    // });
+  // };
 
   return (
     <View style={[styles.tarjeta, { top, bottom: teclado > 0 ? teclado + insets.bottom + 8 : bottom }]}>
@@ -170,6 +172,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </View>
       )}
 
+      {/* DESHABILITADO (fotos/comentarios): hilo de comentarios.
       <View style={styles.hilo}>
         {estadoHilo === 'cargando' ? (
           <EstadoVista estado="cargando" mensaje="Cargando comentarios…" compacto />
@@ -192,6 +195,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           </View>
         )}
       </View>
+      */}
         </Animated.ScrollView>
 
         {/* La foto va encima del contenido: su altura sigue al scroll sin mover nada más. */}
@@ -221,6 +225,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </Animated.View>
       </View>
 
+      {/* DESHABILITADO (fotos/comentarios): campo para comentar (y botón "crea una cuenta" del invitado).
       {onPedirCuenta ? (
         // El invitado puede leer el hilo, pero para comentar necesita una cuenta.
         <View style={styles.escribir}>
@@ -264,6 +269,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           </View>
         </>
       )}
+      */}
     </View>
   );
 }

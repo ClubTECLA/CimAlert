@@ -1,11 +1,13 @@
 coleccionCentros:
   get:
     operationId: listarCentros
+    summary: Listar centros
     description: Lista los centros disponibles para el mapa. Por defecto incluye solo los activos; use incluir_inactivos para consultar también los inactivos.
     tags: [Centros]
     parameters:
       - name: incluir_inactivos
         in: query
+        description: Si es true, incluye también los centros inactivos.
         schema:
           type: boolean
           default: false
@@ -39,6 +41,7 @@ coleccionCentros:
   
   post:
     operationId: crearCentro
+    summary: Crear un centro
     description: Registra un centro con su tipo, nombre y ubicación. Solo los administradores pueden crear centros.
     tags: [Centros]
     security:
@@ -84,12 +87,14 @@ coleccionCentros:
 centrosPorId:
   get:
     operationId: obtenerCentro
+    summary: Obtener un centro
     description: Devuelve un centro por su UUID, con su tipo, descripción, imagen, ubicación, capacidad, cantidad y estado.
     tags: [Centros]
     parameters:
       - name: centroId
         in: path
         required: true
+        description: UUID del centro.
         schema:
           type: string
           format: uuid

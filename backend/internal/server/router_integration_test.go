@@ -172,7 +172,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		Centros: centro.NewHandler(centros),
 		Areas:   area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
-	}, testJWTSecret, usuarios.GetPasswordChangedAtByUserID, routerOpts...)
+	}, testJWTSecret, usuarios.GetAuthState, routerOpts...)
 
 	return &testClient{t: t, router: router, multimedia: almacen, mailer: mailer, verificador: verificador}
 }
@@ -296,6 +296,34 @@ func (c *testClient) loginComo(rol string) {
 		c.t.Fatalf("asignando rol %q: %v", rol, err)
 	}
 
+	rec := c.expect(http.StatusOK, http.MethodPost, "/v1/auth/login", map[string]any{
+		"email": email, "password": password,
+	})
+	c.token = decode[httpapi.AuthResponse](c.t, rec).AccessToken
+}
+
+// loginComoConCredenciales es como loginComo pero devuelve email y password,
+// para poder volver a iniciar sesión después de que cambie el rol.
+func (c *testClient) loginComoConCredenciales(rol string) (email, password string) {
+	c.t.Helper()
+
+	email, password = credenciales()
+	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
+		"email": email, "username": "tester", "password": password,
+	})
+	_, err := testPool(c.t).Exec(c.t.Context(),
+		`UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = $1) WHERE email = $2`,
+		rol, email)
+	if err != nil {
+		c.t.Fatalf("asignando rol %q: %v", rol, err)
+	}
+	c.reloginar(email, password)
+	return email, password
+}
+
+// reloginar inicia sesión con credenciales existentes y deja el token nuevo.
+func (c *testClient) reloginar(email, password string) {
+	c.t.Helper()
 	rec := c.expect(http.StatusOK, http.MethodPost, "/v1/auth/login", map[string]any{
 		"email": email, "password": password,
 	})

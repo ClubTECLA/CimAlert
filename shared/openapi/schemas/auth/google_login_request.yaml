@@ -1,3 +1,4 @@
+description: ID token de Google para iniciar sesión.
 type: object
 required: [id_token]
 properties:

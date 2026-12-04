@@ -1,8 +1,11 @@
+description: Tipo de centro del catálogo (p. ej. Refugios o Salud).
 type: object
 required: [id, nombre]
 properties:
   id:
     type: integer
+    description: ID del tipo de centro.
   nombre:
     type: string
     maxLength: 50
+    description: Nombre del tipo de centro.

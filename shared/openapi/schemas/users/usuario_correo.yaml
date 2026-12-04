@@ -8,8 +8,11 @@ properties:
   id:
     type: string
     format: uuid
+    description: UUID del usuario.
   username:
     type: string
+    description: Nombre visible del usuario.
   email:
     type: string
     format: email
+    description: Correo de la cuenta.

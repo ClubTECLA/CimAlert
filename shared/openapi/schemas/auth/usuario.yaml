@@ -1,16 +1,22 @@
+description: Cuenta de usuario.
 type: object
 required: [id, email, username, rol_id, created_at]
 properties:
   id:
     type: string
     format: uuid
+    description: UUID del usuario.
   email:
     type: string
     format: email
+    description: Correo de la cuenta.
   username:
     type: string
+    description: Nombre visible del usuario.
   rol_id:
     type: integer
+    description: ID del rol (ver GET /roles).
   created_at:
     type: string
     format: date-time
+    description: Fecha de registro.

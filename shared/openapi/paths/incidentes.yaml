@@ -1,11 +1,13 @@
 coleccionIncidentes:
   get:
     operationId: listarIncidentes
+    summary: Listar tipos de incidente
     description: Lista los tipos de incidente y las etiquetas de su catálogo, ordenados por nombre. Por defecto incluye solo los activos; use incluir_inactivos para incluir los demás.
     tags: [Incidentes]
     parameters:
       - name: incluir_inactivos
         in: query
+        description: Si es true, incluye también los tipos de incidente inactivos.
         schema:
           type: boolean
           default: false
@@ -39,6 +41,7 @@ coleccionIncidentes:
 
   post:
     operationId: crearIncidente
+    summary: Crear un tipo de incidente
     description: Crea un tipo de incidente con su configuración y etiquetas iniciales. Solo los administradores pueden crear tipos de incidente.
     tags: [Incidentes]
     security:
@@ -91,14 +94,11 @@ coleccionIncidentes:
 incidentePorId:
   get:
     operationId: obtenerIncidente
+    summary: Obtener un tipo de incidente
     description: Devuelve un tipo de incidente y las etiquetas de su catálogo por ID, esté activo o no.
     tags: [Incidentes]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     responses:
       '200':
         description: Incidente encontrado
@@ -132,16 +132,13 @@ incidentePorId:
               $ref: '#/components/schemas/ErrorResponse'
   put:
     operationId: actualizarIncidente
+    summary: Actualizar un tipo de incidente
     description: Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     requestBody:
       required: true
       content:
@@ -195,16 +192,13 @@ incidentePorId:
 tagsIncidente:
   post:
     operationId: agregarTags
+    summary: Agregar etiquetas a un tipo de incidente
     description: Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     requestBody:
       required: true
       content:
@@ -262,6 +256,9 @@ tagsIncidente:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    IncidenteId:
+      $ref: '../openapi.yaml#/components/parameters/IncidenteId'
   schemas:
     Incidente:
       $ref: '../schemas/incidentes/incidente.yaml'

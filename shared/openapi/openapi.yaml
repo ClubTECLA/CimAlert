@@ -9,7 +9,7 @@ info:
 
 tags:
   - name: Autenticación
-    description: Registro de cuentas, inicio y cierre de sesión, y consulta de la cuenta autenticada.
+    description: Registro de cuentas, inicio y cierre de sesión, renovación de tokens, recuperación de contraseña y consulta de la cuenta autenticada.
   - name: Reportes
     description: Consulta, creación, actualización y eliminación de reportes de incidencias.
   - name: Incidentes
@@ -26,6 +26,10 @@ tags:
     description: Consulta de centros y registro de nuevos centros con su ubicación.
   - name: Tipos de centro
     description: Consulta y registro de categorías del catálogo de tipos de centro.
+  - name: Áreas
+    description: Búsqueda de reportes y centros dentro de un polígono dibujado en el mapa.
+  - name: Riesgo
+    description: Mapa de calor y resumen de riesgo a partir de reportes históricos, importación y borrado de datasets históricos y exportación a CSV o XLSX. Solo para roles distintos de ciudadano.
 
 security:
   - bearerAuth: []
@@ -79,6 +83,8 @@ paths:
     $ref: './paths/usuarios.yaml#/coleccionUsuarios'
   /users/buscar:
     $ref: './paths/usuarios.yaml#/buscarUsuarioPorCorreo'
+  /users/{userId}/rol:
+    $ref: './paths/usuarios.yaml#/rolDeUsuario'
   /roles:
     $ref: './paths/usuarios.yaml#/coleccionRoles'
   /tipos-centro:
@@ -103,6 +109,55 @@ paths:
     $ref: './paths/riesgo.yaml#/exportarRiesgo'
 
 components:
+  parameters:
+    ReporteId:
+      name: reporteId
+      in: path
+      required: true
+      description: UUID del reporte.
+      schema:
+        type: string
+        format: uuid
+    IncidenteId:
+      name: incidenteId
+      in: path
+      required: true
+      description: ID del tipo de incidente.
+      schema:
+        type: integer
+    RiesgoIncidenteId:
+      name: incidente_id
+      in: query
+      required: false
+      description: >-
+        Tipos de incidente que se toman en cuenta. Se repite para pedir varios
+        (`incidente_id=1&incidente_id=6`); sin él entran todos.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: integer
+    RiesgoDesde:
+      name: desde
+      in: query
+      required: false
+      description: >-
+        Solo los reportes con fecha igual o posterior (RFC 3339). En los
+        importados de un dataset, la fecha es el día 1 del mes del incidente.
+      schema:
+        type: string
+        format: date-time
+    RiesgoHasta:
+      name: hasta
+      in: query
+      required: false
+      description: >-
+        Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no
+        puede ser anterior a él.
+      schema:
+        type: string
+        format: date-time
   schemas:
     Comentario:
       $ref: './schemas/comentarios/comentario.yaml'
@@ -178,6 +233,8 @@ components:
       $ref: './schemas/incidentes/actualizar_incidente_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
+    UsuarioRol:
+      $ref: './schemas/users/usuario_rol.yaml'
     UsuarioCorreo:
       $ref: './schemas/users/usuario_correo.yaml'
     Rol:
@@ -212,6 +269,8 @@ components:
       $ref: './schemas/riesgo/error_fila_importacion.yaml'
     ErrorImportacion:
       $ref: './schemas/riesgo/error_importacion.yaml'
+    CambiarRolRequest:
+      $ref: './schemas/users/cambiar_rol_request.yaml'
   securitySchemes:
     bearerAuth:
       type: http

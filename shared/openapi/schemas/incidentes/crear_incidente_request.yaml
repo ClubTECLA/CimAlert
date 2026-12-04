@@ -1,3 +1,4 @@
+description: Tipo de incidente nuevo.
 type: object
 required: [nombre]
 properties:
@@ -5,22 +6,30 @@ properties:
     type: string
     minLength: 1
     maxLength: 100
+    description: Identificador del tipo (slug, p. ej. `socavon`); no se puede repetir.
+    example: bache
   etiqueta:
     type: string
     minLength: 1
     maxLength: 100
     description: Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre.
+    example: Bache
   tiempo_limite:
     type: integer
     minimum: 0
     maximum: 32767
+    description: Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla.
+    example: 5
   radio:
     type: number
     format: double
     minimum: 0
+    description: Radio de la alerta de proximidad, en metros.
+    example: 100
   esta_activo:
     type: boolean
     default: true
+    description: Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
   color:
     type: string
     pattern: '^#[0-9A-Fa-f]{6}$'

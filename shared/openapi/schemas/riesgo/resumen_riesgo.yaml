@@ -16,6 +16,7 @@ properties:
     description: Reportes históricos del periodo que cuentan para el riesgo (sin los descartados).
   zonas_alto_riesgo:
     type: integer
+    description: Cuántas de las zonas tienen nivel alto.
   zonas:
     type: array
     description: Zonas de mayor riesgo (grupos de reportes históricos cercanos entre sí), de mayor a menor score.

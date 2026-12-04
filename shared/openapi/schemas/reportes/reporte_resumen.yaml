@@ -5,8 +5,10 @@ properties:
   id:
     type: string
     format: uuid
+    description: UUID del reporte.
   incidente_id:
     type: integer
+    description: ID del tipo de incidente.
   titulo:
     $ref: '../../openapi.yaml#/components/schemas/TituloReporte'
   direccion:
@@ -15,12 +17,15 @@ properties:
   created_at:
     type: string
     format: date-time
+    description: Fecha de creación.
   estado_actual:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
   avistamientos:
     type: integer
+    description: Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas.
   es_oficial:
     type: boolean
+    description: Si lo creó una autoridad como reporte oficial.
   latitude:
     type: number
     format: double
