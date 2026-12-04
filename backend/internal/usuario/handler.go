@@ -5,6 +5,8 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
+	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
+	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -97,4 +99,36 @@ func (h *Handler) ListarRoles(ctx context.Context, request httpapi.ListarRolesRe
 		respuesta[i] = httpapi.Rol{Id: rol.ID, Nombre: rol.Nombre}
 	}
 	return httpapi.ListarRoles200JSONResponse(respuesta), nil
+}
+
+// CambiarRolUsuario cambia el rol de un usuario. Que quien llama sea admin lo
+// exige el middleware (security: bearerAuth: [admin]); el servicio impide que
+// cambie su propio rol.
+func (h *Handler) CambiarRolUsuario(ctx context.Context, request httpapi.CambiarRolUsuarioRequestObject) (httpapi.CambiarRolUsuarioResponseObject, error) {
+	actorID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	u, err := h.svc.CambiarRol(ctx, actorID, request.UserId, request.Body.Rol)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.CambiarRolUsuario200JSONResponse(toUsuarioRol(u)), nil
+}
+
+func toUsuarioRol(u UsuarioConRol) httpapi.UsuarioRol {
+	var email *openapi_types.Email
+	if u.Email != nil {
+		e := openapi_types.Email(*u.Email)
+		email = &e
+	}
+
+	return httpapi.UsuarioRol{
+		Id:       u.ID,
+		Username: u.Username,
+		Email:    email,
+		RolName:  u.RolNombre,
+	}
 }

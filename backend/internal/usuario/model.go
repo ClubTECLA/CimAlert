@@ -66,6 +66,23 @@ type candidatoVinculo struct {
 	PasswordChangedAtNulo bool
 }
 
+// CambiarRolTxParams agrupa lo que necesita la transacción que cambia el rol.
+type CambiarRolTxParams struct {
+	UserID     uuid.UUID
+	RolID      int // el rol nuevo
+	RolAdminID int // para la regla del último administrador
+	ActorID    uuid.UUID
+}
+
+// UsuarioConRol es el usuario ya actualizado, con el nombre de su rol.
+type UsuarioConRol struct {
+	ID        uuid.UUID
+	Email     *string
+	Username  string
+	RolID     int
+	RolNombre string
+}
+
 // emailAutoritativo dice si Google es la autoridad del email: una cuenta
 // @gmail.com o una de Workspace (hd no vacío). Solo entonces el token prueba
 // que el usuario controla el buzón. email ya viene normalizado.
