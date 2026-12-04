@@ -281,6 +281,7 @@ export default function InvitePersonnelModal({
         .then((user) => {
           if (!cancelled) {
             setUserLookup({ email: normalizedEmail, status: "found", user });
+            setName(user.username);
           }
         })
         .catch((error: unknown) => {
@@ -397,6 +398,7 @@ export default function InvitePersonnelModal({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
 
     if (!isAuthorizedEmail(email)) {
       showMessage("Usa un correo de tijuana.gob.mx o pc.bc.gob.mx.", {
@@ -490,6 +492,7 @@ export default function InvitePersonnelModal({
               icon={<FiX />}
               ariaLabel="Cerrar"
               onClick={closeModal}
+              disabled={submitting}
               className="size-12 rounded-full bg-subtle text-ink-muted hover:bg-line"
             />
           </RowSection>
@@ -626,7 +629,7 @@ export default function InvitePersonnelModal({
           arrangementSubsections="toLeft"
           className="gap-3 bg-subtle px-6 py-4"
         >
-          <Button title="Cancelar" size="lg" onClick={closeModal} />
+          <Button title="Cancelar" size="lg" onClick={closeModal} disabled={submitting} />
           <Button
             title={submitting ? "Completando..." : "Completar"}
             icon={<IoPaperPlaneOutline />}

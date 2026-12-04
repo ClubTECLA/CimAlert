@@ -3,7 +3,7 @@ import ColSection from "@/components/layout/ColSection";
 import RowSection from "@/components/layout/RowSection";
 import FilterSelected from "@/components/ui/FilterSelected";
 import type { OptionTileProps } from "@/components/ui/OptionsMenu";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { listarRoles, listarUsuarios } from "../usuarios.services";
 import type {
   ApiListarRolesResponse,
@@ -88,6 +88,28 @@ export default function UserView() {
   const roleColor = (role: string): ColorBadgeColor =>
     Object.hasOwn(roleColors, role) ? roleColors[role] : "gray";
   const { showMessage } = useSysMessage();
+
+  const usersRef = useRef(users);
+  useEffect(() => {
+    usersRef.current = users;
+  }, [users]);
+
+  const cargarUsuarios = useCallback(
+    () =>
+      listarUsuarios()
+        .then(setUsers)
+        .catch((err) => {
+          console.error("Error al listar usuarios: ", err);
+          showMessage("Error al obtener la lista de usuarios", {
+            color: "red",
+            showTime: 3000,
+            title: "Error",
+            type: "float",
+          });
+        }),
+    [showMessage],
+  );
+
   const { openModal } = useModals();
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 8;
@@ -111,20 +133,8 @@ export default function UserView() {
   }, []);
 
   useEffect(() => {
-    listarUsuarios()
-      .then((res) => {
-        setUsers(res);
-      })
-      .catch((err) => {
-        console.error("Error al listar usuarios: ", err);
-        showMessage("Error al obtener la lista de usuarios", {
-          color: "red",
-          showTime: 3000,
-          title: "Error",
-          type: "float",
-        });
-      });
-  }, [showMessage]);
+    void cargarUsuarios();
+  }, [cargarUsuarios]);
 
   const handleChangeSearch = (query: string) => {
     setCurrentPage(1);
@@ -173,13 +183,17 @@ export default function UserView() {
                     ?.map((role) => role.nombre)
                     .filter((name) => name !== EXCLUDED_ROLE) ?? null,
                 onRoleChanged: (updatedUser) => {
-                  setUsers((currentUsers) =>
-                    currentUsers.map((user) =>
-                      user.id === updatedUser.id
-                        ? { ...user, rol_name: updatedUser.rol_name }
-                        : user,
-                    ),
-                  );
+                  if (usersRef.current.some((user) => user.id === updatedUser.id)) {
+                    setUsers((currentUsers) =>
+                      currentUsers.map((user) =>
+                        user.id === updatedUser.id
+                          ? { ...user, rol_name: updatedUser.rol_name }
+                          : user,
+                      ),
+                    );
+                  } else {
+                    void cargarUsuarios();
+                  }
                 },
               },
               { fullFocus: true },
