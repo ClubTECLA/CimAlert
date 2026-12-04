@@ -2,6 +2,7 @@ import UserMenu from "@/features/perfil/views/UserMenu";
 import NotificationsMenu from "@/features/notificaciones/views/NotificationsMenu";
 import DeleteIncidentConfirmation from "@/features/ajustes/components/DeleteIncidentConfirmation";
 import DiscardChangesConfirmation from "@/features/perfil/components/DiscardChangesConfirmation";
+import DeleteDatasetConfirmation from "@/features/riesgo/components/DeleteDatasetConfirmation";
 
 // Se guardan componentes para que ModalChrome los monte con las props de cada apertura.
 export const modalRegistry = {
@@ -9,4 +10,5 @@ export const modalRegistry = {
     "Menu de Notificaciones": NotificationsMenu,
     "Confirmar eliminación de incidente": DeleteIncidentConfirmation,
     "Confirmar descarte de cambios": DiscardChangesConfirmation,
+    "Confirmar eliminación de dataset": DeleteDatasetConfirmation,
 } as const;

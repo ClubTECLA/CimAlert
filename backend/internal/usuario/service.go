@@ -2,7 +2,11 @@ package usuario
 
 import (
 	"context"
+	"fmt"
+	"net/mail"
+	"strings"
 
+	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 )
 
@@ -10,6 +14,7 @@ import (
 type store interface {
 	ListAllUsers(ctx context.Context) ([]sqlc.ListAllUsersRow, error)
 	ListRoles(ctx context.Context) ([]sqlc.Role, error)
+	GetUserByEmail(ctx context.Context, email *string) (sqlc.User, error)
 }
 
 type Service struct {
@@ -30,4 +35,29 @@ func (s *Service) ListarUsuarios(ctx context.Context) ([]sqlc.ListAllUsersRow, e
 // ListarRoles returns the roles catalog in the store's stable order
 func (s *Service) ListarRoles(ctx context.Context) ([]sqlc.Role, error) {
 	return s.store.ListRoles(ctx)
+}
+
+// BuscarUsuarioPorCorreo busca al usuario con ese email. La llave es la misma
+// que usan registro y login (normalizeEmail), así que no distingue mayúsculas
+// ni espacios alrededor y encuentra también emails guardados con la parte
+// local entre comillas. ErrEmailInvalido si no es una dirección simple (sin
+// nombre ni <>); ErrUsuarioNoEncontrado si nadie lo tiene.
+func (s *Service) BuscarUsuarioPorCorreo(ctx context.Context, email string) (sqlc.User, error) {
+	email = normalizeEmail(email)
+	// ParseAddress solo valida: su Address quita las comillas de la parte
+	// local y ya no coincidiría con lo guardado. Una dirección simple nunca
+	// termina en '>'; la forma <...> sí, tenga nombre o no.
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Name != "" || strings.HasSuffix(email, ">") {
+		return sqlc.User{}, ErrEmailInvalido
+	}
+
+	u, err := s.store.GetUserByEmail(ctx, &email)
+	if db.IsNotFound(err) {
+		return sqlc.User{}, ErrUsuarioNoEncontrado
+	}
+	if err != nil {
+		return sqlc.User{}, fmt.Errorf("buscar usuario por correo: %w", err)
+	}
+	return u, nil
 }

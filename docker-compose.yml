@@ -137,6 +137,8 @@ services:
       dockerfile: frontend-web/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-/api/v1}
+        # Se compila en el bundle; debe estar también en GOOGLE_CLIENT_IDS del backend.
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     expose: ["80"]
 

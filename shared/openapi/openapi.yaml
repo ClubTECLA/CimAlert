@@ -77,6 +77,8 @@ paths:
     $ref: './paths/incidentes.yaml#/tagsIncidente'
   /users:
     $ref: './paths/usuarios.yaml#/coleccionUsuarios'
+  /users/buscar:
+    $ref: './paths/usuarios.yaml#/buscarUsuarioPorCorreo'
   /roles:
     $ref: './paths/usuarios.yaml#/coleccionRoles'
   /tipos-centro:
@@ -93,6 +95,12 @@ paths:
     $ref: './paths/riesgo.yaml#/obtenerMapaCalor'
   /riesgo/resumen:
     $ref: './paths/riesgo.yaml#/obtenerResumenRiesgo'
+  /riesgo/datasets:
+    $ref: './paths/riesgo.yaml#/datasetsHistoricos'
+  /riesgo/datasets/{sha256}:
+    $ref: './paths/riesgo.yaml#/datasetHistoricoPorId'
+  /riesgo/exportar:
+    $ref: './paths/riesgo.yaml#/exportarRiesgo'
 
 components:
   schemas:
@@ -170,6 +178,8 @@ components:
       $ref: './schemas/incidentes/actualizar_incidente_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
+    UsuarioCorreo:
+      $ref: './schemas/users/usuario_correo.yaml'
     Rol:
       $ref: './schemas/roles/rol.yaml'
     TiposCentro:
@@ -194,6 +204,14 @@ components:
       $ref: './schemas/riesgo/conteo_categoria.yaml'
     ResumenRiesgo:
       $ref: './schemas/riesgo/resumen_riesgo.yaml'
+    DatasetHistorico:
+      $ref: './schemas/riesgo/dataset_historico.yaml'
+    ImportarDatasetRequest:
+      $ref: './schemas/riesgo/importar_dataset_request.yaml'
+    ErrorFilaImportacion:
+      $ref: './schemas/riesgo/error_fila_importacion.yaml'
+    ErrorImportacion:
+      $ref: './schemas/riesgo/error_importacion.yaml'
   securitySchemes:
     bearerAuth:
       type: http

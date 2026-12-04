@@ -1,0 +1,15 @@
+type: object
+description: Usuario encontrado por su correo.
+required:
+  - id
+  - username
+  - email
+properties:
+  id:
+    type: string
+    format: uuid
+  username:
+    type: string
+  email:
+    type: string
+    format: email

@@ -14,11 +14,12 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
+	"github.com/ClubTECLA/cimalert/backend/internal/riesgo"
 	"github.com/ClubTECLA/cimalert/backend/internal/usuario"
 )
 
 // tabla es la que arma el servidor: las reglas de dominio y las de transporte.
-var tabla = httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, area.ReglasHTTP)
+var tabla = httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, area.ReglasHTTP, riesgo.ReglasHTTP)
 
 func TestResolver(t *testing.T) {
 	tests := []struct {
@@ -41,6 +42,8 @@ func TestResolver(t *testing.T) {
 		{"vínculo con Google no permitido", usuario.ErrGoogleVinculoNoPermitido, http.StatusConflict, "esta cuenta no puede vincularse con Google; inicia sesión con tu contraseña"},
 		{"Google no configurado", usuario.ErrGoogleNoConfigurado, http.StatusServiceUnavailable, "login con Google no configurado"},
 		{"Google no disponible", usuario.ErrGoogleNoDisponible, http.StatusServiceUnavailable, "login con Google no disponible"},
+		{"email inválido", usuario.ErrEmailInvalido, http.StatusBadRequest, "email inválido"},
+		{"usuario no encontrado por correo", usuario.ErrUsuarioNoEncontrado, http.StatusNotFound, "usuario no encontrado"},
 		{"multimedia ya existe", multimedia.ErrYaExiste, http.StatusConflict, "multimedia ya existe"},
 		{"archivo inválido", multimedia.ErrArchivoInvalido, http.StatusBadRequest, "archivo invalido"},
 		{"archivo muy grande", multimedia.ErrArchivoMuyGrande, http.StatusRequestEntityTooLarge, "archivo muy grande"},
@@ -121,6 +124,8 @@ func TestResolver_TodosLosErroresDeDominio(t *testing.T) {
 		usuario.ErrGoogleVinculoNoPermitido,
 		usuario.ErrGoogleNoConfigurado,
 		usuario.ErrGoogleNoDisponible,
+		usuario.ErrEmailInvalido,
+		usuario.ErrUsuarioNoEncontrado,
 		multimedia.ErrReporteNotFound,
 		incidente.ErrNotFound,
 		incidente.ErrInvalido,
@@ -149,6 +154,11 @@ func TestResolver_TodosLosErroresDeDominio(t *testing.T) {
 		centro.ErrCentroNotFound,
 		centro.ErrTipoCentroInexistente,
 		area.ErrAreaInvalida,
+		riesgo.ErrAreaInvalida,
+		riesgo.ErrPeriodoInvalido,
+		riesgo.ErrFormatoInvalido,
+		riesgo.ErrDatasetDuplicado,
+		riesgo.ErrDatasetNoEncontrado,
 	}
 
 	for _, err := range errs {

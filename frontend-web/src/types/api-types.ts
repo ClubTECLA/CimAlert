@@ -27,6 +27,11 @@ export type ApiCrearCentroRequest = components['schemas']['crear_centro_request'
 export type ApiPoligono = components['schemas']['poligono']
 export type ApiBuscarAreaRequest = components['schemas']['buscar_area_request']
 export type ApiBuscarAreaResponse = components['schemas']['buscar_area_response']
+/** Contrato propuesto para GET /estadisticas, pendiente de publicar en shared/openapi. */
+export type ApiEstadisticasPublicas = {
+    reportes_activos: number
+    usuarios_activos: number
+}
 
 // Report endpoint query, path, and response types
 export type ApiListarReportesQuery = operations['listarReportes']['parameters']['query']
@@ -55,6 +60,8 @@ export type ApiSubirMultimediaResponse =
 // Authentication endpoint request and response types
 export type LoginResponse = operations['login']['responses'][200]['content']['application/json']
 export type RegisterResponse = operations['register']['responses'][201]['content']['application/json']
+export type GoogleLoginResponse = operations['loginGoogle']['responses'][200]['content']['application/json']
+export type RefreshResponse = operations['refresh']['responses'][200]['content']['application/json']
 export type MeResponse = operations['me']['responses'][200]['content']['application/json']
 export type ApiRecoveryRequest =
     operations['solicitarRecuperacion']['requestBody']['content']['application/json']
@@ -64,12 +71,14 @@ export type ApiVerifyRecoveryResponse =
     operations['verificarRecuperacion']['responses'][200]['content']['application/json']
 export type ApiResetPasswordRequest =
     operations['restablecerContrasena']['requestBody']['content']['application/json']
-export type AuthResponse = LoginResponse | RegisterResponse
-export type AuthEndpoint = 'login' | 'register'
+export type AuthResponse = LoginResponse | RegisterResponse | GoogleLoginResponse
+export type AuthEndpoint = 'login' | 'register' | 'google'
+// La operación generada de /auth/google se llama loginGoogle; la ruta y el resto usan el mismo nombre.
+type AuthOperation<T extends AuthEndpoint> = T extends 'google' ? 'loginGoogle' : T
 export type AuthRequest<T extends AuthEndpoint> =
-    operations[T]['requestBody']['content']['application/json']
+    operations[AuthOperation<T>]['requestBody']['content']['application/json']
 export type AuthResponseFor<T extends AuthEndpoint> =
-    T extends 'login' ? LoginResponse : RegisterResponse
+    T extends 'google' ? GoogleLoginResponse : T extends 'login' ? LoginResponse : RegisterResponse
 /** Usuario de la sesión: lo que devuelve GET /auth/me (id, email, username y rol_name). */
 export type SessionUser = MeResponse
 export type ApiErrorResponse = components['schemas']['error_response']
@@ -112,3 +121,9 @@ export type ApiConteoCategoria = components['schemas']['conteo_categoria']
 export type ApiResumenRiesgo = components['schemas']['resumen_riesgo']
 export type ApiObtenerMapaCalorQuery = operations['obtenerMapaCalor']['parameters']['query']
 export type ApiObtenerResumenRiesgoQuery = NonNullable<operations['obtenerResumenRiesgo']['parameters']['query']>
+
+// Datasets históricos importados y exportación del riesgo
+export type ApiDatasetHistorico = components['schemas']['dataset_historico']
+export type ApiErrorImportacion = components['schemas']['error_importacion']
+export type ApiErrorFilaImportacion = components['schemas']['error_fila_importacion']
+export type ApiExportarRiesgoQuery = NonNullable<operations['exportarRiesgo']['parameters']['query']>

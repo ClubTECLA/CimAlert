@@ -22,6 +22,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -170,7 +171,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		})),
 		Centros: centro.NewHandler(centros),
 		Areas:   area.NewHandler(area.NewService(reportes, centros)),
-		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)))),
+		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
 	}, testJWTSecret, usuarios.GetPasswordChangedAtByUserID, routerOpts...)
 
 	return &testClient{t: t, router: router, multimedia: almacen, mailer: mailer, verificador: verificador}
@@ -815,6 +816,55 @@ func TestAgregarAvistamiento(t *testing.T) {
 // UNIQUE y la base se comparte entre tests y corridas.
 func nombreIncidente() string {
 	return "test-" + uuid.NewString()
+}
+
+func TestBuscarUsuarioPorCorreo(t *testing.T) {
+	// Con email: sin él, el wrapper generado responde 400 antes de la auth.
+	const ruta = "/v1/users/buscar?email=nadie@example.com"
+
+	t.Run("sin token", func(t *testing.T) {
+		c := newTestClient(t)
+		c.expect(http.StatusUnauthorized, http.MethodGet, ruta, nil)
+	})
+
+	t.Run("ciudadano", func(t *testing.T) {
+		c := newTestClient(t)
+		c.login()
+		c.expect(http.StatusForbidden, http.MethodGet, ruta, nil)
+	})
+
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	t.Run("sin email", func(t *testing.T) {
+		admin.expect(http.StatusBadRequest, http.MethodGet, "/v1/users/buscar", nil)
+	})
+
+	t.Run("email inválido", func(t *testing.T) {
+		admin.expect(http.StatusBadRequest, http.MethodGet, "/v1/users/buscar?email=foo", nil)
+	})
+
+	t.Run("sin usuario", func(t *testing.T) {
+		admin.expect(http.StatusNotFound, http.MethodGet, ruta, nil)
+	})
+
+	t.Run("encontrado sin importar mayúsculas", func(t *testing.T) {
+		auth := newTestClient(t).login()
+
+		email := strings.ToUpper(string(auth.User.Email))
+		rec := admin.expect(http.StatusOK, http.MethodGet, "/v1/users/buscar?email="+url.QueryEscape(email), nil)
+		got := decode[httpapi.UsuarioCorreo](t, rec)
+
+		if got.Id != auth.User.Id {
+			t.Errorf("id = %v, quería %v", got.Id, auth.User.Id)
+		}
+		if got.Username != auth.User.Username {
+			t.Errorf("username = %q, quería %q", got.Username, auth.User.Username)
+		}
+		if got.Email != auth.User.Email {
+			t.Errorf("email = %q, quería %q", got.Email, auth.User.Email)
+		}
+	})
 }
 
 func TestCrearIncidentePermisos(t *testing.T) {

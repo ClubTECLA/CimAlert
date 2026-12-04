@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.3] - 2026
+### Versión en progreso
+
+### Agregado
+- Inicio de sesión con google en WebAdmin
+- Remember me para WebAdmin
+
+### Al actualizar
+- **Variables nuevas:** `VITE_GOOGLE_CLIENT_ID`
+
+
 ## [1.0.2] - 2026-11-30
 
 ### Agregado
