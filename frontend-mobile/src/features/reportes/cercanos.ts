@@ -23,5 +23,5 @@ export function rutaCercanos(desde?: string, zona: ZonaCercanos = {}): string {
     limite: String(LIMITE_LISTA),
   });
   if (desde !== undefined) q.set('desde', desde);
-  return `/reportes/cercanos?${q.toString()}`;
+  return `/reportes/cercanos?estado=Pendiente&estado=Verificado&estado=Probable&${q.toString()}`;
 }
