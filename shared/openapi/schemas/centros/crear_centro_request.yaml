@@ -7,36 +7,43 @@ properties:
     minimum: 1
     maximum: 2147483647
     description: ID del tipo de centro (ver GET /tipos-centro).
+    example: 1
   nombre:
     type: string
     minLength: 1
     maxLength: 50
     description: Nombre del centro.
+    example: Albergue Zona Centro
   descripcion:
     type: string
     description: Descripción libre del centro.
+    example: Albergue temporal con 40 camas.
   latitude:
     type: number
     format: double
     minimum: -90
     maximum: 90
     description: Latitud del centro.
+    example: 32.532
   longitude:
     type: number
     format: double
     minimum: -180
     maximum: 180
     description: Longitud del centro.
+    example: -117.037
   capacidad:
     type: integer
     minimum: 0
     maximum: 2147483647
     description: Capacidad máxima de personas.
+    example: 40
   cantidad:
     type: integer
     minimum: 0
     maximum: 2147483647
     description: Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400).
+    example: 12
   activo:
     type: boolean
     default: true

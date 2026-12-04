@@ -6,11 +6,13 @@ properties:
     type: string
     format: email
     description: Correo de la cuenta; no puede estar registrado.
+    example: nuevo.usuario@test.com
   username:
     type: string
     minLength: 1
     maxLength: 100
     description: Nombre visible del usuario.
+    example: nuevo_usuario
   password:
     $ref: './password.yaml'
   remember_me:

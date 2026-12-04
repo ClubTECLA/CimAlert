@@ -7,3 +7,4 @@ properties:
     minLength: 1
     maxLength: 50
     description: Nombre del tipo de centro; no se puede repetir.
+    example: Comedores

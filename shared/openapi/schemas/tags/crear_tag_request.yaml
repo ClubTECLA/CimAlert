@@ -7,8 +7,10 @@ properties:
     minLength: 1
     maxLength: 50
     description: Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas).
+    example: Profundo
   peso:
     type: integer
     minimum: 1
     default: 1
     description: Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
+    example: 2

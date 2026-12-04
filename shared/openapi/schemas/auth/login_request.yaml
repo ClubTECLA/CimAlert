@@ -6,9 +6,11 @@ properties:
     type: string
     format: email
     description: Correo de la cuenta.
+    example: ana.garcia@test.com
   password:
     type: string
     description: Contraseña de la cuenta.
+    example: test1234
   remember_me:
     type: boolean
     default: false

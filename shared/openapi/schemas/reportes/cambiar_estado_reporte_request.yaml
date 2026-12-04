@@ -4,3 +4,4 @@ required: [estado]
 properties:
   estado:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
+example: {estado: Verificado}

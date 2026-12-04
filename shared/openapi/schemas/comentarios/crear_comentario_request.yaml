@@ -7,3 +7,4 @@ properties:
     minLength: 1
     maxLength: 500
     description: Texto del comentario.
+    example: Sigue sin repararse y ya se acumula agua.

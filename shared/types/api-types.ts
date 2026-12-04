@@ -844,16 +844,21 @@ export interface components {
         };
         /** @description Datos del reporte nuevo. La foto o el video se suben después. */
         crear_reporte_request: {
-            /** @description ID del tipo de incidente (ver GET /incidentes); debe existir. */
+            /**
+             * @description ID del tipo de incidente (ver GET /incidentes); debe existir.
+             * @example 2
+             */
             incidente_id: number;
             /**
              * Format: double
              * @description Latitud del reporte; debe estar dentro de la zona permitida.
+             * @example 32.5335
              */
             latitude: number;
             /**
              * Format: double
              * @description Longitud del reporte; debe estar dentro de la zona permitida.
+             * @example -117.0385
              */
             longitude: number;
             /**
@@ -861,7 +866,10 @@ export interface components {
              * @default false
              */
             es_oficial?: boolean;
-            /** @description Dirección legible del punto; arma el título del reporte. */
+            /**
+             * @description Dirección legible del punto; arma el título del reporte.
+             * @example Calle Flores Magón 8267 · Zona Centro
+             */
             direccion?: string;
         };
         /** @description Comentario de un usuario en un reporte. */
@@ -999,7 +1007,10 @@ export interface components {
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {
-            /** @description Texto del comentario. */
+            /**
+             * @description Texto del comentario.
+             * @example Sigue sin repararse y ya se acumula agua.
+             */
             comentario: string;
         };
         /** @description Foto (JPEG) o video (MP4) que el creador de un reporte sube a su reporte. */
@@ -1010,16 +1021,30 @@ export interface components {
              */
             file: string;
         };
-        /** @description Estado nuevo del reporte. */
+        /**
+         * @description Estado nuevo del reporte.
+         * @example {
+         *       "estado": "Verificado"
+         *     }
+         */
         cambiar_estado_reporte_request: {
             estado: components["schemas"]["estado_reporte"];
         };
         /** @description Tags que el usuario autenticado confirma en el reporte. Reemplaza los que ya había confirmado: se agregan los nuevos y se quitan los que no vengan. Una lista vacía quita todos los suyos. Los tags deben ser del catálogo del tipo de incidente del reporte. */
         actualizar_tags_reporte_request: {
-            /** @description IDs de los tags confirmados, sin repetir. */
+            /**
+             * @description IDs de los tags confirmados, sin repetir.
+             * @example [
+             *       1,
+             *       2
+             *     ]
+             */
             tag_ids: number[];
         };
-        /** @description Contraseña local. Registro y recuperación comparten esta regla. */
+        /**
+         * @description Contraseña local. Registro y recuperación comparten esta regla.
+         * @example contrasena-segura
+         */
         password: string;
         /**
          * @description Dónde se entrega el refresh token. `web` lo pone en la cookie HttpOnly `refresh_token`; `mobile` lo devuelve en `refresh_token` del body, para guardarlo en el almacenamiento seguro del dispositivo.
@@ -1032,9 +1057,13 @@ export interface components {
             /**
              * Format: email
              * @description Correo de la cuenta; no puede estar registrado.
+             * @example nuevo.usuario@test.com
              */
             email: string;
-            /** @description Nombre visible del usuario. */
+            /**
+             * @description Nombre visible del usuario.
+             * @example nuevo_usuario
+             */
             username: string;
             password: components["schemas"]["password"];
             /**
@@ -1083,9 +1112,13 @@ export interface components {
             /**
              * Format: email
              * @description Correo de la cuenta.
+             * @example ana.garcia@test.com
              */
             email: string;
-            /** @description Contraseña de la cuenta. */
+            /**
+             * @description Contraseña de la cuenta.
+             * @example test1234
+             */
             password: string;
             /**
              * @description Con true la sesión dura hasta 90 días (30 sin usarse); con false, hasta 7 días (1 sin usarse) y la cookie se borra al cerrar el navegador.
@@ -1137,6 +1170,7 @@ export interface components {
             /**
              * Format: email
              * @description Correo de la cuenta. Por seguridad, responde 202 aunque no exista.
+             * @example ana.garcia@test.com
              */
             email: string;
         };
@@ -1145,9 +1179,13 @@ export interface components {
             /**
              * Format: email
              * @description Correo al que se envió el código.
+             * @example ana.garcia@test.com
              */
             email: string;
-            /** @description Código de verificación enviado al correo del usuario. */
+            /**
+             * @description Código de verificación enviado al correo del usuario.
+             * @example 123456
+             */
             pin: string;
         };
         /** @description Token de un solo uso que permite establecer la nueva contraseña. */
@@ -1197,25 +1235,39 @@ export interface components {
         };
         /** @description Tag nuevo del catálogo. El incidente al que pertenece lo da el contexto (el incidente que se está creando), no el cliente. */
         crear_tag_request: {
-            /** @description Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas). */
+            /**
+             * @description Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas).
+             * @example Profundo
+             */
             nombre: string;
             /**
              * @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
              * @default 1
+             * @example 2
              */
             peso?: number;
         };
         /** @description Tipo de incidente nuevo. */
         crear_incidente_request: {
-            /** @description Identificador del tipo (slug, p. ej. `socavon`); no se puede repetir. */
+            /**
+             * @description Identificador del tipo (slug, p. ej. `socavon`); no se puede repetir.
+             * @example bache
+             */
             nombre: string;
-            /** @description Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre. */
+            /**
+             * @description Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre.
+             * @example Bache
+             */
             etiqueta?: string;
-            /** @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla. */
+            /**
+             * @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla.
+             * @example 5
+             */
             tiempo_limite?: number;
             /**
              * Format: double
              * @description Radio de la alerta de proximidad, en metros.
+             * @example 100
              */
             radio?: number;
             /**
@@ -1302,7 +1354,10 @@ export interface components {
         };
         /** @description Tipo de centro nuevo. */
         crear_tipo_centro_request: {
-            /** @description Nombre del tipo de centro; no se puede repetir. */
+            /**
+             * @description Nombre del tipo de centro; no se puede repetir.
+             * @example Comedores
+             */
             nombre: string;
         };
         /** @description Detalle completo de un Centroide */
@@ -1344,25 +1399,42 @@ export interface components {
         };
         /** @description Datos del centro nuevo. */
         crear_centro_request: {
-            /** @description ID del tipo de centro (ver GET /tipos-centro). */
+            /**
+             * @description ID del tipo de centro (ver GET /tipos-centro).
+             * @example 1
+             */
             tipo_centro: number;
-            /** @description Nombre del centro. */
+            /**
+             * @description Nombre del centro.
+             * @example Albergue Zona Centro
+             */
             nombre: string;
-            /** @description Descripción libre del centro. */
+            /**
+             * @description Descripción libre del centro.
+             * @example Albergue temporal con 40 camas.
+             */
             descripcion?: string;
             /**
              * Format: double
              * @description Latitud del centro.
+             * @example 32.532
              */
             latitude: number;
             /**
              * Format: double
              * @description Longitud del centro.
+             * @example -117.037
              */
             longitude: number;
-            /** @description Capacidad máxima de personas. */
+            /**
+             * @description Capacidad máxima de personas.
+             * @example 40
+             */
             capacidad?: number;
-            /** @description Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400). */
+            /**
+             * @description Personas que hay en el centro; no puede ser mayor que la capacidad (si no, 400).
+             * @example 12
+             */
             cantidad?: number;
             /**
              * @description Si el centro está activo; los inactivos no salen en el mapa.
@@ -1370,7 +1442,36 @@ export interface components {
              */
             activo?: boolean;
         };
-        /** @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice. */
+        /**
+         * @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice.
+         * @example {
+         *       "type": "Polygon",
+         *       "coordinates": [
+         *         [
+         *           [
+         *             -117.04,
+         *             32.53
+         *           ],
+         *           [
+         *             -117.03,
+         *             32.53
+         *           ],
+         *           [
+         *             -117.03,
+         *             32.54
+         *           ],
+         *           [
+         *             -117.04,
+         *             32.54
+         *           ],
+         *           [
+         *             -117.04,
+         *             32.53
+         *           ]
+         *         ]
+         *       ]
+         *     }
+         */
         poligono: {
             /**
              * @description Tipo de geometría GeoJSON; siempre `Polygon`.

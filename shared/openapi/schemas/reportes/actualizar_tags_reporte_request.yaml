@@ -13,3 +13,4 @@ properties:
     description: IDs de los tags confirmados, sin repetir.
     items:
       type: integer
+    example: [1, 2]
