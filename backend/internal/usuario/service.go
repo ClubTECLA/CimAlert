@@ -8,6 +8,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/google/uuid"
 )
 
 // store es lo que Service necesita de Store.
@@ -15,6 +16,8 @@ type store interface {
 	ListAllUsers(ctx context.Context) ([]sqlc.ListAllUsersRow, error)
 	ListRoles(ctx context.Context) ([]sqlc.Role, error)
 	GetUserByEmail(ctx context.Context, email *string) (sqlc.User, error)
+	GetRolByNombre(ctx context.Context, nombre string) (sqlc.Role, error)
+	CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error)
 }
 
 type Service struct {
@@ -60,4 +63,45 @@ func (s *Service) BuscarUsuarioPorCorreo(ctx context.Context, email string) (sql
 		return sqlc.User{}, fmt.Errorf("buscar usuario por correo: %w", err)
 	}
 	return u, nil
+}
+
+const nombreRolAdmin = "admin"
+
+// CambiarRol cambia el rol de userID al rol llamado rolNombre, a nombre de
+// actorID. Que el actor sea admin lo exige el middleware; aquí solo se
+// impide que cambie su propio rol.
+func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rolNombre string) (UsuarioConRol, error) {
+	if actorID == userID {
+		return UsuarioConRol{}, ErrCambiarRolPropio
+	}
+
+	rol, err := s.store.GetRolByNombre(ctx, strings.TrimSpace(rolNombre))
+	if db.IsNotFound(err) {
+		return UsuarioConRol{}, ErrRolInexistente
+	}
+	if err != nil {
+		return UsuarioConRol{}, err
+	}
+	admin, err := s.store.GetRolByNombre(ctx, nombreRolAdmin)
+	if err != nil {
+		return UsuarioConRol{}, err
+	}
+
+	u, err := s.store.CambiarRolTx(ctx, CambiarRolTxParams{
+		UserID:     userID,
+		RolID:      rol.ID,
+		RolAdminID: admin.ID,
+		ActorID:    actorID,
+	})
+	if db.IsNotFound(err) {
+		return UsuarioConRol{}, ErrUsuarioNoEncontrado
+	}
+	if err != nil {
+		return UsuarioConRol{}, err // incluye ErrUltimoAdmin
+	}
+
+	return UsuarioConRol{
+		ID: u.ID, Email: u.Email, Username: u.Username,
+		RolID: u.RolID, RolNombre: rol.Nombre,
+	}, nil
 }

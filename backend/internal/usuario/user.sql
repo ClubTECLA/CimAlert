@@ -176,13 +176,11 @@ WHERE
     AND verified_at IS NOT NULL
     AND reset_expires_at > clock_timestamp();
 
--- name: GetPasswordChangedAtByUserID :one
-SELECT
-    password_changed_at
-FROM
-    users
-WHERE
-    id = $1;
+-- name: GetAuthStateByUserId :one
+SELECT u.password_changed_at, r.nombre AS rol_name
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1;
 
 -- name: GetUserWithRolByGoogleSub :one
 SELECT
@@ -244,3 +242,21 @@ DELETE FROM
 WHERE
     user_id = $1
     AND provider = 'local';
+
+-- name: GetUserRolForUpdate :one
+SELECT rol_id FROM users WHERE id = $1 FOR UPDATE;
+
+-- name: LockCambioRol :exec
+-- Serializa los cambios de rol: sin esto, dos admins que se degradan entre
+-- sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
+-- al terminar la transacción.
+SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0));
+
+-- name: UpdateUserRol :one
+UPDATE users
+SET rol_id = sqlc.arg(rol_id), updated_at = now()
+WHERE id = sqlc.arg(id)
+RETURNING id, email, username, rol_id;
+
+-- name: CountUsersByRol :one
+SELECT count(*)::int FROM users WHERE rol_id = $1;

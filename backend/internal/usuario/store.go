@@ -9,6 +9,8 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
+	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -251,4 +253,56 @@ func (s *Store) crearConGoogle(ctx context.Context, q *sqlc.Queries, p GoogleLog
 	}
 	*res = GoogleLoginResult{User: user, RolNombre: p.DefaultRoleName, Created: true}
 	return nil
+}
+
+// CambiarRolTx cambia el rol de un usuario y lo registra en el historial, todo
+// en una transacción. El lock global serializa los cambios de rol: sin él, dos
+// admins que se degradan entre sí a la vez podrían dejar cero administradores.
+func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error) {
+	var u sqlc.UpdateUserRolRow
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := q.LockCambioRol(ctx); err != nil {
+			return err
+		}
+
+		anterior, err := q.GetUserRolForUpdate(ctx, arg.UserID)
+		if err != nil {
+			return err // pgx.ErrNoRows: el servicio lo traduce a 404
+		}
+
+		if anterior == arg.RolAdminID && arg.RolID != arg.RolAdminID {
+			n, err := q.CountUsersByRol(ctx, arg.RolAdminID)
+			if err != nil {
+				return err
+			}
+			if n <= 1 {
+				return ErrUltimoAdmin
+			}
+		}
+
+		u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
+		if err != nil {
+			return err
+		}
+
+		// Mismo rol: no hay cambio que dejar en el historial.
+		if anterior == arg.RolID {
+			return nil
+		}
+		return historial.Registrar(ctx, q, arg.ActorID, "usuario.cambiar_rol", "usuario", arg.UserID.String(),
+			map[string]any{"de": anterior, "a": arg.RolID})
+	})
+	if err != nil {
+		return sqlc.UpdateUserRolRow{}, err
+	}
+	return u, nil
+}
+
+func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.AuthState, error) {
+	r, err := s.GetAuthStateByUserId(ctx, userID)
+	if err != nil {
+		return middleware.AuthState{}, err
+	}
+	return middleware.AuthState{PasswordChangedAt: r.PasswordChangedAt, Rol: r.RolName}, nil
 }
