@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
   type RefObject,
 } from "react";
 import { FiUser, FiX } from "react-icons/fi";
@@ -64,6 +65,7 @@ interface UserSuggestionsProps {
   id: string;
   anchorRef: RefObject<HTMLDivElement | null>;
   users: ApiListarUsuariosResponse;
+  activeIndex: number;
   onSelect: (user: ApiListarUsuariosResponse[number]) => void;
 }
 
@@ -71,6 +73,7 @@ function UserSuggestions({
   id,
   anchorRef,
   users,
+  activeIndex,
   onSelect,
 }: UserSuggestionsProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -137,11 +140,22 @@ function UserSuggestions({
     };
   }, [anchorRef, users.length]);
 
+  // Mantiene visible la opción resaltada al navegar con flechas.
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    document
+      .getElementById(`${id}-option-${activeIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, id]);
+
   return createPortal(
     <SubSection
       ref={menuRef}
       id={id}
       role="listbox"
+      // Evita que el input pierda el foco (y cierre la lista) al hacer clic
+      // en una opción o al arrastrar la barra de scroll del listbox.
+      onMouseDown={(event) => event.preventDefault()}
       className="fixed z-[1000] max-h-56 flex-col overflow-y-auto rounded-2xl border border-line bg-surface p-1 shadow-float"
       style={{
         top: 0,
@@ -151,15 +165,19 @@ function UserSuggestions({
         visibility: "hidden",
       }}
     >
-      {users.map((user) => (
+      {users.map((user, index) => (
         <SubSection
           key={user.id}
+          id={`${id}-option-${index}`}
           as="button"
           type="button"
           role="option"
-          aria-selected={false}
+          tabIndex={-1}
+          aria-selected={index === activeIndex}
           onClick={() => onSelect(user)}
-          className="w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-brand"
+          className={`w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-brand ${
+            index === activeIndex ? "bg-subtle" : ""
+          }`}
         >
           <span className="font-semibold text-ink">{user.username}</span>
           {user.email && (
@@ -192,6 +210,7 @@ export default function InvitePersonnelModal({
     useState<SuggestionField | null>(null);
   const [userLookup, setUserLookup] = useState<UserLookup | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
   useEffect(() => {
     let cancelled = false;
@@ -325,6 +344,55 @@ export default function InvitePersonnelModal({
     setName(user.username);
     setEmail(user.email ?? "");
     setActiveSuggestion(null);
+    setHighlightedIndex(-1);
+  };
+
+  const closeSuggestions = () => {
+    setActiveSuggestion(null);
+    setHighlightedIndex(-1);
+  };
+
+  const handleSuggestionKeyDown =
+    (field: SuggestionField) => (event: KeyboardEvent<HTMLInputElement>) => {
+      const list = field === "name" ? nameSuggestions : emailSuggestions;
+      if (list.length === 0) return;
+
+      switch (event.key) {
+        case "ArrowDown":
+          event.preventDefault();
+          setHighlightedIndex((i) => (i + 1) % list.length);
+          break;
+        case "ArrowUp":
+          event.preventDefault();
+          setHighlightedIndex((i) => (i <= 0 ? list.length - 1 : i - 1));
+          break;
+        case "Enter": {
+          const user =
+            highlightedIndex >= 0 && highlightedIndex < list.length
+              ? list[highlightedIndex]
+              : undefined;
+          if (user) {
+            // Evita enviar el formulario al elegir una sugerencia.
+            event.preventDefault();
+            selectUser(user);
+          }
+          break;
+        }
+        case "Escape":
+          event.preventDefault();
+          closeSuggestions();
+          break;
+      }
+    };
+
+  const activeDescendantFor = (field: SuggestionField) => {
+    const list = field === "name" ? nameSuggestions : emailSuggestions;
+    const id = field === "name" ? nameSuggestionsId : emailSuggestionsId;
+    return list.length > 0 &&
+      highlightedIndex >= 0 &&
+      highlightedIndex < list.length
+      ? `${id}-option-${highlightedIndex}`
+      : undefined;
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -437,7 +505,11 @@ export default function InvitePersonnelModal({
                   setName(event.target.value);
                   setEmail("");
                   setActiveSuggestion("name");
+                  setHighlightedIndex(-1);
                 }}
+                onKeyDown={handleSuggestionKeyDown("name")}
+                onBlur={closeSuggestions}
+                aria-activedescendant={activeDescendantFor("name")}
                 placeholder="Nombre y apellidos"
                 required
                 role="combobox"
@@ -453,6 +525,7 @@ export default function InvitePersonnelModal({
                   id={nameSuggestionsId}
                   anchorRef={nameFieldRef}
                   users={nameSuggestions}
+                  activeIndex={highlightedIndex}
                   onSelect={selectUser}
                 />
               )}
@@ -468,7 +541,11 @@ export default function InvitePersonnelModal({
                   setEmail(event.target.value);
                   setName("");
                   setActiveSuggestion("email");
+                  setHighlightedIndex(-1);
                 }}
+                onKeyDown={handleSuggestionKeyDown("email")}
+                onBlur={closeSuggestions}
+                aria-activedescendant={activeDescendantFor("email")}
                 placeholder="nombre@tijuana.gob.mx"
                 description={emailDescription}
                 required
@@ -485,6 +562,7 @@ export default function InvitePersonnelModal({
                   id={emailSuggestionsId}
                   anchorRef={emailFieldRef}
                   users={emailSuggestions}
+                  activeIndex={highlightedIndex}
                   onSelect={selectUser}
                 />
               )}
