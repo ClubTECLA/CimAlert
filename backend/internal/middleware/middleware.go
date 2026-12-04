@@ -142,8 +142,8 @@ func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.C
 
 		// El rol del token debe ser el vigente: un cambio de rol surte efecto
 		// de inmediato, no cuando expire el token.
-		rol, _ := claims["rol"].(string)
-		if rol != estado.Rol {
+		rol, tieneRol := claims["rol"].(string)
+		if tieneRol && rol != estado.Rol {
 			httperr.Responder(c, httperr.ErrTokenInvalido)
 			return
 		}

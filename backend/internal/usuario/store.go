@@ -266,13 +266,24 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			return err
 		}
 
-		anterior, err := q.GetUserRolForUpdate(ctx, arg.UserID)
+		// El middleware validó al actor antes de esperar el lock; si lo
+		// degradaron mientras tanto, ya no puede cambiar roles.
+		rolActor, err := q.GetActiveUserRol(ctx, arg.ActorID)
+		if db.IsNotFound(err) || (err == nil && rolActor != arg.RolAdminID) {
+			return ErrCambiarRolNoPermitido
+		}
+		if err != nil {
+			return err
+		}
+
+		objetivo, err := q.GetUserRolForUpdate(ctx, arg.UserID)
 		if err != nil {
 			return err // pgx.ErrNoRows: el servicio lo traduce a 404
 		}
 
-		if anterior == arg.RolAdminID && arg.RolID != arg.RolAdminID {
-			n, err := q.CountUsersByRol(ctx, arg.RolAdminID)
+		// Solo importa si se pierde un admin que hoy puede operar.
+		if objetivo.RolID == arg.RolAdminID && !objetivo.Suspendido && arg.RolID != arg.RolAdminID {
+			n, err := q.CountActiveUsersByRol(ctx, arg.RolAdminID)
 			if err != nil {
 				return err
 			}
@@ -286,12 +297,11 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			return err
 		}
 
-		// Mismo rol: no hay cambio que dejar en el historial.
-		if anterior == arg.RolID {
-			return nil
+		if objetivo.RolID == arg.RolID {
+			return nil // mismo rol: nada que registrar
 		}
 		return historial.Registrar(ctx, q, arg.ActorID, "usuario.cambiar_rol", "usuario", arg.UserID.String(),
-			map[string]any{"de": anterior, "a": arg.RolID})
+			map[string]any{"de": objetivo.RolID, "a": arg.RolID})
 	})
 	if err != nil {
 		return sqlc.UpdateUserRolRow{}, err

@@ -67,6 +67,19 @@ func (q *Queries) ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const countActiveUsersByRol = `-- name: CountActiveUsersByRol :one
+SELECT count(*)::int
+FROM users
+WHERE rol_id = $1 AND state IS DISTINCT FROM 'Suspendido'
+`
+
+func (q *Queries) CountActiveUsersByRol(ctx context.Context, rolID int) (int, error) {
+	row := q.db.QueryRow(ctx, countActiveUsersByRol, rolID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPINsLastHourByUserID = `-- name: CountPINsLastHourByUserID :one
 SELECT
     count(*)
@@ -82,17 +95,6 @@ func (q *Queries) CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUI
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const countUsersByRol = `-- name: CountUsersByRol :one
-SELECT count(*)::int FROM users WHERE rol_id = $1
-`
-
-func (q *Queries) CountUsersByRol(ctx context.Context, rolID int) (int, error) {
-	row := q.db.QueryRow(ctx, countUsersByRol, rolID)
-	var column_1 int
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const createGoogleAuthProvider = `-- name: CreateGoogleAuthProvider :exec
@@ -233,6 +235,18 @@ func (q *Queries) GetActiveResetByTokenHash(ctx context.Context, resetTokenHash 
 	return i, err
 }
 
+const getActiveUserRol = `-- name: GetActiveUserRol :one
+SELECT rol_id FROM users
+WHERE id = $1 AND state IS DISTINCT FROM 'Suspendido'
+`
+
+func (q *Queries) GetActiveUserRol(ctx context.Context, id uuid.UUID) (int, error) {
+	row := q.db.QueryRow(ctx, getActiveUserRol, id)
+	var rol_id int
+	err := row.Scan(&rol_id)
+	return rol_id, err
+}
+
 const getAuthStateByUserId = `-- name: GetAuthStateByUserId :one
 SELECT u.password_changed_at, r.nombre AS rol_name
 FROM users u
@@ -358,14 +372,20 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const getUserRolForUpdate = `-- name: GetUserRolForUpdate :one
-SELECT rol_id FROM users WHERE id = $1 FOR UPDATE
+SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (int, error) {
+type GetUserRolForUpdateRow struct {
+	RolID      int  `json:"rol_id"`
+	Suspendido bool `json:"suspendido"`
+}
+
+func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getUserRolForUpdate, id)
-	var rol_id int
-	err := row.Scan(&rol_id)
-	return rol_id, err
+	var i GetUserRolForUpdateRow
+	err := row.Scan(&i.RolID, &i.Suspendido)
+	return i, err
 }
 
 const getUserWithRolByEmailForUpdate = `-- name: GetUserWithRolByEmailForUpdate :one

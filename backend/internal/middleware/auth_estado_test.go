@@ -120,3 +120,32 @@ func TestAuth_ContraseñaCambiadaDaUnauthorized(t *testing.T) {
 		t.Errorf("status = %d, want %d", got, http.StatusOK)
 	}
 }
+
+func TestAuth_TokenSinRolPasaEnRutaSoloAutenticada(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(
+		func(c *gin.Context) { c.Set(testScopes, []string{}) }, // autenticado, sin rol requerido
+		Auth(testSecret, testScopes, estadoFijo("ciudadano")),
+		RequireRole(testScopes),
+	)
+	r.GET("/x", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	// Token firmado sin el claim "rol".
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"sub":                  uuid.New().String(),
+		ClaimVersionCredencial: "",
+		"exp":                  time.Now().Add(time.Hour).Unix(),
+	}).SignedString([]byte(testSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("Auth() status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
