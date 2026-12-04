@@ -9,6 +9,8 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
+	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -295,4 +297,12 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		return sqlc.UpdateUserRolRow{}, err
 	}
 	return u, nil
+}
+
+func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.AuthState, error) {
+	r, err := s.GetAuthStateByUserId(ctx, userID)
+	if err != nil {
+		return middleware.AuthState{}, err
+	}
+	return middleware.AuthState{PasswordChangedAt: r.PasswordChangedAt, Rol: r.RolName}, nil
 }
