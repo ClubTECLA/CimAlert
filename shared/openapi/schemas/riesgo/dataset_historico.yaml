@@ -1,0 +1,14 @@
+type: object
+description: >-
+  Archivo de incidentes históricos importado (.xlsx o .csv). Cada fila se guardó como un reporte histórico, que cuenta
+  para el riesgo igual que los reportes de la app marcados como históricos.
+required: [sha256, reportes]
+properties:
+  sha256:
+    type: string
+    pattern: '^[0-9a-f]{64}$'
+    description: SHA-256 del contenido del archivo, en hexadecimal. Identifica al dataset para borrarlo.
+    example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+  reportes:
+    type: integer
+    description: Reportes históricos que quedan de ese archivo.

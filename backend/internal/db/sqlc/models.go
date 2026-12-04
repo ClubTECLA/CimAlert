@@ -137,6 +137,11 @@ type Comentario struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type DatasetHistorico struct {
+	ReporteID uuid.UUID `json:"reporte_id"`
+	Sha256    string    `json:"sha256"`
+}
+
 type Historial struct {
 	ID        int64      `json:"id"`
 	ActorID   *uuid.UUID `json:"actor_id"`

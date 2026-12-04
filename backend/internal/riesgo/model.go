@@ -3,6 +3,8 @@ package riesgo
 import (
 	"math"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Parámetros del modelo de riesgo (ver backend/GUIA_RIESGO.md). Cambiar
@@ -10,7 +12,8 @@ import (
 // reporte_historico_peso, es una versión nueva del modelo: subir
 // VersionModelo.
 const (
-	VersionModelo = 1
+	// 2: entran los datasets importados (migración 004).
+	VersionModelo = 2
 
 	// Zonas (DBSCAN): un reporte forma zona si tiene al menos MinPuntos
 	// reportes (contándose) a menos de EpsM metros. Calibrado con los datos
@@ -163,4 +166,51 @@ func NombreZona(colonia string) string {
 		return NombreZonaSinColonia
 	}
 	return colonia
+}
+
+// Dataset histórico importado: un archivo, identificado por su sha256, y
+// cuántos de los reportes que creó siguen guardados.
+type Dataset struct {
+	Sha256   string
+	Reportes int
+}
+
+// ImportarTxParams es lo que guarda Store.ImportarDataset en una transacción.
+// Archivo es el nombre original del archivo, solo para el historial.
+type ImportarTxParams struct {
+	Sha256  string
+	Archivo string
+	ActorID uuid.UUID
+	Filas   []FilaDataset
+}
+
+// Separador entre calle y colonia en reporte.direccion: la vista
+// reporte_historico_peso saca la colonia con split_part(direccion, ' · ', 2).
+const SeparadorColonia = " · "
+
+// ReporteImportado son los datos con los que se guarda como reporte una fila
+// de un dataset (el resto lo fija la consulta: histórico, oficial, Verificado).
+type ReporteImportado struct {
+	// Direccion es " · <colonia>" (sin calle), o "" si la fila no trae colonia.
+	Direccion string
+	// Avistamientos son las personas afectadas (0 si no vienen): el peso del
+	// reporte crece con ellas como con los avistamientos de un reporte de la app.
+	Avistamientos int
+	// CreatedAt es el día 1 del mes de la fila al mediodía en Tijuana, para que
+	// el mes no cambie al pasar a UTC.
+	CreatedAt time.Time
+}
+
+// ReporteDeFila convierte una fila de un dataset en los datos de su reporte.
+func ReporteDeFila(f FilaDataset) ReporteImportado {
+	r := ReporteImportado{
+		CreatedAt: time.Date(f.Fecha.Year(), f.Fecha.Month(), f.Fecha.Day(), 12, 0, 0, 0, zonaTijuana),
+	}
+	if f.Colonia != nil && *f.Colonia != "" {
+		r.Direccion = SeparadorColonia + *f.Colonia
+	}
+	if f.PersonasAfectadas != nil {
+		r.Avistamientos = *f.PersonasAfectadas
+	}
+	return r
 }
