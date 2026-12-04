@@ -1,0 +1,14 @@
+type: object
+required: [id, username, email, rol_name]
+properties:
+  id:
+    type: string
+    format: uuid
+  username:
+    type: string
+  email:
+    type: string
+    format: email
+    nullable: true
+  rol_name:
+    type: string
