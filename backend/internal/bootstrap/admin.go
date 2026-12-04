@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
@@ -12,6 +13,9 @@ import (
 // EnsureAdmin crea el usuario admin, o lo vuelve a promover si ya existe.
 // Sin email o contraseña no hace nada: en producción basta con no definirlas.
 func EnsureAdmin(ctx context.Context, pool *pgxpool.Pool, email, username, password string) error {
+	// Igual que usuario.normalizeEmail: login y búsqueda normalizan la entrada,
+	// así que un email guardado con mayúsculas o espacios nunca coincidiría.
+	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" || password == "" {
 		return nil
 	}

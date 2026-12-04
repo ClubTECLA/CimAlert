@@ -29,6 +29,11 @@ var (
 
 	// ErrSesionInvalida cubre todo rechazo del refresh token, sin decir por qué.
 	ErrSesionInvalida = errors.New("invalid or expired session")
+
+	// Búsqueda de usuario por correo (admin). No se reusa ErrUserNotFound,
+	// que significa "no autenticado" (401).
+	ErrEmailInvalido       = errors.New("invalid email")
+	ErrUsuarioNoEncontrado = errors.New("user not found by email")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -48,4 +53,6 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrGoogleNoConfigurado, Status: http.StatusServiceUnavailable, Message: "login con Google no configurado"},
 	{Err: ErrGoogleNoDisponible, Status: http.StatusServiceUnavailable, Message: "login con Google no disponible"},
 	{Err: ErrSesionInvalida, Status: http.StatusUnauthorized, Message: "sesión inválida o expirada"},
+	{Err: ErrEmailInvalido, Status: http.StatusBadRequest, Message: "email inválido"},
+	{Err: ErrUsuarioNoEncontrado, Status: http.StatusNotFound, Message: "usuario no encontrado"},
 }
