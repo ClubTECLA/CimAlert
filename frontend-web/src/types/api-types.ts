@@ -95,6 +95,12 @@ export type ApiListarIncidentesResponse =
     operations['listarIncidentes']['responses'][200]['content']['application/json']
 export type ApiListarUsuariosResponse =
     operations['listarUsuarios']['responses'][200]['content']['application/json']
+export type ApiBuscarUsuarioResponse =
+    operations['buscarUsuarioPorCorreo']['responses'][200]['content']['application/json']
+export type ApiCambiarRolRequest =
+    operations['cambiarRolUsuario']['requestBody']['content']['application/json']
+export type ApiCambiarRolResponse =
+    operations['cambiarRolUsuario']['responses'][200]['content']['application/json']
 export type ApiListarRolesResponse =
     operations['listarRoles']['responses'][200]['content']['application/json']
 export type ApiCrearIncidenteResponse =

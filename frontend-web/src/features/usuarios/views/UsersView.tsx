@@ -27,6 +27,7 @@ import { roleLabel } from "@/lib/roles";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import SubSection from "@/components/layout/SubSection";
 import { FaUserEdit, FaUserMinus } from "react-icons/fa";
+import useModals from "@/panels/useModals";
 
 const EXCLUDED_ROLE = "ciudadano";
 
@@ -60,6 +61,7 @@ export default function UserView() {
   const [roleFilter, setRoleFilter] = useState("all");
   const usersFilter = users.filter(
     (user) =>
+      user.rol_name !== EXCLUDED_ROLE &&
       (roleFilter === "all" || user.rol_name === roleFilter) &&
       (searchQuery === "" ||
         user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -75,13 +77,18 @@ export default function UserView() {
               .map((role) => role.nombre)
               .filter((nombre) => nombre !== EXCLUDED_ROLE), // esta vista no lista ciudadanos
           ) // catálogo completo, sin ciudadano
-        : getRoleOptions(users.map((user) => user.rol_name)), // respaldo si /roles falla o aún no llega
+        : getRoleOptions(
+            users
+              .map((user) => user.rol_name)
+              .filter((name) => name !== EXCLUDED_ROLE),
+          ), // respaldo si /roles falla o aún no llega
     [roles, users],
   );
 
   const roleColor = (role: string): ColorBadgeColor =>
     Object.hasOwn(roleColors, role) ? roleColors[role] : "gray";
   const { showMessage } = useSysMessage();
+  const { openModal } = useModals();
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 8;
 
@@ -106,7 +113,7 @@ export default function UserView() {
   useEffect(() => {
     listarUsuarios()
       .then((res) => {
-        setUsers(res.filter((u) => u.rol_name !== EXCLUDED_ROLE));
+        setUsers(res);
       })
       .catch((err) => {
         console.error("Error al listar usuarios: ", err);
@@ -153,7 +160,32 @@ export default function UserView() {
       subtitle={`${usersFilter.length} cuentas de personal`}
       className="gap-4 flex-1 min-h-0"
       headerActions={
-        <Button icon={<BiPlus />} title="Invitar personal" variant="primary" />
+        <Button
+          icon={<BiPlus />}
+          title="Agregar personal"
+          variant="primary"
+          onClick={() =>
+            openModal(
+              "Invitar personal autorizado",
+              {
+                roles:
+                  roles
+                    ?.map((role) => role.nombre)
+                    .filter((name) => name !== EXCLUDED_ROLE) ?? null,
+                onRoleChanged: (updatedUser) => {
+                  setUsers((currentUsers) =>
+                    currentUsers.map((user) =>
+                      user.id === updatedUser.id
+                        ? { ...user, rol_name: updatedUser.rol_name }
+                        : user,
+                    ),
+                  );
+                },
+              },
+              { fullFocus: true },
+            )
+          }
+        />
       }
       footerElement={
         <FooterUsersView
