@@ -10,5 +10,7 @@ properties:
     type: array
     maxItems: 20
     uniqueItems: true
+    description: IDs de los tags confirmados, sin repetir.
     items:
       type: integer
+    example: [1, 2]

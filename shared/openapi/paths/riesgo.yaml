@@ -1,6 +1,8 @@
 obtenerMapaCalor:
   get:
     operationId: obtenerMapaCalor
+    summary: Obtener el mapa de calor
+    tags: [Riesgo]
     description: >-
       Peso de los reportes históricos agrupado en una cuadrícula sobre el área visible; el tamaño de celda depende del zoom.
       Solo lectura: no registra nada en el historial.
@@ -8,15 +10,14 @@ obtenerMapaCalor:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     # ?min_lat=..&max_lat=..&min_lng=..&max_lng=..&zoom=13&incidente_id=1&incidente_id=6&desde=..&hasta=..
     parameters:
-      - { name: min_lat, in: query, required: true, schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
-      - { name: max_lat, in: query, required: true, schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
-      - { name: min_lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
-      - { name: max_lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
-      - { name: zoom,    in: query, required: true, schema: { type: number, format: double, minimum: 0, maximum: 22 } }
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - { name: min_lat, in: query, required: true, description: Latitud sur del área visible., schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
+      - { name: max_lat, in: query, required: true, description: Latitud norte del área visible., schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
+      - { name: min_lng, in: query, required: true, description: Longitud oeste del área visible., schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+      - { name: max_lng, in: query, required: true, description: Longitud este del área visible., schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+      - { name: zoom,    in: query, required: true, description: 'Zoom del mapa (0 a 22). Define el tamaño de las celdas: unos 32 píxeles en pantalla, entre 50 m y 5 km de lado.', schema: { type: number, format: double, minimum: 0, maximum: 22 } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Celdas del mapa de calor
@@ -42,10 +43,18 @@ obtenerMapaCalor:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 obtenerResumenRiesgo:
   get:
     operationId: obtenerResumenRiesgo
+    summary: Obtener el resumen de riesgo
+    tags: [Riesgo]
     description: >-
       Zonas de mayor riesgo, colonias con más riesgo (por la suma del peso de sus reportes) y conteo por tipo de incidente de toda la ciudad, a partir de los reportes históricos.
       Solo lectura: no registra nada en el historial.
@@ -53,10 +62,9 @@ obtenerResumenRiesgo:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     # Sin área visible: el ranking es de toda la ciudad. ?incidente_id=1&incidente_id=6&desde=..&hasta=..
     parameters:
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Resumen de riesgo
@@ -82,10 +90,18 @@ obtenerResumenRiesgo:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 datasetsHistoricos:
   get:
     operationId: listarDatasetsHistoricos
+    summary: Listar datasets históricos
+    tags: [Riesgo]
     description: Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno.
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
@@ -110,8 +126,16 @@ datasetsHistoricos:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
   post:
     operationId: importarDatasetHistorico
+    summary: Importar un dataset histórico
+    tags: [Riesgo]
     description: >-
       Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest): cada fila se
       guarda como un reporte histórico y oficial. Valida todas las filas antes de guardar: si alguna es inválida no
@@ -170,10 +194,18 @@ datasetsHistoricos:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorImportacion'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 datasetHistoricoPorId:
   delete:
     operationId: eliminarDatasetHistorico
+    summary: Eliminar un dataset histórico
+    tags: [Riesgo]
     description: >-
       Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset).
     security:
@@ -213,10 +245,18 @@ datasetHistoricoPorId:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 exportarRiesgo:
   get:
     operationId: exportarRiesgo
+    summary: Exportar los reportes históricos
+    tags: [Riesgo]
     description: >-
       Descarga los reportes históricos (los de la app marcados como históricos y los importados de un dataset) con
       el mismo filtro que el resumen. Las columnas son las del formato de importación, sin Personas afectadas ni
@@ -230,12 +270,11 @@ exportarRiesgo:
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     parameters:
-      - { name: formato, in: query, required: false,
+      - { name: formato, in: query, required: false, description: Formato del archivo (csv por defecto).,
         schema: { type: string, enum: [csv, xlsx], default: csv } }
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Archivo con los incidentes históricos
@@ -272,8 +311,21 @@ exportarRiesgo:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    RiesgoIncidenteId:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoIncidenteId'
+    RiesgoDesde:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoDesde'
+    RiesgoHasta:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoHasta'
   schemas:
     MapaCalor:
       $ref: '../schemas/riesgo/mapa_calor.yaml'

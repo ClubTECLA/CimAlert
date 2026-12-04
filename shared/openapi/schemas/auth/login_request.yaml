@@ -1,11 +1,16 @@
+description: Credenciales para iniciar sesión.
 type: object
 required: [email, password]
 properties:
   email:
     type: string
     format: email
+    description: Correo de la cuenta.
+    example: ana.garcia@test.com
   password:
     type: string
+    description: Contraseña de la cuenta.
+    example: test1234
   remember_me:
     type: boolean
     default: false

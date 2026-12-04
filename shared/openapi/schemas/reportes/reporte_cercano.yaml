@@ -1,3 +1,4 @@
+description: Reporte resumido con su distancia al punto consultado.
 allOf:
   - $ref: './reporte_resumen.yaml'
   - type: object

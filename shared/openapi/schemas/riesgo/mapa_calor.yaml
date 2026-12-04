@@ -12,5 +12,6 @@ properties:
     description: Mayor peso entre las celdas devueltas (0 si no hay celdas); sirve para normalizar la intensidad.
   celdas:
     type: array
+    description: Celdas con al menos un reporte.
     items:
       $ref: '../../openapi.yaml#/components/schemas/CeldaCalor'

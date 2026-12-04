@@ -4,9 +4,11 @@ required: [reportes, centros]
 properties:
   reportes:
     type: array
+    description: Reportes activos dentro del polígono.
     items:
       $ref: '../../openapi.yaml#/components/schemas/ReporteResumen'
   centros:
     type: array
+    description: Centros activos dentro del polígono.
     items:
       $ref: '../../openapi.yaml#/components/schemas/Centro'

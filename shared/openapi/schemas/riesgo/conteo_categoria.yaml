@@ -4,5 +4,7 @@ required: [incidente_id, total]
 properties:
   incidente_id:
     type: integer
+    description: ID del tipo de incidente.
   total:
     type: integer
+    description: Reportes históricos de ese tipo en el periodo.

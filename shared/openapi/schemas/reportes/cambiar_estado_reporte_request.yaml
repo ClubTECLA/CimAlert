@@ -1,5 +1,7 @@
+description: Estado nuevo del reporte.
 type: object
 required: [estado]
 properties:
   estado:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
+example: {estado: Verificado}

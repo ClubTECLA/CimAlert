@@ -1,6 +1,7 @@
 coleccionTiposCentro:
   get:
     operationId: listarTiposCentro
+    summary: Listar tipos de centro
     description: Lista el catálogo de tipos de centro, ordenado por nombre.
     tags: [Tipos de centro]
     security:
@@ -29,6 +30,7 @@ coleccionTiposCentro:
   
   post:
     operationId: crearTipoCentro
+    summary: Crear un tipo de centro
     description: Agrega una categoría al catálogo de tipos de centro. Solo los administradores pueden crear categorías.
     tags: [Tipos de centro]
     security:
@@ -80,6 +82,7 @@ coleccionTiposCentro:
 tipoCentroPorId:
   get:
     operationId: obtenerTipoCentro
+    summary: Obtener un tipo de centro
     description: Devuelve un tipo de centro por su identificador.
     tags: [Tipos de centro]
     security:
@@ -88,6 +91,7 @@ tipoCentroPorId:
       - name: tipoCentroId
         in: path
         required: true
+        description: ID del tipo de centro.
         schema:
           type: integer
           minimum: 1

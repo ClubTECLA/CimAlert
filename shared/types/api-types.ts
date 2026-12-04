@@ -11,10 +11,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los reportes activos para mostrarlos en el mapa. Puede limitar los resultados al área visible enviando sus coordenadas mínimas y máximas. */
+        /**
+         * Listar reportes activos
+         * @description Lista los reportes activos para mostrarlos en el mapa. Puede limitar los resultados al área visible enviando sus coordenadas mínimas y máximas.
+         */
         get: operations["listarReportes"];
         put?: never;
-        /** @description Crea un reporte con su tipo de incidente y ubicación. La foto se adjunta después en la ruta de multimedia; solo los roles distintos de ciudadano pueden marcarlo como oficial. */
+        /**
+         * Crear un reporte
+         * @description Crea un reporte con su tipo de incidente y ubicación. La foto se adjunta después en la ruta de multimedia; solo los roles distintos de ciudadano pueden marcarlo como oficial.
+         */
         post: operations["crearReporte"];
         delete?: never;
         options?: never;
@@ -29,7 +35,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los reportes activos dentro del radio indicado alrededor de un punto, ordenados del más cercano al más lejano. Puede filtrar por tipo de incidente, estado y fecha. */
+        /**
+         * Listar reportes cercanos a un punto
+         * @description Lista los reportes activos dentro del radio indicado alrededor de un punto, ordenados del más cercano al más lejano. Puede filtrar por tipo de incidente, estado y fecha.
+         */
         get: operations["listarReportesCercanos"];
         put?: never;
         post?: never;
@@ -46,7 +55,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los reportes creados por el usuario autenticado, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo. */
+        /**
+         * Listar mis reportes
+         * @description Lista los reportes creados por el usuario autenticado, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
+         */
         get: operations["listarMisReportes"];
         put?: never;
         post?: never;
@@ -63,11 +75,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Devuelve el detalle de un reporte identificado por su UUID. */
+        /**
+         * Obtener un reporte
+         * @description Devuelve el detalle de un reporte identificado por su UUID.
+         */
         get: operations["obtenerReporte"];
         put?: never;
         post?: never;
-        /** @description Elimina el reporte y sus datos asociados, incluidos comentarios, multimedia, etiquetas y ubicaciones. Los usuarios ciudadanos no pueden eliminar reportes; los demás roles pueden hacerlo aunque no sean sus creadores. */
+        /**
+         * Eliminar un reporte
+         * @description Elimina el reporte y sus datos asociados, incluidos comentarios, multimedia, etiquetas y ubicaciones. Los usuarios ciudadanos no pueden eliminar reportes; los demás roles pueden hacerlo aunque no sean sus creadores.
+         */
         delete: operations["eliminarReporte"];
         options?: never;
         head?: never;
@@ -87,7 +105,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado. */
+        /**
+         * Agregar un avistamiento
+         * @description Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
+         */
         patch: operations["agregarAvistamiento"];
         trace?: never;
     };
@@ -100,7 +121,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Agrega al reporte indicado un comentario escrito por el usuario autenticado. */
+        /**
+         * Comentar un reporte
+         * @description Agrega al reporte indicado un comentario escrito por el usuario autenticado.
+         */
         post: operations["crearComentario"];
         delete?: never;
         options?: never;
@@ -117,7 +141,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Sube la foto o el video del reporte. Solo lo puede subir su creador, y un solo archivo (foto o video, no los dos) por usuario por reporte. La foto debe ser un JPEG ya reducido por la app. El video debe ser un MP4 (H.264) ya comprimido por la app, de unos 5 segundos (por defecto el servidor acepta hasta 6; el despliegue puede cambiarlo con MAX_VIDEO_SEGUNDOS); los .mov de QuickTime se rechazan. El backend detecta el tipo por el contenido, no por el nombre ni el Content-Type, valida el tamaño y las dimensiones de la foto o la duración del video, y le quita los metadatos: el EXIF de la foto y, en el video, los del contenedor (las cajas udta, meta y uuid). No analiza los datos del video, así que la información que el códec lleve dentro de sus muestras (por ejemplo mensajes SEI de H.264) se conserva. El servicio multimedia lo guarda; el path de la respuesta se sirve en /multimedia/{path} y termina en .jpg o .mp4. */
+        /**
+         * Subir la foto o el video de un reporte
+         * @description Sube la foto o el video del reporte. Solo lo puede subir su creador, y un solo archivo (foto o video, no los dos) por usuario por reporte. La foto debe ser un JPEG ya reducido por la app. El video debe ser un MP4 (H.264) ya comprimido por la app, de unos 5 segundos (por defecto el servidor acepta hasta 6; el despliegue puede cambiarlo con MAX_VIDEO_SEGUNDOS); los .mov de QuickTime se rechazan. El backend detecta el tipo por el contenido, no por el nombre ni el Content-Type, valida el tamaño y las dimensiones de la foto o la duración del video, y le quita los metadatos: el EXIF de la foto y, en el video, los del contenedor (las cajas udta, meta y uuid). No analiza los datos del video, así que la información que el códec lleve dentro de sus muestras (por ejemplo mensajes SEI de H.264) se conserva. El servicio multimedia lo guarda; el path de la respuesta se sirve en /multimedia/{path} y termina en .jpg o .mp4.
+         */
         post: operations["subirMultimedia"];
         delete?: never;
         options?: never;
@@ -138,7 +165,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Cambia el estado del reporte. Solo pueden hacerlo los roles distintos de ciudadano. Los estados avanzan de Pendiente a Probable, Verificado y Resuelto (se pueden saltar pasos); Descartado puede alcanzarse desde un estado no final. Resuelto y Descartado son finales. Los cambios que no respetan estas transiciones responden 409. */
+        /**
+         * Cambiar el estado de un reporte
+         * @description Cambia el estado del reporte. Solo pueden hacerlo los roles distintos de ciudadano. Los estados avanzan de Pendiente a Probable, Verificado y Resuelto (se pueden saltar pasos); Descartado puede alcanzarse desde un estado no final. Resuelto y Descartado son finales. Los cambios que no respetan estas transiciones responden 409.
+         */
         patch: operations["cambiarEstadoReporte"];
         trace?: never;
     };
@@ -150,7 +180,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Actualiza las etiquetas confirmadas por el usuario autenticado en el reporte. La lista enviada reemplaza las etiquetas anteriores; una lista vacía las elimina. Los conteos y el puntaje se recalculan automáticamente. La operación es idempotente y cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400. */
+        /**
+         * Confirmar las etiquetas de un reporte
+         * @description Actualiza las etiquetas confirmadas por el usuario autenticado en el reporte. La lista enviada reemplaza las etiquetas anteriores; una lista vacía las elimina. Los conteos y el puntaje se recalculan automáticamente. La operación es idempotente y cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400.
+         */
         put: operations["actualizarTagsReporte"];
         post?: never;
         delete?: never;
@@ -167,10 +200,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Marca el reporte como histórico: deja de aparecer en Incidentes (reportes activos) y pasa a contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. */
+        /**
+         * Marcar un reporte como histórico
+         * @description Marca el reporte como histórico: deja de aparecer en Incidentes (reportes activos) y pasa a contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
+         */
         put: operations["marcarReporteHistorico"];
         post?: never;
-        /** @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. */
+        /**
+         * Quitar la marca de histórico
+         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
+         */
         delete: operations["desmarcarReporteHistorico"];
         options?: never;
         head?: never;
@@ -186,7 +225,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Registra una cuenta con correo electrónico y contraseña y devuelve los datos de sesión junto con un token de acceso. La contraseña debe tener entre 8 y 72 bytes. Responde 409 si el correo ya está registrado. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body. */
+        /**
+         * Registrar una cuenta
+         * @description Registra una cuenta con correo electrónico y contraseña y devuelve los datos de sesión junto con un token de acceso. La contraseña debe tener entre 8 y 72 bytes. Responde 409 si el correo ya está registrado. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body.
+         */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -203,7 +245,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Inicia sesión con correo electrónico y contraseña y devuelve un token de acceso para autenticar las demás rutas. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body. */
+        /**
+         * Iniciar sesión
+         * @description Inicia sesión con correo electrónico y contraseña y devuelve un token de acceso para autenticar las demás rutas. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body.
+         */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -220,7 +265,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Inicia sesión con un ID token de Google. Si no existe una cuenta para esa identidad de Google, la vincula con la cuenta del mismo email (si Google es la autoridad del email) o crea una cuenta nueva. Responde 200 también cuando crea la cuenta; `created` distingue los dos casos. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body. */
+        /**
+         * Iniciar sesión con Google
+         * @description Inicia sesión con un ID token de Google. Si no existe una cuenta para esa identidad de Google, la vincula con la cuenta del mismo email (si Google es la autoridad del email) o crea una cuenta nueva. Responde 200 también cuando crea la cuenta; `created` distingue los dos casos. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body.
+         */
         post: operations["loginGoogle"];
         delete?: never;
         options?: never;
@@ -235,7 +283,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Devuelve los datos de la cuenta asociada al token de acceso y el nombre de su rol. */
+        /**
+         * Obtener la cuenta autenticada
+         * @description Devuelve los datos de la cuenta asociada al token de acceso y el nombre de su rol.
+         */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -254,7 +305,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Renueva el token de acceso con el refresh token de la sesión y rota el refresh token (el anterior deja de servir). El web manda la cookie `refresh_token` sin body y recibe la cookie nueva; el móvil manda `refresh_token` en el body y recibe el nuevo en la respuesta. Si la sesión no es válida responde 401 y borra la cookie: hay que iniciar sesión de nuevo. Un error interno responde 500 y conserva la cookie. Si llegan body y cookie, gana el body. */
+        /**
+         * Renovar el token de acceso
+         * @description Renueva el token de acceso con el refresh token de la sesión y rota el refresh token (el anterior deja de servir). El web manda la cookie `refresh_token` sin body y recibe la cookie nueva; el móvil manda `refresh_token` en el body y recibe el nuevo en la respuesta. Si la sesión no es válida responde 401 y borra la cookie: hay que iniciar sesión de nuevo. Un error interno responde 500 y conserva la cookie. Si llegan body y cookie, gana el body.
+         */
         post: operations["refresh"];
         delete?: never;
         options?: never;
@@ -271,7 +325,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Cierra la sesión actual: revoca su refresh token (de la cookie o del body) y borra la cookie. No pide token de acceso, que puede haber expirado, y responde 204 aunque la sesión no exista. El cliente debe descartar también el token de acceso. */
+        /**
+         * Cerrar sesión
+         * @description Cierra la sesión actual: revoca su refresh token (de la cookie o del body) y borra la cookie. No pide token de acceso, que puede haber expirado, y responde 204 aunque la sesión no exista. El cliente debe descartar también el token de acceso.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -289,7 +346,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Solicitud de recuperación de contraseña
+         * Solicitar la recuperación de contraseña
          * @description Envía un correo electrónico con un código de verificación para recuperar la contraseña del usuario.
          */
         post: operations["solicitarRecuperacion"];
@@ -309,7 +366,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verificación del código de recuperación
+         * Verificar el código de recuperación
          * @description Verifica el código de recuperación y devuelve un token de un solo uso para establecer la nueva contraseña.
          */
         post: operations["verificarRecuperacion"];
@@ -346,10 +403,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los tipos de incidente y las etiquetas de su catálogo, ordenados por nombre. Por defecto incluye solo los activos; use incluir_inactivos para incluir los demás. */
+        /**
+         * Listar tipos de incidente
+         * @description Lista los tipos de incidente y las etiquetas de su catálogo, ordenados por nombre. Por defecto incluye solo los activos; use incluir_inactivos para incluir los demás.
+         */
         get: operations["listarIncidentes"];
         put?: never;
-        /** @description Crea un tipo de incidente con su configuración y etiquetas iniciales. Solo los administradores pueden crear tipos de incidente. */
+        /**
+         * Crear un tipo de incidente
+         * @description Crea un tipo de incidente con su configuración y etiquetas iniciales. Solo los administradores pueden crear tipos de incidente.
+         */
         post: operations["crearIncidente"];
         delete?: never;
         options?: never;
@@ -364,9 +427,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Devuelve un tipo de incidente y las etiquetas de su catálogo por ID, esté activo o no. */
+        /**
+         * Obtener un tipo de incidente
+         * @description Devuelve un tipo de incidente y las etiquetas de su catálogo por ID, esté activo o no.
+         */
         get: operations["obtenerIncidente"];
-        /** @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo. */
+        /**
+         * Actualizar un tipo de incidente
+         * @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo.
+         */
         put: operations["actualizarIncidente"];
         post?: never;
         delete?: never;
@@ -384,7 +453,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo. */
+        /**
+         * Agregar etiquetas a un tipo de incidente
+         * @description Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo.
+         */
         post: operations["agregarTags"];
         delete?: never;
         options?: never;
@@ -399,7 +471,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los usuarios del sistema con su rol y resumen de reportes. Solo los administradores pueden consultar esta lista. */
+        /**
+         * Listar usuarios
+         * @description Lista los usuarios del sistema con su rol y resumen de reportes. Solo los administradores pueden consultar esta lista.
+         */
         get: operations["listarUsuarios"];
         put?: never;
         post?: never;
@@ -416,7 +491,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Busca un usuario por su correo. La búsqueda ignora mayúsculas y espacios alrededor. Solo los administradores pueden consultarla. */
+        /**
+         * Buscar un usuario por correo
+         * @description Busca un usuario por su correo. La búsqueda ignora mayúsculas y espacios alrededor. Solo los administradores pueden consultarla.
+         */
         get: operations["buscarUsuarioPorCorreo"];
         put?: never;
         post?: never;
@@ -450,7 +528,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los roles disponibles en el sistema. Solo los administradores pueden consultar el catálogo. */
+        /**
+         * Listar roles
+         * @description Lista los roles disponibles en el sistema. Solo los administradores pueden consultar el catálogo.
+         */
         get: operations["listarRoles"];
         put?: never;
         post?: never;
@@ -467,10 +548,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista el catálogo de tipos de centro, ordenado por nombre. */
+        /**
+         * Listar tipos de centro
+         * @description Lista el catálogo de tipos de centro, ordenado por nombre.
+         */
         get: operations["listarTiposCentro"];
         put?: never;
-        /** @description Agrega una categoría al catálogo de tipos de centro. Solo los administradores pueden crear categorías. */
+        /**
+         * Crear un tipo de centro
+         * @description Agrega una categoría al catálogo de tipos de centro. Solo los administradores pueden crear categorías.
+         */
         post: operations["crearTipoCentro"];
         delete?: never;
         options?: never;
@@ -485,7 +572,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Devuelve un tipo de centro por su identificador. */
+        /**
+         * Obtener un tipo de centro
+         * @description Devuelve un tipo de centro por su identificador.
+         */
         get: operations["obtenerTipoCentro"];
         put?: never;
         post?: never;
@@ -502,10 +592,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lista los centros disponibles para el mapa. Por defecto incluye solo los activos; use incluir_inactivos para consultar también los inactivos. */
+        /**
+         * Listar centros
+         * @description Lista los centros disponibles para el mapa. Por defecto incluye solo los activos; use incluir_inactivos para consultar también los inactivos.
+         */
         get: operations["listarCentros"];
         put?: never;
-        /** @description Registra un centro con su tipo, nombre y ubicación. Solo los administradores pueden crear centros. */
+        /**
+         * Crear un centro
+         * @description Registra un centro con su tipo, nombre y ubicación. Solo los administradores pueden crear centros.
+         */
         post: operations["crearCentro"];
         delete?: never;
         options?: never;
@@ -520,7 +616,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Devuelve un centro por su UUID, con su tipo, descripción, imagen, ubicación, capacidad, cantidad y estado. */
+        /**
+         * Obtener un centro
+         * @description Devuelve un centro por su UUID, con su tipo, descripción, imagen, ubicación, capacidad, cantidad y estado.
+         */
         get: operations["obtenerCentro"];
         put?: never;
         post?: never;
@@ -539,7 +638,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Devuelve los reportes y centros activos dentro de un polígono GeoJSON. Sustituye al filtrado por punto en el navegador; ambos clientes comparten la misma regla espacial. */
+        /**
+         * Buscar reportes y centros en un área
+         * @description Devuelve los reportes y centros activos dentro de un polígono GeoJSON. Sustituye al filtrado por punto en el navegador; ambos clientes comparten la misma regla espacial.
+         */
         post: operations["buscarArea"];
         delete?: never;
         options?: never;
@@ -554,7 +656,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Peso de los reportes históricos agrupado en una cuadrícula sobre el área visible; el tamaño de celda depende del zoom. Solo lectura: no registra nada en el historial. */
+        /**
+         * Obtener el mapa de calor
+         * @description Peso de los reportes históricos agrupado en una cuadrícula sobre el área visible; el tamaño de celda depende del zoom. Solo lectura: no registra nada en el historial.
+         */
         get: operations["obtenerMapaCalor"];
         put?: never;
         post?: never;
@@ -571,7 +676,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Zonas de mayor riesgo, colonias con más riesgo (por la suma del peso de sus reportes) y conteo por tipo de incidente de toda la ciudad, a partir de los reportes históricos. Solo lectura: no registra nada en el historial. */
+        /**
+         * Obtener el resumen de riesgo
+         * @description Zonas de mayor riesgo, colonias con más riesgo (por la suma del peso de sus reportes) y conteo por tipo de incidente de toda la ciudad, a partir de los reportes históricos. Solo lectura: no registra nada en el historial.
+         */
         get: operations["obtenerResumenRiesgo"];
         put?: never;
         post?: never;
@@ -588,10 +696,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno. */
+        /**
+         * Listar datasets históricos
+         * @description Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno.
+         */
         get: operations["listarDatasetsHistoricos"];
         put?: never;
-        /** @description Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest): cada fila se guarda como un reporte histórico y oficial. Valida todas las filas antes de guardar: si alguna es inválida no importa nada y responde 422 con los errores por fila. La categoría se busca en el catálogo por nombre o etiqueta, sin importar mayúsculas ni acentos ("Derrumbe" cuenta como deslave). El mismo archivo no se puede importar dos veces. Queda en el historial (riesgo.importar_dataset). El body es de máximo 1 MiB. */
+        /**
+         * Importar un dataset histórico
+         * @description Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest): cada fila se guarda como un reporte histórico y oficial. Valida todas las filas antes de guardar: si alguna es inválida no importa nada y responde 422 con los errores por fila. La categoría se busca en el catálogo por nombre o etiqueta, sin importar mayúsculas ni acentos ("Derrumbe" cuenta como deslave). El mismo archivo no se puede importar dos veces. Queda en el historial (riesgo.importar_dataset). El body es de máximo 1 MiB.
+         */
         post: operations["importarDatasetHistorico"];
         delete?: never;
         options?: never;
@@ -609,7 +723,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset). */
+        /**
+         * Eliminar un dataset histórico
+         * @description Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset).
+         */
         delete: operations["eliminarDatasetHistorico"];
         options?: never;
         head?: never;
@@ -623,7 +740,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Descarga los reportes históricos (los de la app marcados como históricos y los importados de un dataset) con el mismo filtro que el resumen. Las columnas son las del formato de importación, sin Personas afectadas ni Fallecidos (los reportes de la app no los tienen), más Origen (Reporte o Importado) y Dataset (sha256 del archivo si es importado), así que el archivo se puede volver a importar (las dos últimas se ignoran al importar). El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto que empieza con =, +, - o @ lleva ' adelante para que no se tome como fórmula (al importar se quita). Volver a importarlo sigue los límites de la importación (50,000 filas y 1 MiB; una exportación más grande se parte por periodo o categoría) y se suma a lo que ya hay: si los datasets originales siguen cargados, sus reportes quedan duplicados. Solo lectura: no registra nada en el historial. */
+        /**
+         * Exportar los reportes históricos
+         * @description Descarga los reportes históricos (los de la app marcados como históricos y los importados de un dataset) con el mismo filtro que el resumen. Las columnas son las del formato de importación, sin Personas afectadas ni Fallecidos (los reportes de la app no los tienen), más Origen (Reporte o Importado) y Dataset (sha256 del archivo si es importado), así que el archivo se puede volver a importar (las dos últimas se ignoran al importar). El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto que empieza con =, +, - o @ lleva ' adelante para que no se tome como fórmula (al importar se quita). Volver a importarlo sigue los límites de la importación (50,000 filas y 1 MiB; una exportación más grande se parte por periodo o categoría) y se suma a lo que ya hay: si los datasets originales siguen cargados, sus reportes quedan duplicados. Solo lectura: no registra nada en el historial.
+         */
         get: operations["exportarRiesgo"];
         put?: never;
         post?: never;
@@ -698,20 +818,32 @@ export interface components {
          * @example Socavón en Calle Flores Magón 8267 · Zona Centro
          */
         titulo_reporte: string;
-        /** @enum {string} */
+        /**
+         * @description Estado de un reporte. Avanza de Pendiente a Probable, Verificado y Resuelto; Descartado y Resuelto son finales.
+         * @enum {string}
+         */
         estado_reporte: "Pendiente" | "Probable" | "Verificado" | "Resuelto" | "Descartado";
         /** @description Versión ligera de un reporte para pintar pines en el mapa. */
         reporte_resumen: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte.
+             */
             id: string;
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
             titulo: components["schemas"]["titulo_reporte"];
             /** @description Dirección enviada por el cliente al crear el reporte. */
             direccion?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de creación.
+             */
             created_at: string;
             estado_actual: components["schemas"]["estado_reporte"];
+            /** @description Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas. */
             avistamientos: number;
+            /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             /**
              * Format: double
@@ -726,66 +858,133 @@ export interface components {
         };
         /** @description Error devuelto por la API. El detalle del error se incluye en `message`. */
         error_response: {
+            /** @description Mensaje del error. */
             message: string;
         };
+        /** @description Datos del reporte nuevo. La foto o el video se suben después. */
         crear_reporte_request: {
+            /**
+             * @description ID del tipo de incidente (ver GET /incidentes); debe existir.
+             * @example 2
+             */
             incidente_id: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del reporte; debe estar dentro de la zona permitida.
+             * @example 32.5335
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del reporte; debe estar dentro de la zona permitida.
+             * @example -117.0385
+             */
             longitude: number;
-            /** @default false */
+            /**
+             * @description Marca el reporte como oficial. Un ciudadano no puede (403).
+             * @default false
+             */
             es_oficial?: boolean;
+            /**
+             * @description Dirección legible del punto; arma el título del reporte.
+             * @example Calle Flores Magón 8267 · Zona Centro
+             */
             direccion?: string;
         };
+        /** @description Comentario de un usuario en un reporte. */
         comentario: {
+            /** @description ID del comentario. */
             id: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte comentado.
+             */
             reporte_id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del autor.
+             */
             user_id: string;
+            /** @description Nombre visible del autor. */
             username?: string;
+            /** @description Rol del autor. */
             rol_name?: string;
+            /** @description Texto del comentario. */
             comentario: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del comentario.
+             */
             created_at: string;
         };
         /** @description Archivo (foto o video) que un usuario adjuntó a un reporte. */
         multimedia: {
+            /** @description ID del archivo. */
             id: number;
+            /** @description Ruta del archivo; se sirve en `/multimedia/{path}` y termina en .jpg o .mp4. */
             path: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario que lo subió.
+             */
             user_id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de subida.
+             */
             created_at: string;
         };
+        /** @description Etiqueta confirmada en un reporte, con su conteo. */
         tag: {
+            /** @description ID del tag del catálogo. */
             id: number;
+            /** @description Nombre del tag. */
             nombre: string;
             /** @description Cuántos usuarios han confirmado este tag en el reporte. */
             count: number;
         };
+        /** @description Punto registrado para un reporte. Hoy solo se guarda el del creador al crearlo. */
         location: {
+            /** @description ID del punto. */
             id: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del punto.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del punto.
+             */
             longitude: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario que lo registró.
+             */
             user_id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del registro.
+             */
             created_at: string;
         };
         /** @description Detalle completo de un reporte. */
         reporte: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del reporte.
+             */
             id: string;
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
             titulo: components["schemas"]["titulo_reporte"];
             /** @description Dirección enviada por el cliente al crear el reporte. */
             direccion?: string;
+            /** @description Avistamientos del reporte. Los creados en la app empiezan en 0 y suben con agregarAvistamiento; los importados de un dataset empiezan con las personas afectadas. */
             avistamientos: number;
+            /** @description Si es histórico: no sale en Incidentes y cuenta para el riesgo. */
             es_historico: boolean;
+            /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
@@ -798,15 +997,26 @@ export interface components {
              * @description Centroide de todas las locations (tabla puntos_origen).
              */
             longitude: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de creación.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha del último cambio.
+             */
             updated_at: string;
+            /** @description Comentarios del reporte. */
             comentarios: components["schemas"]["comentario"][];
+            /** @description Fotos y videos adjuntos. */
             multimedia: components["schemas"]["multimedia"][];
+            /** @description Etiquetas confirmadas, con cuántos usuarios confirmaron cada una. */
             tags: components["schemas"]["tag"][];
+            /** @description Puntos registrados para el reporte. */
             locations: components["schemas"]["location"][];
         };
+        /** @description Reporte resumido con su distancia al punto consultado. */
         reporte_cercano: components["schemas"]["reporte_resumen"] & {
             /**
              * Format: double
@@ -814,22 +1024,46 @@ export interface components {
              */
             distancia_m: number;
         };
+        /** @description Comentario nuevo. */
         crear_comentario_request: {
+            /**
+             * @description Texto del comentario.
+             * @example Sigue sin repararse y ya se acumula agua.
+             */
             comentario: string;
         };
         /** @description Foto (JPEG) o video (MP4) que el creador de un reporte sube a su reporte. */
         subir_multimedia_request: {
-            /** Format: binary */
+            /**
+             * Format: binary
+             * @description El archivo: JPEG de hasta 3 MiB y 16 MP, o MP4 (H.264) de hasta 8 MiB por defecto.
+             */
             file: string;
         };
+        /**
+         * @description Estado nuevo del reporte.
+         * @example {
+         *       "estado": "Verificado"
+         *     }
+         */
         cambiar_estado_reporte_request: {
             estado: components["schemas"]["estado_reporte"];
         };
         /** @description Tags que el usuario autenticado confirma en el reporte. Reemplaza los que ya había confirmado: se agregan los nuevos y se quitan los que no vengan. Una lista vacía quita todos los suyos. Los tags deben ser del catálogo del tipo de incidente del reporte. */
         actualizar_tags_reporte_request: {
+            /**
+             * @description IDs de los tags confirmados, sin repetir.
+             * @example [
+             *       1,
+             *       2
+             *     ]
+             */
             tag_ids: number[];
         };
-        /** @description Contraseña local. Registro y recuperación comparten esta regla. */
+        /**
+         * @description Contraseña local. Registro y recuperación comparten esta regla.
+         * @example contrasena-segura
+         */
         password: string;
         /**
          * @description Dónde se entrega el refresh token. `web` lo pone en la cookie HttpOnly `refresh_token`; `mobile` lo devuelve en `refresh_token` del body, para guardarlo en el almacenamiento seguro del dispositivo.
@@ -837,9 +1071,18 @@ export interface components {
          * @enum {string}
          */
         cliente: "web" | "mobile";
+        /** @description Datos de la cuenta nueva. */
         register_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta; no puede estar registrado.
+             * @example nuevo.usuario@test.com
+             */
             email: string;
+            /**
+             * @description Nombre visible del usuario.
+             * @example nuevo_usuario
+             */
             username: string;
             password: components["schemas"]["password"];
             /**
@@ -849,27 +1092,52 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description Cuenta de usuario. */
         usuario: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
+            /** @description Nombre visible del usuario. */
             username: string;
+            /** @description ID del rol (ver GET /roles). */
             rol_id: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de registro.
+             */
             created_at: string;
         };
+        /** @description Sesión abierta: token de acceso y datos de la cuenta. */
         auth_response: {
+            /** @description JWT para el header `Authorization: Bearer <token>` de las rutas protegidas. */
             access_token: string;
+            /** @description Siempre `Bearer`. */
             token_type: string;
+            /** @description Segundos de vida del token de acceso. */
             expires_in: number;
             user: components["schemas"]["usuario"];
             /** @description Solo con `client` = `mobile`. En el web el refresh token va en la cookie HttpOnly `refresh_token`. */
             refresh_token?: string;
         };
+        /** @description Credenciales para iniciar sesión. */
         login_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             * @example ana.garcia@test.com
+             */
             email: string;
+            /**
+             * @description Contraseña de la cuenta.
+             * @example test1234
+             */
             password: string;
             /**
              * @description Con true la sesión dura hasta 90 días (30 sin usarse); con false, hasta 7 días (1 sin usarse) y la cookie se borra al cerrar el navegador.
@@ -878,6 +1146,7 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description ID token de Google para iniciar sesión. */
         google_login_request: {
             /** @description ID token de Google obtenido con el SDK de inicio de sesión del cliente. */
             id_token: string;
@@ -888,32 +1157,54 @@ export interface components {
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
         };
+        /** @description Sesión abierta con Google. Igual que AuthResponse, más `created`. */
         google_auth_response: components["schemas"]["auth_response"] & {
             /** @description true si esta petición creó la cuenta. */
             created: boolean;
         };
+        /** @description Cuenta del usuario autenticado. */
         usuario_me_response: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
+            /** @description Nombre visible del usuario. */
             username: string;
+            /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
             rol_name: string;
         };
+        /** @description Refresh token de una sesión móvil. */
         refresh_request: {
             /** @description Refresh token de una sesión móvil. El web no manda body; usa la cookie. */
             refresh_token: string;
         };
         /** @description Solicitud para recuperar la contraseña de un usuario. */
         recovery_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta. Por seguridad, responde 202 aunque no exista.
+             * @example ana.garcia@test.com
+             */
             email: string;
         };
         /** @description Solicitud para verificar el código de recuperación de contraseña. */
         verify_recovery_request: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo al que se envió el código.
+             * @example ana.garcia@test.com
+             */
             email: string;
-            /** @description Código de verificación enviado al correo del usuario. */
+            /**
+             * @description Código de verificación enviado al correo del usuario.
+             * @example 123456
+             */
             pin: string;
         };
         /** @description Token de un solo uso que permite establecer la nueva contraseña. */
@@ -929,37 +1220,79 @@ export interface components {
         };
         /** @description Tag del catálogo de un tipo de incidente (tabla tags), sin conteos por reporte. */
         tag_catalogo: {
+            /** @description ID del tag. */
             id: number;
+            /** @description Nombre del tag; único dentro de su tipo de incidente (sin importar mayúsculas). */
             nombre: string;
+            /** @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag. */
             peso: number;
         };
+        /** @description Tipo de incidente del catálogo, con sus etiquetas. */
         incidente: {
+            /** @description ID del tipo de incidente. */
             id: number;
+            /** @description Identificador del tipo (slug, p. ej. `socavon`). */
             nombre: string;
             /** @description Texto legible del incidente; es el que se muestra y arma el título del reporte. */
             etiqueta: string;
+            /** @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla. */
             tiempo_limite: number | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros; el web lo dibuja alrededor del reporte.
+             */
             radio: number | null;
-            /** @example #EF6C33 */
+            /**
+             * @description Color con el que se pinta en el mapa.
+             * @example #EF6C33
+             */
             color: string;
+            /** @description Etiquetas del catálogo de este tipo. */
             tags: components["schemas"]["tag_catalogo"][];
+            /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
         };
         /** @description Tag nuevo del catálogo. El incidente al que pertenece lo da el contexto (el incidente que se está creando), no el cliente. */
         crear_tag_request: {
+            /**
+             * @description Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas).
+             * @example Profundo
+             */
             nombre: string;
-            /** @default 1 */
+            /**
+             * @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
+             * @default 1
+             * @example 2
+             */
             peso?: number;
         };
+        /** @description Tipo de incidente nuevo. */
         crear_incidente_request: {
+            /**
+             * @description Identificador del tipo (slug, p. ej. `socavon`); no se puede repetir.
+             * @example bache
+             */
             nombre: string;
-            /** @description Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre. */
+            /**
+             * @description Texto legible del incidente (p. ej. "Socavón"). Si no se manda, se usa el nombre.
+             * @example Bache
+             */
             etiqueta?: string;
+            /**
+             * @description Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla.
+             * @example 5
+             */
             tiempo_limite?: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros.
+             * @example 100
+             */
             radio?: number;
-            /** @default true */
+            /**
+             * @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
+             * @default true
+             */
             esta_activo?: boolean;
             /**
              * @description Se usa el gris por defecto (#757575).
@@ -969,33 +1302,59 @@ export interface components {
             /** @description Tags del catálogo del incidente. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["crear_tag_request"][];
         };
+        /** @description Configuración completa del tipo de incidente; reemplaza la anterior (las etiquetas no se tocan). */
         actualizar_incidente_request: {
+            /** @description Identificador del tipo (slug); no puede ser el de otro tipo. */
             nombre: string;
             /** @description Texto legible del incidente (p. ej. "Socavón"); es el que se muestra y arma el título del reporte. */
             etiqueta: string;
+            /** @description Tiempo límite configurado para el tipo; null lo borra. */
             tiempo_limite: number | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Radio de la alerta de proximidad, en metros; null lo borra.
+             */
             radio: number | null;
-            /** @example #EF6C33 */
+            /**
+             * @description Color con el que se pinta en el mapa.
+             * @example #EF6C33
+             */
             color: string;
+            /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
         };
         /** @description Un usuario del sistema. */
         usuario_resumen: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
+            /** @description Nombre visible del usuario. */
             username: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta; puede ser null.
+             */
             email: string | null;
+            /** @description Nombre del rol. */
             rol_name: string;
+            /** @description Reportes que ha creado. */
             reportes_count: number;
         };
         /** @description Usuario encontrado por su correo. */
         usuario_correo: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del usuario.
+             */
             id: string;
+            /** @description Nombre visible del usuario. */
             username: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Correo de la cuenta.
+             */
             email: string;
         };
         cambiar_rol_request: {
@@ -1009,52 +1368,145 @@ export interface components {
             email: string | null;
             rol_name: string;
         };
+        /** @description Rol del sistema. */
         rol: {
+            /** @description ID del rol. */
             id: number;
+            /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
             nombre: string;
         };
+        /** @description Tipo de centro del catálogo (p. ej. Refugios o Salud). */
         tipos_centro: {
+            /** @description ID del tipo de centro. */
             id: number;
+            /** @description Nombre del tipo de centro. */
             nombre: string;
         };
+        /** @description Tipo de centro nuevo. */
         crear_tipo_centro_request: {
+            /**
+             * @description Nombre del tipo de centro; no se puede repetir.
+             * @example Comedores
+             */
             nombre: string;
         };
         /** @description Detalle completo de un Centroide */
         centro: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID del centro.
+             */
             id: string;
             /** @description Id del tipo de centro */
             tipo_centro: number;
+            /** @description Nombre del centro. */
             nombre: string;
+            /** @description Descripción libre del centro. */
             descripcion: string | null;
+            /** @description Ruta de la imagen del centro; se sirve en `/multimedia/{image_path}`. */
             image_path: string | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del centro.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del centro.
+             */
             longitude: number;
+            /** @description Capacidad máxima de personas. */
             capacidad: number | null;
+            /** @description Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella; sin capacidad, cualquier valor desde 0. */
             cantidad: number | null;
+            /** @description Si el centro está activo; los inactivos no salen en el mapa. */
             activo: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Fecha de registro del centro.
+             */
             created_at: string;
         };
+        /** @description Datos del centro nuevo. */
         crear_centro_request: {
+            /**
+             * @description ID del tipo de centro (ver GET /tipos-centro).
+             * @example 1
+             */
             tipo_centro: number;
+            /**
+             * @description Nombre del centro.
+             * @example Albergue Zona Centro
+             */
             nombre: string;
+            /**
+             * @description Descripción libre del centro.
+             * @example Albergue temporal con 40 camas.
+             */
             descripcion?: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud del centro.
+             * @example 32.532
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud del centro.
+             * @example -117.037
+             */
             longitude: number;
+            /**
+             * @description Capacidad máxima de personas.
+             * @example 40
+             */
             capacidad?: number;
+            /**
+             * @description Personas que hay en el centro. Si hay capacidad, no puede ser mayor que ella (si no, 400); sin capacidad, cualquier valor desde 0.
+             * @example 12
+             */
             cantidad?: number;
-            /** @default true */
+            /**
+             * @description Si el centro está activo; los inactivos no salen en el mapa.
+             * @default true
+             */
             activo?: boolean;
         };
-        /** @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice. */
+        /**
+         * @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice.
+         * @example {
+         *       "type": "Polygon",
+         *       "coordinates": [
+         *         [
+         *           [
+         *             -117.04,
+         *             32.53
+         *           ],
+         *           [
+         *             -117.03,
+         *             32.53
+         *           ],
+         *           [
+         *             -117.03,
+         *             32.54
+         *           ],
+         *           [
+         *             -117.04,
+         *             32.54
+         *           ],
+         *           [
+         *             -117.04,
+         *             32.53
+         *           ]
+         *         ]
+         *       ]
+         *     }
+         */
         poligono: {
-            /** @enum {string} */
+            /**
+             * @description Tipo de geometría GeoJSON; siempre `Polygon`.
+             * @enum {string}
+             */
             type: "Polygon";
             /** @description Un solo anillo exterior; los huecos se incorporarían como anillos adicionales. */
             coordinates: number[][][];
@@ -1065,14 +1517,22 @@ export interface components {
         };
         /** @description Reportes y centros activos cuyo centroide cae dentro del polígono. Los filtros de categoría, estado o capacidad se siguen aplicando en el cliente sobre este subconjunto. */
         buscar_area_response: {
+            /** @description Reportes activos dentro del polígono. */
             reportes: components["schemas"]["reporte_resumen"][];
+            /** @description Centros activos dentro del polígono. */
             centros: components["schemas"]["centro"][];
         };
         /** @description Celda de la cuadrícula del mapa de calor. Su punto es el promedio de la posición de sus reportes (no el centro de la celda), así que no se mueve al cambiar el zoom: un reporte solo queda siempre en su lugar. */
         celda_calor: {
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Latitud promedio de los reportes de la celda.
+             */
             latitude: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Longitud promedio de los reportes de la celda.
+             */
             longitude: number;
             /**
              * Format: double
@@ -1094,6 +1554,7 @@ export interface components {
              * @description Mayor peso entre las celdas devueltas (0 si no hay celdas); sirve para normalizar la intensidad.
              */
             peso_maximo: number;
+            /** @description Celdas con al menos un reporte. */
             celdas: components["schemas"]["celda_calor"][];
         };
         /**
@@ -1123,23 +1584,36 @@ export interface components {
              * @description Radio del círculo de la zona, en metros: el percentil 90 de las distancias de sus reportes al centro, no la máxima. Algunos reportes de la zona pueden quedar fuera del círculo.
              */
             radio_m: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Peso de la zona entre el mayor peso de esta misma respuesta (0 a 1). Depende de los filtros, así que no sirve para comparar consultas distintas.
+             */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
+            /** @description Reportes históricos de la zona. */
             reportes: number;
         };
         /** @description Colonia con su conteo de reportes históricos en el periodo (pestaña Histórico). */
         colonia_riesgo: {
-            /** @example Col. Obrera */
+            /**
+             * @description Nombre de la colonia, tomado de la dirección de sus reportes.
+             * @example Col. Obrera
+             */
             nombre: string;
+            /** @description Reportes históricos de la colonia en el periodo. */
             reportes: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Peso de la colonia entre el mayor peso de esta misma respuesta (0 a 1). Depende de los filtros, así que no sirve para comparar consultas distintas.
+             */
             score: number;
             nivel: components["schemas"]["nivel_riesgo"];
         };
         /** @description Cuántos reportes históricos hay de un tipo de incidente; el nombre y el color salen del catálogo (GET /incidentes). */
         conteo_categoria: {
+            /** @description ID del tipo de incidente. */
             incidente_id: number;
+            /** @description Reportes históricos de ese tipo en el periodo. */
             total: number;
         };
         /** @description Resumen de riesgo de toda la ciudad para el panel "Riesgo e histórico". Todo sale de los reportes históricos (es_historico); los reportes activos son de Incidentes. */
@@ -1153,6 +1627,7 @@ export interface components {
             version_modelo: number;
             /** @description Reportes históricos del periodo que cuentan para el riesgo (sin los descartados). */
             total_historicos: number;
+            /** @description Cuántas de las zonas tienen nivel alto. */
             zonas_alto_riesgo: number;
             /** @description Zonas de mayor riesgo (grupos de reportes históricos cercanos entre sí), de mayor a menor score. */
             zonas: components["schemas"]["zona_riesgo"][];
@@ -1173,7 +1648,10 @@ export interface components {
         };
         /** @description Archivo .xlsx o .csv con el formato de importación: una fila de encabezados y un incidente por fila. Columnas obligatorias: Latitud, Longitud, Mes/año del Incidente y Categoria. Opcionales: Colonia, Personas afectadas (total) y Fallecidos (pueden faltar o ir vacías). No importan el orden, las mayúsculas ni los acentos, y las columnas de más se ignoran. En un .xlsx se lee la primera hoja que tenga esos encabezados; en un .csv el separador puede ser coma, punto y coma o tabulador. La fecha va como fecha de Excel, AAAA-MM, AAAA-MM-DD, MM/AAAA o DD/MM/AAAA; solo se guardan el mes y el año. Cada fila se guarda como un reporte histórico verificado en la categoría, con las personas afectadas como avistamientos y la colonia en la dirección; Fallecidos se valida pero no se guarda. */
         importar_dataset_request: {
-            /** Format: binary */
+            /**
+             * Format: binary
+             * @description Archivo .xlsx o .csv de hasta 50,000 filas. El body completo de la petición (archivo incluido) no puede pasar de 1 MiB; si pasa, responde 413.
+             */
             file: string;
         };
         /** @description Problema de una fila del archivo importado. */
@@ -1188,18 +1666,35 @@ export interface components {
              * @example Mes/año del Incidente
              */
             columna: string;
-            /** @example falta la fecha */
+            /**
+             * @description Qué está mal en la fila o la celda.
+             * @example falta la fecha
+             */
             mensaje: string;
         };
         /** @description El archivo tiene filas inválidas y no se importó nada. errores trae los primeros 100 errores y total_errores cuenta todos los errores del archivo, no las filas: una fila inválida puede tener varios (por ejemplo, fecha y categoría). */
         error_importacion: {
+            /** @description Resumen del error. */
             message: string;
+            /** @description Errores en todo el archivo. */
             total_errores: number;
+            /** @description Los primeros 100 errores, por fila. */
             errores: components["schemas"]["error_fila_importacion"][];
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description UUID del reporte. */
+        ReporteId: string;
+        /** @description ID del tipo de incidente. */
+        IncidenteId: number;
+        /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+        RiesgoIncidenteId: number[];
+        /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+        RiesgoDesde: string;
+        /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+        RiesgoHasta: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1209,9 +1704,13 @@ export interface operations {
     listarReportes: {
         parameters: {
             query?: {
+                /** @description Latitud sur del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos. */
                 min_lat?: number;
+                /** @description Latitud norte del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos. */
                 max_lat?: number;
+                /** @description Longitud oeste del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos. */
                 min_lng?: number;
+                /** @description Longitud este del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos. */
                 max_lng?: number;
             };
             header?: never;
@@ -1321,12 +1820,19 @@ export interface operations {
     listarReportesCercanos: {
         parameters: {
             query: {
+                /** @description Latitud del punto central. */
                 lat: number;
+                /** @description Longitud del punto central. */
                 lng: number;
+                /** @description Radio de búsqueda en metros. */
                 radio: number;
+                /** @description Tipos de incidente a incluir. Se repite para pedir varios (`incidente_id=1&incidente_id=4`); sin él entran todos. */
                 incidente_id?: number[];
+                /** @description Estados a incluir. Se repite para pedir varios (`estado=Pendiente&estado=Verificado`); sin él entran todos. */
                 estado?: components["schemas"]["estado_reporte"][];
+                /** @description Solo los reportes creados en esta fecha o después (RFC 3339). */
                 desde?: string;
+                /** @description Máximo de reportes a devolver (200 por defecto). */
                 limite?: number;
             };
             header?: never;
@@ -1376,6 +1882,7 @@ export interface operations {
     listarMisReportes: {
         parameters: {
             query?: {
+                /** @description Máximo de reportes a devolver (200 por defecto). */
                 limite?: number;
             };
             header?: never;
@@ -1427,7 +1934,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1485,7 +1993,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1550,7 +2059,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1608,7 +2118,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1670,7 +2181,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1768,7 +2280,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1848,7 +2361,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1910,7 +2424,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1925,6 +2440,15 @@ export interface operations {
                     "application/json": components["schemas"]["reporte"];
                 };
             };
+            /** @description ID de reporte inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description No autenticado */
             401: {
                 headers: {
@@ -1945,6 +2469,15 @@ export interface operations {
             };
             /** @description Reporte no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1959,7 +2492,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1972,6 +2506,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["reporte"];
+                };
+            };
+            /** @description ID de reporte inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
                 };
             };
             /** @description No autenticado */
@@ -1994,6 +2537,15 @@ export interface operations {
             };
             /** @description Reporte no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2533,6 +3085,7 @@ export interface operations {
     listarIncidentes: {
         parameters: {
             query?: {
+                /** @description Si es true, incluye también los tipos de incidente inactivos. */
                 incluir_inactivos?: boolean;
             };
             header?: never;
@@ -2653,7 +3206,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -2711,7 +3265,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -2791,7 +3346,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -3220,6 +3776,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description ID del tipo de centro. */
                 tipoCentroId: number;
             };
             cookie?: never;
@@ -3276,6 +3833,7 @@ export interface operations {
     listarCentros: {
         parameters: {
             query?: {
+                /** @description Si es true, incluye también los centros inactivos. */
                 incluir_inactivos?: boolean;
             };
             header?: never;
@@ -3387,6 +3945,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description UUID del centro. */
                 centroId: string;
             };
             cookie?: never;
@@ -3471,19 +4030,45 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
         };
     };
     obtenerMapaCalor: {
         parameters: {
             query: {
+                /** @description Latitud sur del área visible. */
                 min_lat: number;
+                /** @description Latitud norte del área visible. */
                 max_lat: number;
+                /** @description Longitud oeste del área visible. */
                 min_lng: number;
+                /** @description Longitud este del área visible. */
                 max_lng: number;
+                /** @description Zoom del mapa (0 a 22). Define el tamaño de las celdas: unos 32 píxeles en pantalla, entre 50 m y 5 km de lado. */
                 zoom: number;
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;
@@ -3527,14 +4112,26 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
         };
     };
     obtenerResumenRiesgo: {
         parameters: {
             query?: {
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;
@@ -3578,6 +4175,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
         };
     };
     listarDatasetsHistoricos: {
@@ -3609,6 +4215,15 @@ export interface operations {
             };
             /** @description El rol del usuario no tiene acceso a riesgo */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3694,6 +4309,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_importacion"];
                 };
             };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
         };
     };
     eliminarDatasetHistorico: {
@@ -3751,15 +4375,28 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
         };
     };
     exportarRiesgo: {
         parameters: {
             query?: {
+                /** @description Formato del archivo (csv por defecto). */
                 formato?: "csv" | "xlsx";
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;
@@ -3798,6 +4435,15 @@ export interface operations {
             };
             /** @description El rol del usuario no tiene acceso a riesgo */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

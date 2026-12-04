@@ -1,2 +1,3 @@
+description: Estado de un reporte. Avanza de Pendiente a Probable, Verificado y Resuelto; Descartado y Resuelto son finales.
 type: string
 enum: [Pendiente, Probable, Verificado, Resuelto, Descartado]

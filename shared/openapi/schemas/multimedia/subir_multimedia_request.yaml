@@ -5,3 +5,4 @@ properties:
   file:
     type: string
     format: binary
+    description: 'El archivo: JPEG de hasta 3 MiB y 16 MP, o MP4 (H.264) de hasta 8 MiB por defecto.'

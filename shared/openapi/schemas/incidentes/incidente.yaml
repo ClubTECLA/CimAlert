@@ -1,11 +1,14 @@
+description: Tipo de incidente del catálogo, con sus etiquetas.
 type: object
 required: [id, nombre, etiqueta, tiempo_limite, radio, color, tags, esta_activo]
 properties:
   id:
     type: integer
+    description: ID del tipo de incidente.
   nombre:
     type: string
     maxLength: 100
+    description: Identificador del tipo (slug, p. ej. `socavon`).
   etiqueta:
     type: string
     maxLength: 100
@@ -13,17 +16,22 @@ properties:
   tiempo_limite:
     type: integer
     nullable: true
+    description: Tiempo límite configurado para el tipo; el backend lo guarda pero no lo usa en ninguna regla.
   radio:
     type: number
     format: double
     nullable: true
+    description: Radio de la alerta de proximidad, en metros; el web lo dibuja alrededor del reporte.
   color:
     type: string
     pattern: '^#[0-9A-Fa-f]{6}$'
     example: '#EF6C33'
+    description: Color con el que se pinta en el mapa.
   tags:
     type: array
+    description: Etiquetas del catálogo de este tipo.
     items:
       $ref: '../../openapi.yaml#/components/schemas/TagCatalogo'
   esta_activo:
     type: boolean
+    description: Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.

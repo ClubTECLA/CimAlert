@@ -13,3 +13,4 @@ properties:
   mensaje:
     type: string
     example: falta la fecha
+    description: Qué está mal en la fila o la celda.

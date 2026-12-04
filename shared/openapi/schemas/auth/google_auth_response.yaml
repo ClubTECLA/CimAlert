@@ -1,3 +1,4 @@
+description: Sesión abierta con Google. Igual que AuthResponse, más `created`.
 allOf:
   - $ref: './auth_response.yaml'
   - type: object
