@@ -1,8 +1,14 @@
-import { useId, type ChangeEventHandler, type ReactNode } from "react";
+import {
+  useId,
+  type ChangeEventHandler,
+  type FocusEventHandler,
+  type KeyboardEventHandler,
+  type ReactNode,
+} from "react";
 import type { subsectionProps } from "@/types/utils-types";
 import SubSection from "@/components/layout/SubSection";
 
-type inputTypes = 'text' | 'number' | 'checkbox';
+type inputTypes = 'text' | 'email' | 'number' | 'checkbox';
 type labelPositionType = 'top' | 'left';
 
 interface inputProps extends subsectionProps {
@@ -18,6 +24,11 @@ interface inputProps extends subsectionProps {
   name?: string;
   placeholder?: string;
   disabled?: boolean;
+  required?: boolean;
+  autoComplete?: string;
+  "aria-expanded"?: boolean;
+  "aria-controls"?: string;
+  "aria-autocomplete"?: "none" | "inline" | "list" | "both";
 
   /** Elemento o texto opcional al inicio del input (ej. $ o icono) */
   prefix?: ReactNode;
@@ -25,6 +36,10 @@ interface inputProps extends subsectionProps {
   suffix?: ReactNode;
   /** Texto descriptivo/ayuda ubicado debajo del componente */
   description?: ReactNode;
+
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  onBlur?: FocusEventHandler<HTMLInputElement>;
+  "aria-activedescendant"?: string;
 }
 
 export default function Input({
@@ -44,6 +59,15 @@ export default function Input({
   description,
   placeholder,
   disabled = false,
+  required = false,
+  autoComplete,
+  role,
+  "aria-expanded": ariaExpanded,
+  "aria-controls": ariaControls,
+  "aria-autocomplete": ariaAutocomplete,
+  onKeyDown,
+  onBlur,
+  "aria-activedescendant": ariaActiveDescendant,
 }: inputProps) {
     const inputId = useId();
 
@@ -137,6 +161,15 @@ export default function Input({
                 name={name}
                 placeholder={placeholder}
                 disabled={disabled}
+                required={required}
+                autoComplete={autoComplete}
+                role={role}
+                aria-expanded={ariaExpanded}
+                aria-controls={ariaControls}
+                aria-autocomplete={ariaAutocomplete}
+                onKeyDown={onKeyDown}
+                onBlur={onBlur}
+                aria-activedescendant={ariaActiveDescendant}
                 className="
                     w-full  outline-none border-none p-0
                     text-ink font-medium placeholder:text-ink-muted
