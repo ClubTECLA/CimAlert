@@ -1,6 +1,7 @@
 crearComentario:
   post:
     operationId: crearComentario
+    summary: Comentar un reporte
     description: Agrega al reporte indicado un comentario escrito por el usuario autenticado.
     tags: [Comentarios]
     parameters:

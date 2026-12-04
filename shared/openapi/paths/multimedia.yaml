@@ -1,6 +1,7 @@
 subirMultimedia:
   post:
     operationId: subirMultimedia
+    summary: Subir la foto o el video de un reporte
     description: >
       Sube la foto o el video del reporte. Solo lo puede subir su creador, y un
       solo archivo (foto o video, no los dos) por usuario por reporte. La foto

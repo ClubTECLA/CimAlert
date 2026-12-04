@@ -1,20 +1,25 @@
 coleccionReportes:
   get:
     operationId: listarReportes
+    summary: Listar reportes activos
     description: Lista los reportes activos para mostrarlos en el mapa. Puede limitar los resultados al área visible enviando sus coordenadas mínimas y máximas.
     tags: [Reportes]
     parameters:
       - name: min_lat
         in: query
+        description: Latitud sur del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos.
         schema: { type: number, format: double, minimum: -90, maximum: 90 }
       - name: max_lat
         in: query
+        description: Latitud norte del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos.
         schema: { type: number, format: double, minimum: -90, maximum: 90 }
       - name: min_lng
         in: query
+        description: Longitud oeste del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos.
         schema: { type: number, format: double, minimum: -180, maximum: 180 }
       - name: max_lng
         in: query
+        description: Longitud este del área visible. Los cuatro límites van juntos (si falta alguno, 400) y el mínimo no puede ser mayor que el máximo; sin ellos, devuelve todos los reportes activos.
         schema: { type: number, format: double, minimum: -180, maximum: 180 }
     responses:
       '200':
@@ -46,6 +51,7 @@ coleccionReportes:
 
   post:
     operationId: crearReporte
+    summary: Crear un reporte
     description: Crea un reporte con su tipo de incidente y ubicación. La foto se adjunta después en la ruta de multimedia; solo los roles distintos de ciudadano pueden marcarlo como oficial.
     tags: [Reportes]
     requestBody:
@@ -90,6 +96,7 @@ coleccionReportes:
 reportePorId:
   get:
     operationId: obtenerReporte
+    summary: Obtener un reporte
     description: Devuelve el detalle de un reporte identificado por su UUID.
     tags: [Reportes]
     parameters:
@@ -130,6 +137,7 @@ reportePorId:
 
   delete:
     operationId: eliminarReporte
+    summary: Eliminar un reporte
     description: >-
       Elimina el reporte y sus datos asociados, incluidos comentarios,
       multimedia, etiquetas y ubicaciones. Los usuarios ciudadanos no pueden
@@ -175,6 +183,7 @@ reportePorId:
 avistamientosReporte:
   patch:
     operationId: agregarAvistamiento
+    summary: Agregar un avistamiento
     description: Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
     tags: [Reportes]
     parameters:
@@ -216,6 +225,7 @@ avistamientosReporte:
 estadoReporte:
   patch:
     operationId: cambiarEstadoReporte
+    summary: Cambiar el estado de un reporte
     description: >-
       Cambia el estado del reporte. Solo pueden hacerlo los roles distintos de
       ciudadano. Los estados avanzan de Pendiente a Probable, Verificado y
@@ -283,6 +293,7 @@ estadoReporte:
 tagsReporte:
   put:
     operationId: actualizarTagsReporte
+    summary: Confirmar las etiquetas de un reporte
     description: >-
       Actualiza las etiquetas confirmadas por el usuario autenticado en el
       reporte. La lista enviada reemplaza las etiquetas anteriores; una lista
@@ -333,6 +344,7 @@ tagsReporte:
 historicoReporte:
   put:
     operationId: marcarReporteHistorico
+    summary: Marcar un reporte como histórico
     description: >-
       Marca el reporte como histórico: deja de aparecer en Incidentes (reportes
       activos) y pasa a contar para el riesgo. Solo pueden hacerlo los roles
@@ -367,8 +379,21 @@ historicoReporte:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '400':
+        description: ID de reporte inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
   delete:
     operationId: desmarcarReporteHistorico
+    summary: Quitar la marca de histórico
     description: >-
       Quita la marca de histórico: el reporte vuelve a Incidentes y deja de
       contar para el riesgo. Solo pueden hacerlo los roles distintos de
@@ -403,23 +428,38 @@ historicoReporte:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '400':
+        description: ID de reporte inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 listarReportesCercanos:
   get:
     operationId: listarReportesCercanos
+    summary: Listar reportes cercanos a un punto
     description: Lista los reportes activos dentro del radio indicado alrededor de un punto, ordenados del más cercano al más lejano. Puede filtrar por tipo de incidente, estado y fecha.
     tags: [Reportes]
     # ?lat=..&lng=..&radio=..&incidente_id=1&incidente_id=4&estado=Verificado
     parameters:
-      - { name: lat,   in: query, required: true, schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
-      - { name: lng,   in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
-      - { name: radio, in: query, required: true, schema: { type: number, format: double, minimum: 1, maximum: 50000 } }
+      - { name: lat,   in: query, required: true, description: Latitud del punto central., schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
+      - { name: lng,   in: query, required: true, description: Longitud del punto central., schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+      - { name: radio, in: query, required: true, description: Radio de búsqueda en metros., schema: { type: number, format: double, minimum: 1, maximum: 50000 } }
       - { name: incidente_id, in: query, required: false, style: form, explode: true,
+        description: 'Tipos de incidente a incluir. Se repite para pedir varios (`incidente_id=1&incidente_id=4`); sin él entran todos.',
         schema: { type: array, items: { type: integer } } }
       - { name: estado, in: query, required: false, style: form, explode: true,
+        description: 'Estados a incluir. Se repite para pedir varios (`estado=Pendiente&estado=Verificado`); sin él entran todos.',
         schema: { type: array, items: { $ref: '#/components/schemas/EstadoReporte' } } }
-      - { name: desde,  in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: limite, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      - { name: desde,  in: query, required: false, description: Solo los reportes creados en esta fecha o después (RFC 3339)., schema: { type: string, format: date-time } }
+      - { name: limite, in: query, required: false, description: Máximo de reportes a devolver (200 por defecto)., schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
     responses:
       '200':
         description: Lista de reportes cercanos
@@ -451,10 +491,11 @@ listarReportesCercanos:
 listarMisReportes:
   get:
     operationId: listarMisReportes
+    summary: Listar mis reportes
     description: Lista los reportes creados por el usuario autenticado, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
     tags: [Reportes]
     parameters:
-      - { name: limite, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      - { name: limite, in: query, required: false, description: Máximo de reportes a devolver (200 por defecto)., schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
     responses:
       '200':
         description: Lista de mis reportes

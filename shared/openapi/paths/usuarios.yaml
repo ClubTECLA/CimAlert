@@ -1,6 +1,7 @@
 coleccionUsuarios:
   get:
     operationId: listarUsuarios
+    summary: Listar usuarios
     description: Lista los usuarios del sistema con su rol y resumen de reportes. Solo los administradores pueden consultar esta lista.
     tags: [Usuarios]
     security:
@@ -36,6 +37,7 @@ coleccionUsuarios:
 buscarUsuarioPorCorreo:
   get:
     operationId: buscarUsuarioPorCorreo
+    summary: Buscar un usuario por correo
     description: Busca un usuario por su correo. La búsqueda ignora mayúsculas y espacios alrededor. Solo los administradores pueden consultarla.
     tags: [Usuarios]
     security:
@@ -89,6 +91,7 @@ buscarUsuarioPorCorreo:
 coleccionRoles:
   get:
     operationId: listarRoles
+    summary: Listar roles
     description: Lista los roles disponibles en el sistema. Solo los administradores pueden consultar el catálogo.
     tags: [Roles]
     security:
