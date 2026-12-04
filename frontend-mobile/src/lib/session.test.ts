@@ -77,7 +77,12 @@ describe('expirarSesion', () => {
 });
 
 describe('Recordarme', () => {
-  beforeEach(() => useSessionStore.getState().clear());
+  // clear() guarda el estado vacío por la cola del almacenamiento; se espera a que termine para que no
+  // pise lo que algún test escriba directo en AsyncStorage (p. ej. la sesión anterior a "Recordarme").
+  beforeEach(async () => {
+    useSessionStore.getState().clear();
+    await new Promise((r) => setTimeout(r, 0));
+  });
 
   it('con "Recordarme" se guardan los tokens en el teléfono', () => {
     expect(aGuardar({ token: 'tok', refreshToken: 'ref', recordar: true, modo: 'usuario' })).toEqual({
