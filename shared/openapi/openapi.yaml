@@ -9,7 +9,7 @@ info:
 
 tags:
   - name: Autenticación
-    description: Registro de cuentas, inicio y cierre de sesión, y consulta de la cuenta autenticada.
+    description: Registro de cuentas, inicio y cierre de sesión, renovación de tokens, recuperación de contraseña y consulta de la cuenta autenticada.
   - name: Reportes
     description: Consulta, creación, actualización y eliminación de reportes de incidencias.
   - name: Incidentes
@@ -26,6 +26,10 @@ tags:
     description: Consulta de centros y registro de nuevos centros con su ubicación.
   - name: Tipos de centro
     description: Consulta y registro de categorías del catálogo de tipos de centro.
+  - name: Áreas
+    description: Búsqueda de reportes y centros dentro de un polígono dibujado en el mapa.
+  - name: Riesgo
+    description: Mapa de calor y resumen de riesgo a partir de reportes históricos, importación y borrado de datasets históricos y exportación a CSV o XLSX. Solo para roles distintos de ciudadano.
 
 security:
   - bearerAuth: []

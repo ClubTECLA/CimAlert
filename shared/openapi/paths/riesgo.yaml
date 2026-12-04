@@ -1,6 +1,7 @@
 obtenerMapaCalor:
   get:
     operationId: obtenerMapaCalor
+    tags: [Riesgo]
     description: >-
       Peso de los reportes históricos agrupado en una cuadrícula sobre el área visible; el tamaño de celda depende del zoom.
       Solo lectura: no registra nada en el historial.
@@ -46,6 +47,7 @@ obtenerMapaCalor:
 obtenerResumenRiesgo:
   get:
     operationId: obtenerResumenRiesgo
+    tags: [Riesgo]
     description: >-
       Zonas de mayor riesgo, colonias con más riesgo (por la suma del peso de sus reportes) y conteo por tipo de incidente de toda la ciudad, a partir de los reportes históricos.
       Solo lectura: no registra nada en el historial.
@@ -86,6 +88,7 @@ obtenerResumenRiesgo:
 datasetsHistoricos:
   get:
     operationId: listarDatasetsHistoricos
+    tags: [Riesgo]
     description: Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno.
     security:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
@@ -112,6 +115,7 @@ datasetsHistoricos:
               $ref: '#/components/schemas/ErrorResponse'
   post:
     operationId: importarDatasetHistorico
+    tags: [Riesgo]
     description: >-
       Importa un archivo .xlsx o .csv de incidentes históricos (formato en ImportarDatasetRequest): cada fila se
       guarda como un reporte histórico y oficial. Valida todas las filas antes de guardar: si alguna es inválida no
@@ -174,6 +178,7 @@ datasetsHistoricos:
 datasetHistoricoPorId:
   delete:
     operationId: eliminarDatasetHistorico
+    tags: [Riesgo]
     description: >-
       Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset).
     security:
@@ -217,6 +222,7 @@ datasetHistoricoPorId:
 exportarRiesgo:
   get:
     operationId: exportarRiesgo
+    tags: [Riesgo]
     description: >-
       Descarga los reportes históricos (los de la app marcados como históricos y los importados de un dataset) con
       el mismo filtro que el resumen. Las columnas son las del formato de importación, sin Personas afectadas ni

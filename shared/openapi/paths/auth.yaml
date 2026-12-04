@@ -297,6 +297,7 @@ logout:
 recovery:
   post:
     operationId: solicitarRecuperacion
+    tags: [Autenticación]
     security: []
     summary: Solicitud de recuperación de contraseña
     description: Envía un correo electrónico con un código de verificación para recuperar la contraseña del usuario.
@@ -331,6 +332,7 @@ recovery:
 verifyRecovery:
   post:
     operationId: verificarRecuperacion
+    tags: [Autenticación]
     security: []
     summary: Verificación del código de recuperación
     description: Verifica el código de recuperación y devuelve un token de un solo uso para establecer la nueva contraseña.
@@ -369,6 +371,7 @@ verifyRecovery:
 resetPassword:
   post:
     operationId: restablecerContrasena
+    tags: [Autenticación]
     security: []
     summary: Establecer la nueva contraseña
     description: Cambia la contraseña con el token que devuelve la verificación del código. Invalida las sesiones anteriores.
