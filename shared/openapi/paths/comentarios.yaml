@@ -4,12 +4,7 @@ crearComentario:
     description: Agrega al reporte indicado un comentario escrito por el usuario autenticado.
     tags: [Comentarios]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     requestBody:
       required: true
       content:
@@ -50,6 +45,9 @@ crearComentario:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    ReporteId:
+      $ref: '../openapi.yaml#/components/parameters/ReporteId'
   schemas:
     Comentario:
       $ref: '../schemas/comentarios/comentario.yaml'

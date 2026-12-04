@@ -161,13 +161,11 @@ referencia:
 obtenerReporte:
   get:
     operationId: obtenerReporte
+    summary: Obtener un reporte
+    description: Devuelve el detalle de un reporte identificado por su UUID.
+    tags: [Reportes]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '200':
         description: Reporte encontrado
@@ -203,6 +201,17 @@ Convenciones y buenas prácticas:
   tipo que usa **sqlc**, sin conversiones).
 - Si agregas un schema nuevo, añádelo también al bloque `components.schemas` al final
   del archivo de path, para que el archivo se pueda resolver solo.
+- Documenta la operación para Swagger: `summary` (título corto, en infinitivo), `description`
+  (qué hace y sus reglas), `tags` (uno de los declarados en `openapi.yaml`) y un `description`
+  en cada parámetro.
+- Un parámetro que se repite en varias operaciones (`reporteId`, `incidenteId`, los filtros
+  `incidente_id`/`desde`/`hasta` de riesgo) se define **una vez** en `components.parameters`
+  de `openapi.yaml` y se usa con `$ref: '#/components/parameters/ReporteId'`. El archivo de
+  path lo reexporta en su propio `components.parameters` con
+  `$ref: '../openapi.yaml#/components/parameters/ReporteId'`. Defínelo dentro de `openapi.yaml`,
+  no en un archivo aparte: **oapi-codegen** no acepta un parámetro de componente que apunte a
+  otro archivo. En Go se genera un alias (`type ReporteId = uuid.UUID`), así que los handlers
+  no cambian.
 
 **Autenticación.** Por defecto **todas las rutas requieren token** (`security` global en
 `openapi.yaml`). Para una ruta pública, pon `security: []` en la operación, como en

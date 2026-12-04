@@ -1169,7 +1169,18 @@ export interface components {
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description UUID del reporte. */
+        ReporteId: string;
+        /** @description ID del tipo de incidente. */
+        IncidenteId: number;
+        /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+        RiesgoIncidenteId: number[];
+        /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+        RiesgoDesde: string;
+        /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+        RiesgoHasta: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1397,7 +1408,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1455,7 +1467,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1520,7 +1533,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1578,7 +1592,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1640,7 +1655,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1738,7 +1754,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1818,7 +1835,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1880,7 +1898,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -1929,7 +1948,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                reporteId: string;
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
             };
             cookie?: never;
         };
@@ -2623,7 +2643,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -2681,7 +2702,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -2761,7 +2783,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                incidenteId: number;
+                /** @description ID del tipo de incidente. */
+                incidenteId: components["parameters"]["IncidenteId"];
             };
             cookie?: never;
         };
@@ -3371,9 +3394,12 @@ export interface operations {
                 min_lng: number;
                 max_lng: number;
                 zoom: number;
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;
@@ -3422,9 +3448,12 @@ export interface operations {
     obtenerResumenRiesgo: {
         parameters: {
             query?: {
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;
@@ -3647,9 +3676,12 @@ export interface operations {
         parameters: {
             query?: {
                 formato?: "csv" | "xlsx";
-                incidente_id?: number[];
-                desde?: string;
-                hasta?: string;
+                /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
+                incidente_id?: components["parameters"]["RiesgoIncidenteId"];
+                /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
+                desde?: components["parameters"]["RiesgoDesde"];
+                /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: components["parameters"]["RiesgoHasta"];
             };
             header?: never;
             path?: never;

@@ -17,12 +17,7 @@ subirMultimedia:
       y termina en .jpg o .mp4.
     tags: [Multimedia]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     requestBody:
       required: true
       content:
@@ -86,6 +81,9 @@ subirMultimedia:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    ReporteId:
+      $ref: '../openapi.yaml#/components/parameters/ReporteId'
   schemas:
     Multimedia:
       $ref: '../schemas/multimedia/multimedia.yaml'

@@ -94,11 +94,7 @@ incidentePorId:
     description: Devuelve un tipo de incidente y las etiquetas de su catálogo por ID, esté activo o no.
     tags: [Incidentes]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     responses:
       '200':
         description: Incidente encontrado
@@ -137,11 +133,7 @@ incidentePorId:
     security:
       - bearerAuth: [admin]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     requestBody:
       required: true
       content:
@@ -200,11 +192,7 @@ tagsIncidente:
     security:
       - bearerAuth: [admin]
     parameters:
-      - name: incidenteId
-        in: path
-        required: true
-        schema:
-          type: integer
+      - $ref: '#/components/parameters/IncidenteId'
     requestBody:
       required: true
       content:
@@ -262,6 +250,9 @@ tagsIncidente:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    IncidenteId:
+      $ref: '../openapi.yaml#/components/parameters/IncidenteId'
   schemas:
     Incidente:
       $ref: '../schemas/incidentes/incidente.yaml'

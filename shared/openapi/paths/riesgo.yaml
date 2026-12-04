@@ -14,10 +14,9 @@ obtenerMapaCalor:
       - { name: min_lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
       - { name: max_lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
       - { name: zoom,    in: query, required: true, schema: { type: number, format: double, minimum: 0, maximum: 22 } }
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Celdas del mapa de calor
@@ -55,10 +54,9 @@ obtenerResumenRiesgo:
       - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     # Sin área visible: el ranking es de toda la ciudad. ?incidente_id=1&incidente_id=6&desde=..&hasta=..
     parameters:
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Resumen de riesgo
@@ -238,10 +236,9 @@ exportarRiesgo:
     parameters:
       - { name: formato, in: query, required: false,
         schema: { type: string, enum: [csv, xlsx], default: csv } }
-      - { name: incidente_id, in: query, required: false, style: form, explode: true,
-        schema: { type: array, items: { type: integer } } }
-      - { name: desde, in: query, required: false, schema: { type: string, format: date-time } }
-      - { name: hasta, in: query, required: false, schema: { type: string, format: date-time } }
+      - $ref: '#/components/parameters/RiesgoIncidenteId'
+      - $ref: '#/components/parameters/RiesgoDesde'
+      - $ref: '#/components/parameters/RiesgoHasta'
     responses:
       '200':
         description: Archivo con los incidentes históricos
@@ -280,6 +277,13 @@ exportarRiesgo:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    RiesgoIncidenteId:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoIncidenteId'
+    RiesgoDesde:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoDesde'
+    RiesgoHasta:
+      $ref: '../openapi.yaml#/components/parameters/RiesgoHasta'
   schemas:
     MapaCalor:
       $ref: '../schemas/riesgo/mapa_calor.yaml'

@@ -93,12 +93,7 @@ reportePorId:
     description: Devuelve el detalle de un reporte identificado por su UUID.
     tags: [Reportes]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '200':
         description: Reporte encontrado
@@ -142,12 +137,7 @@ reportePorId:
       creadores.
     tags: [Reportes]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '204':
         description: Reporte eliminado
@@ -188,12 +178,7 @@ avistamientosReporte:
     description: Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
     tags: [Reportes]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '200':
         description: Avistamiento agregado
@@ -241,12 +226,7 @@ estadoReporte:
     security:
     - bearerAuth: []
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     requestBody:
       required: true
       content:
@@ -311,12 +291,7 @@ tagsReporte:
       incidente del reporte; si no, responde 400.
     tags: [Reportes]
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     requestBody:
       required: true
       content:
@@ -366,12 +341,7 @@ historicoReporte:
     security:
     - bearerAuth: []
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '200':
         description: Reporte marcado como histórico
@@ -407,12 +377,7 @@ historicoReporte:
     security:
     - bearerAuth: []
     parameters:
-      - name: reporteId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/ReporteId'
     responses:
       '200':
         description: Reporte de vuelta como activo
@@ -519,6 +484,9 @@ listarMisReportes:
               $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    ReporteId:
+      $ref: '../openapi.yaml#/components/parameters/ReporteId'
   schemas:
     Reporte:
       $ref: '../schemas/reportes/reporte.yaml'
