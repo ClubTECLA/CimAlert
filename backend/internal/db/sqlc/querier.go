@@ -27,6 +27,7 @@ type Querier interface {
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
+	CountUsersByRol(ctx context.Context, rolID int) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
@@ -93,6 +94,7 @@ type Querier interface {
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
+	GetRolByNombre(ctx context.Context, nombre string) (Role, error)
 	// Encuentra la sesión por su token actual o por el anterior (ya rotado).
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetTipoCentroById(ctx context.Context, id int) (TiposCentro, error)
@@ -100,6 +102,7 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
+	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (int, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)
@@ -174,6 +177,10 @@ type Querier interface {
 	// (proyección métrica de a_metros) para que eps_m y radio_m sean metros reales. Los argumentos van
 	// por posición porque sqlc no entiende la notación eps := ...
 	ListZonasRiesgo(ctx context.Context, arg ListZonasRiesgoParams) ([]ListZonasRiesgoRow, error)
+	// Serializa los cambios de rol: sin esto, dos admins que se degradan entre
+	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
+	// al terminar la transacción.
+	LockCambioRol(ctx context.Context) error
 	// Serializa los reemplazos de tags de un mismo usuario en un mismo reporte:
 	// sin esto, dos PUT simultáneos pueden dejar una mezcla de ambos conjuntos.
 	// Es un lock de transacción (se suelta en el commit o rollback) y no bloquea
@@ -203,6 +210,7 @@ type Querier interface {
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)
+	UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (UpdateUserRolRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -84,6 +84,17 @@ func (q *Queries) CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUI
 	return count, err
 }
 
+const countUsersByRol = `-- name: CountUsersByRol :one
+SELECT count(*)::int FROM users WHERE rol_id = $1
+`
+
+func (q *Queries) CountUsersByRol(ctx context.Context, rolID int) (int, error) {
+	row := q.db.QueryRow(ctx, countUsersByRol, rolID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createGoogleAuthProvider = `-- name: CreateGoogleAuthProvider :exec
 INSERT INTO
     auth_providers (user_id, provider, provider_id)
@@ -343,6 +354,17 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const getUserRolForUpdate = `-- name: GetUserRolForUpdate :one
+SELECT rol_id FROM users WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (int, error) {
+	row := q.db.QueryRow(ctx, getUserRolForUpdate, id)
+	var rol_id int
+	err := row.Scan(&rol_id)
+	return rol_id, err
+}
+
 const getUserWithRolByEmailForUpdate = `-- name: GetUserWithRolByEmailForUpdate :one
 SELECT
     u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state,
@@ -513,6 +535,18 @@ func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 	return items, nil
 }
 
+const lockCambioRol = `-- name: LockCambioRol :exec
+SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0))
+`
+
+// Serializa los cambios de rol: sin esto, dos admins que se degradan entre
+// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
+// al terminar la transacción.
+func (q *Queries) LockCambioRol(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockCambioRol)
+	return err
+}
+
 const lockUserByID = `-- name: LockUserByID :exec
 SELECT
     id
@@ -622,4 +656,35 @@ func (q *Queries) SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerified
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateUserRol = `-- name: UpdateUserRol :one
+UPDATE users
+SET rol_id = $1, updated_at = now()
+WHERE id = $2
+RETURNING id, email, username, rol_id
+`
+
+type UpdateUserRolParams struct {
+	RolID int       `json:"rol_id"`
+	ID    uuid.UUID `json:"id"`
+}
+
+type UpdateUserRolRow struct {
+	ID       uuid.UUID `json:"id"`
+	Email    *string   `json:"email"`
+	Username string    `json:"username"`
+	RolID    int       `json:"rol_id"`
+}
+
+func (q *Queries) UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (UpdateUserRolRow, error) {
+	row := q.db.QueryRow(ctx, updateUserRol, arg.RolID, arg.ID)
+	var i UpdateUserRolRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.RolID,
+	)
+	return i, err
 }
