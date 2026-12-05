@@ -20,6 +20,7 @@ import { SysMessage, useSysMessage } from "@/components/ui/SysMessageContext";
 import useModals from "@/panels/useModals";
 import { roleLabel } from "@/lib/roles";
 import { esCuentaAdministradoraProtegida } from "../adminProtection";
+import { paddingLibre } from '../../mapa/freeMapPadding';
 import type {
   ApiBuscarUsuarioResponse,
   ApiCambiarRolResponse,
@@ -200,14 +201,12 @@ export default function InvitePersonnelModal({
   onRoleChanged,
 }: InvitePersonnelModalProps) {
   const { closeModal } = useModals();
-  const { showMessage, cleanMessage } = useSysMessage();
+  const { showMessage } = useSysMessage();
   const nameSuggestionsId = useId();
   const emailSuggestionsId = useId();
   const nameFieldRef = useRef<HTMLDivElement>(null);
   const emailFieldRef = useRef<HTMLDivElement>(null);
-  // Recuerda si el mensaje inline visible es el de protección, para no limpiar
-  // mensajes ajenos (por ejemplo, el aviso flotante de éxito) al desmontar.
-  const showingProtectionRef = useRef(false);
+
   const [loadedRoles, setLoadedRoles] = useState<string[] | null>(null);
   const availableRoles = roles ?? loadedRoles;
   const [users, setUsers] = useState<ApiListarUsuariosResponse>([]);
@@ -336,35 +335,6 @@ export default function InvitePersonnelModal({
       : { username: name, email };
   const isProtectedTarget = esCuentaAdministradoraProtegida(accountBeingEdited);
 
-  useEffect(() => {
-    if (isProtectedTarget) {
-      showingProtectionRef.current = true;
-      showMessage(protectedAccountMessage, {
-        color: "red",
-        showTime: null,
-        title: "Cuenta protegida",
-        type: "inline",
-      });
-      return;
-    }
-
-    if (showingProtectionRef.current) {
-      showingProtectionRef.current = false;
-      cleanMessage();
-    }
-  }, [isProtectedTarget, showMessage, cleanMessage]);
-
-  // Al cerrar el modal, quita el aviso inline para que no reaparezca al volver
-  // a abrirlo (el estado de los mensajes es global).
-  useEffect(() => {
-    return () => {
-      if (showingProtectionRef.current) {
-        showingProtectionRef.current = false;
-        cleanMessage();
-      }
-    };
-  }, [cleanMessage]);
-
   const nameQuery = normalizeSearchValue(name.trim());
   const emailQuery = normalizeSearchValue(email.trim());
   const nameSuggestions =
@@ -445,16 +415,7 @@ export default function InvitePersonnelModal({
     event.preventDefault();
     if (submitting) return;
 
-    if (isProtectedTarget) {
-      showingProtectionRef.current = true;
-      showMessage(protectedAccountMessage, {
-        color: "red",
-        showTime: null,
-        title: "Cuenta protegida",
-        type: "inline",
-      });
-      return;
-    }
+    if (isProtectedTarget) return;
 
     if (!isAuthorizedEmail(email)) {
       showMessage("Usa un correo de tijuana.gob.mx o pc.bc.gob.mx.", {
@@ -555,6 +516,14 @@ export default function InvitePersonnelModal({
 
           <ColSection className="w-full gap-2 px-6 py-5">
             <SysMessage />
+            {isProtectedTarget && (
+              <p
+                role="alert"
+                className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+              >
+                <strong>Cuenta protegida.</strong> {protectedAccountMessage}
+              </p>
+            )}
             <SubSection ref={nameFieldRef} className="relative w-full flex-col">
               <Input
                 label="Nombre completo"
