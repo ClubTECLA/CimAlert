@@ -20,7 +20,6 @@ import { SysMessage, useSysMessage } from "@/components/ui/SysMessageContext";
 import useModals from "@/panels/useModals";
 import { roleLabel } from "@/lib/roles";
 import { esCuentaAdministradoraProtegida } from "../adminProtection";
-import { paddingLibre } from '../../mapa/freeMapPadding';
 import type {
   ApiBuscarUsuarioResponse,
   ApiCambiarRolResponse,
