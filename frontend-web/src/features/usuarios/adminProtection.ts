@@ -5,17 +5,12 @@
  * consultar al backend.
  */
 declare const __ADMIN_EMAIL__: string;
-declare const __ADMIN_USERNAME__: string;
 
 const adminEmail = String(__ADMIN_EMAIL__ ?? "")
   .trim()
   .toLowerCase();
-const adminUsername = String(__ADMIN_USERNAME__ ?? "")
-  .trim()
-  .toLowerCase();
 
 type CuentaObjetivo = {
-  username?: string | null;
   email?: string | null;
 };
 
@@ -25,10 +20,8 @@ type CuentaObjetivo = {
  */
 export function esCuentaAdministradoraProtegida(cuenta: CuentaObjetivo) {
   const email = cuenta.email?.trim().toLowerCase() ?? "";
-  const username = cuenta.username?.trim().toLowerCase() ?? "";
 
   return (
-    (adminEmail !== "" && email === adminEmail) ||
-    (adminUsername !== "" && username === adminUsername)
+    adminEmail !== "" && email === adminEmail
   );
 }
