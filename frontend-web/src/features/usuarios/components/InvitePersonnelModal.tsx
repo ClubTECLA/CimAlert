@@ -16,9 +16,10 @@ import ColSection from "@/components/layout/ColSection";
 import Input from "@/components/ui/Input";
 import RowSection from "@/components/layout/RowSection";
 import SubSection from "@/components/layout/SubSection";
-import { useSysMessage } from "@/components/ui/SysMessageContext";
+import { SysMessage, useSysMessage } from "@/components/ui/SysMessageContext";
 import useModals from "@/panels/useModals";
 import { roleLabel } from "@/lib/roles";
+import { esCuentaAdministradoraProtegida } from "../adminProtection";
 import type {
   ApiBuscarUsuarioResponse,
   ApiCambiarRolResponse,
@@ -39,6 +40,10 @@ interface InvitePersonnelModalProps {
 const authorizedDomains = ["tijuana.gob.mx", "pc.bc.gob.mx"];
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const suggestionLimit = 6;
+// La cuenta definida en ADMIN_EMAIL / ADMIN_USERNAME no puede perder su rol
+// desde la web: el backend no lo impide, así que se bloquea aquí.
+const protectedAccountMessage =
+  "No puedes cambiar el rol de la cuenta administradora protegida.";
 
 type SuggestionField = "name" | "email";
 type UserLookup =
@@ -200,6 +205,7 @@ export default function InvitePersonnelModal({
   const emailSuggestionsId = useId();
   const nameFieldRef = useRef<HTMLDivElement>(null);
   const emailFieldRef = useRef<HTMLDivElement>(null);
+
   const [loadedRoles, setLoadedRoles] = useState<string[] | null>(null);
   const availableRoles = roles ?? loadedRoles;
   const [users, setUsers] = useState<ApiListarUsuariosResponse>([]);
@@ -320,6 +326,14 @@ export default function InvitePersonnelModal({
       : (availableRoles?.[0] ?? "");
   const currentLookup =
     userLookup?.email === normalizedEmail ? userLookup : null;
+  // Se protege tanto al usuario ya encontrado por correo como a lo que haya
+  // escrito el administrador, para bloquear antes de que termine la búsqueda.
+  const accountBeingEdited =
+    currentLookup?.status === "found"
+      ? currentLookup.user
+      : { username: name, email };
+  const isProtectedTarget = esCuentaAdministradoraProtegida(accountBeingEdited);
+
   const nameQuery = normalizeSearchValue(name.trim());
   const emailQuery = normalizeSearchValue(email.trim());
   const nameSuggestions =
@@ -399,6 +413,8 @@ export default function InvitePersonnelModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
+
+    if (isProtectedTarget) return;
 
     if (!isAuthorizedEmail(email)) {
       showMessage("Usa un correo de tijuana.gob.mx o pc.bc.gob.mx.", {
@@ -498,6 +514,15 @@ export default function InvitePersonnelModal({
           </RowSection>
 
           <ColSection className="w-full gap-2 px-6 py-5">
+            <SysMessage />
+            {isProtectedTarget && (
+              <p
+                role="alert"
+                className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+              >
+                <strong>Cuenta protegida.</strong> {protectedAccountMessage}
+              </p>
+            )}
             <SubSection ref={nameFieldRef} className="relative w-full flex-col">
               <Input
                 label="Nombre completo"
@@ -639,6 +664,7 @@ export default function InvitePersonnelModal({
             disabled={
               !availableRoles?.length ||
               currentLookup?.status !== "found" ||
+              isProtectedTarget ||
               submitting
             }
           />

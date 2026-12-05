@@ -15,6 +15,12 @@ ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
+# Cuenta administradora protegida en la web (se compila en el bundle). Deben
+# coincidir con ADMIN_EMAIL/ADMIN_USERNAME del backend.
+ARG ADMIN_EMAIL
+ENV ADMIN_EMAIL=$ADMIN_EMAIL
+ARG ADMIN_USERNAME
+ENV ADMIN_USERNAME=$ADMIN_USERNAME
 COPY --from=deps /app /app
 COPY shared ./shared
 COPY frontend-web ./frontend-web

@@ -139,6 +139,10 @@ services:
         VITE_API_URL: ${VITE_API_URL:-/api/v1}
         # Se compila en el bundle; debe estar también en GOOGLE_CLIENT_IDS del backend.
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        # Cuenta administradora protegida en la web: no se le puede cambiar el rol.
+        # Deben coincidir con las del backend (mismo .env raíz).
+        ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+        ADMIN_USERNAME: ${ADMIN_USERNAME:-Administrador}
     restart: unless-stopped
     expose: ["80"]
 
