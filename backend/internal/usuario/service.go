@@ -16,17 +16,22 @@ type store interface {
 	ListAllUsers(ctx context.Context) ([]sqlc.ListAllUsersRow, error)
 	ListRoles(ctx context.Context) ([]sqlc.Role, error)
 	GetUserByEmail(ctx context.Context, email *string) (sqlc.User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (sqlc.User, error)
 	GetRolByNombre(ctx context.Context, nombre string) (sqlc.Role, error)
 	CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error)
 }
 
 type Service struct {
 	store store
+	// adminEmail es el ADMIN_EMAIL ya normalizado; vacío si no se definió.
+	// A ese usuario nadie le puede cambiar el rol.
+	adminEmail string
 }
 
-// NewService creates a user service backed by the given store.
-func NewService(store store) *Service {
-	return &Service{store: store}
+// NewService creates a user service backed by the given store. adminEmail es
+// el ADMIN_EMAIL del bootstrap: su rol queda protegido en CambiarRol.
+func NewService(store store, adminEmail string) *Service {
+	return &Service{store: store, adminEmail: normalizeEmail(adminEmail)}
 }
 
 // ListarUsuarios returns the store's user summaries, including roles and report
@@ -68,11 +73,24 @@ func (s *Service) BuscarUsuarioPorCorreo(ctx context.Context, email string) (sql
 const nombreRolAdmin = "admin"
 
 // CambiarRol cambia el rol de userID al rol llamado rolNombre, a nombre de
-// actorID. Que el actor sea admin lo exige el middleware; aquí solo se
-// impide que cambie su propio rol.
+// actorID. Que el actor sea admin lo exige el middleware; aquí se impide que
+// cambie su propio rol o el del admin de ADMIN_EMAIL.
 func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rolNombre string) (UsuarioConRol, error) {
 	if actorID == userID {
 		return UsuarioConRol{}, ErrCambiarRolPropio
+	}
+
+	if s.adminEmail != "" {
+		objetivo, err := s.store.GetUserByID(ctx, userID)
+		if db.IsNotFound(err) {
+			return UsuarioConRol{}, ErrUsuarioNoEncontrado
+		}
+		if err != nil {
+			return UsuarioConRol{}, err
+		}
+		if objetivo.Email != nil && normalizeEmail(*objetivo.Email) == s.adminEmail {
+			return UsuarioConRol{}, ErrCambiarRolAdminPrincipal
+		}
 	}
 
 	rol, err := s.store.GetRolByNombre(ctx, strings.TrimSpace(rolNombre))
