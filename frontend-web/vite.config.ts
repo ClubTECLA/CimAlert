@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
   // Prefijo "" para leer también variables sin VITE_. Aquí solo se usan en este
   // archivo, salvo ADMIN_* que más abajo se compilan a propósito en el bundle.
   const env = loadEnv(mode, process.cwd(), "");
-  // ADMIN_EMAIL/ADMIN_USERNAME viven en el .env de la raíz del monorepo, no en
+  // ADMIN_EMAIL viven en el .env de la raíz del monorepo, no en
   // frontend-web/. Se leen en build (o desde las variables del contenedor) y se
   // compilan en el bundle para que la web pueda proteger la cuenta admin.
   const rootEnv = loadEnv(mode, path.resolve(process.cwd(), ".."), "");
@@ -22,7 +22,6 @@ export default defineConfig(({ mode }) => {
       // import.meta.env.* que no empiecen con VITE_. adminProtection.ts los
       // declara como constantes globales.
       __ADMIN_EMAIL__: JSON.stringify(adminEnv("ADMIN_EMAIL")),
-      __ADMIN_USERNAME__: JSON.stringify(adminEnv("ADMIN_USERNAME")),
     },
     plugins: [react(), tailwindcss()],
     resolve: {

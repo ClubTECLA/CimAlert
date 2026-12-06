@@ -1,6 +1,6 @@
 /**
  * Cuenta administradora definida en el .env de la raíz del monorepo
- * (ADMIN_EMAIL / ADMIN_USERNAME). Vite las compila en el bundle (ver
+ * (ADMIN_EMAIL). Vite las compila en el bundle (ver
  * define en vite.config.ts) para que la web impida cambiarle el rol sin
  * consultar al backend.
  */

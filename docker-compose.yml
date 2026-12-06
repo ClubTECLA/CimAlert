@@ -142,7 +142,6 @@ services:
         # Cuenta administradora protegida en la web: no se le puede cambiar el rol.
         # Deben coincidir con las del backend (mismo .env raíz).
         ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-        ADMIN_USERNAME: ${ADMIN_USERNAME:-Administrador}
     restart: unless-stopped
     expose: ["80"]
 
