@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { env } from '@/lib/env';
-import { useEsInvitado } from '@/lib/session';
+import { useEsInvitado, useSessionStore } from '@/lib/session';
 import { perfilApi, type ReporteDetalleMioApi, type ReporteMioApi, type UsuarioMeApi } from './api';
 import { separarMisReportes } from './misReportes';
+import { sesionApi } from '../sesion/api';
 
 export const perfilKeys = {
   me: ['auth', 'me'] as const,
@@ -67,5 +68,18 @@ export function useDetalleMiReporte(id: string | undefined) {
     queryKey: perfilKeys.detalle(id ?? ''),
     queryFn: () => (env.useMocks ? Promise.resolve(MOCK_DETALLE) : perfilApi.detalle(id as string)),
     enabled: !esInvitado && id !== undefined,
+  });
+}
+
+/** Elimina la cuenta y deja la app como recien abierta. Va sin llamar a /auth/logout: las sesiones ya no existen. */
+export function useEliminarCuenta() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => (env.useMocks ? Promise.resolve() : sesionApi.eliminarCuenta()),
+    onSuccess: () => {
+      // Primero la sesion: asi las consultas con `enabled: !esInvitado` se apagan antes de vaciar la cache.
+      useSessionStore.getState().clear();
+      queryClient.clear();
+    },
   });
 }

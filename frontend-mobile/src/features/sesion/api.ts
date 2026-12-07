@@ -70,6 +70,11 @@ export const sesionApi = {
       { method: 'POST', body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }) },
       publica,
     ),
+
+  /** Elimina la cuenta de quien tiene la sesion abierta (204, sin cuerpo). Solo ciudadanos: otros roles
+   * reciben 403. Va CON el token de la sesion, por eso no lleva `publica`.
+   */
+  eliminarCuenta: () => http<void>('/auth/me', { method: 'DELETE'}),
 };
 
 /** Respuesta de POST /auth/recovery/verify (shared/openapi/schemas/auth/verify_recovery_response.yaml). */
@@ -113,4 +118,14 @@ export function mensajeErrorAuth(error: unknown, accion: 'login' | 'registro' | 
     if (error.status === 400) return error.message;
   }
   return 'Algo salió mal. Inténtalo de nuevo.';
+}
+
+/** Mensaje para el usuario segun el error al eliminar la cuenta. */
+export function mensajeErrorEliminarCuenta(error: unknown): string {
+  if (error instanceof ErrorRed) return 'No hay conexion con el servidor. Intentalo de nuevo.';
+  if (error instanceof ApiError) {
+    if (error.status === 403) return 'Esta cuenta no se puede eliminar desde la app.';
+    if (error.status === 429) return 'Hiciste demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+  }
+  return 'Algo salio mal. Intentalo de nuevo'
 }
