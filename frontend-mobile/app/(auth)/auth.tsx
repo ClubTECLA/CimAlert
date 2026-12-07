@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Feather } from '@expo/vector-icons';
 import { AuthScreenShell } from '@/components/auth/AuthScreenShell';
 import { AuthTabs, AuthTab } from '@/components/auth/AuthTabs';
@@ -21,6 +22,26 @@ import { esCorreoValido, PASSWORD_MIN } from '@/lib/correo';
 import { puedeSimularSesion } from '@/lib/session';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL;
+
+const abrirTerminos = async () => {
+  if(!WEB_URL) {
+    Alert.alert('No disponible', 'No se pudo abrir los Terminos de servicio');
+    return;
+  }
+
+  await WebBrowser.openBrowserAsync(`${WEB_URL}/terminos`);
+}
+
+const abrirPrivacidad = async () => {
+  if(!WEB_URL) {
+    Alert.alert('No disponible', 'No se pudo abrir el Aviso de privacidad');
+    return;
+  }
+
+  await WebBrowser.openBrowserAsync(`${WEB_URL}/privacidad`);
+}
 
 export default function AuthScreen() {
   const router = useRouter();
@@ -169,7 +190,7 @@ export default function AuthScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
           />
-          <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
+          <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} onPressTerms={abrirTerminos} onPressPrivacy={abrirPrivacidad}/>
 
           <PrimaryButton
             label={enviando ? 'Creando cuenta…' : 'Registrarse'}
