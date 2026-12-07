@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
+	AnonymizeHistorialByActorID(ctx context.Context, actorID *uuid.UUID) error
 	// Serializa las importaciones del mismo archivo hasta el fin de la
 	// transacción: sha256 no es único (un renglón por reporte), así que sin esto
 	// dos importaciones simultáneas del mismo archivo pasarían las dos.
@@ -58,11 +59,15 @@ type Querier interface {
 	CreateTipoCentro(ctx context.Context, nombre string) (TiposCentro, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserReporte(ctx context.Context, arg CreateUserReporteParams) (UsersReport, error)
+	DeleteComentariosByUserID(ctx context.Context, userID uuid.UUID) error
 	// Borra los reportes del archivo en una sola sentencia; su location,
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
+	DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
+	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
+	DeleteMultimediaByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteMultimediaPorPaths(ctx context.Context, paths []string) (int64, error)
 	// Elimina el reporte; ON DELETE CASCADE borra comentarios, multimedia, tags,
 	// ubicaciones, puntos_origen, conteos, score y users_reports. Los archivos
@@ -75,6 +80,10 @@ type Querier interface {
 	// con NULL no borraría nada). El trigger trg_update_tag_counts descuenta.
 	DeleteTagsUsuarioNotIn(ctx context.Context, arg DeleteTagsUsuarioNotInParams) ([]int, error)
 	DeleteUsedOrExpiredPINByUserID(ctx context.Context, userID uuid.UUID) error
+	DeleteUserByID(ctx context.Context, id uuid.UUID) (int64, error)
+	// Ahora sí hace falta: ya no se borran los reportes, así que esta fila
+	// no se va por cascade.
+	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
@@ -148,6 +157,8 @@ type Querier interface {
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]Incidente, error)
 	ListLocationsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Location, error)
 	ListMultimediaByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Multimedia, error)
+	// Solo los archivos del propio usuario; se consulta antes de borrar las filas.
+	ListMultimediaPathsByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Rutas de las filas creadas desde (incluido) hasta (no incluido).
 	ListMultimediaPathsCreadas(ctx context.Context, arg ListMultimediaPathsCreadasParams) ([]string, error)
 	// De las rutas dadas, las que tienen fila en multimedia.

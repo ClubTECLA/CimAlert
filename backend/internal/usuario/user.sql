@@ -271,3 +271,30 @@ UPDATE users
 SET rol_id = sqlc.arg(rol_id), updated_at = now()
 WHERE id = sqlc.arg(id)
 RETURNING id, email, username, rol_id;
+
+-- name: ListMultimediaPathsByUserID :many
+-- Solo los archivos del propio usuario; se consulta antes de borrar las filas.
+SELECT path FROM multimedia WHERE user_id = $1;
+
+-- name: DeleteComentariosByUserID :exec
+DELETE FROM comentarios WHERE user_id = $1;
+
+-- name: DeleteMultimediaByUserID :exec
+DELETE FROM multimedia WHERE user_id = $1;
+
+-- name: DeleteIncidenteTagsByUserID :exec
+DELETE FROM incidente_tags WHERE added_by = $1;
+
+-- name: DeleteLocationsByUserID :exec
+DELETE FROM location WHERE user_id = $1;
+
+-- name: DeleteUsersReportsByUserID :exec
+-- Ahora sí hace falta: ya no se borran los reportes, así que esta fila
+-- no se va por cascade.
+DELETE FROM users_reports WHERE user_id = $1;
+
+-- name: AnonymizeHistorialByActorID :exec
+UPDATE historial SET actor_id = NULL WHERE actor_id = $1;
+
+-- name: DeleteUserByID :execrows
+DELETE FROM users WHERE id = $1;
