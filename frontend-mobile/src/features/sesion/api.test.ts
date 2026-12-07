@@ -107,7 +107,7 @@ describe('abrir y cerrar sesión', () => {
   it('el login manda "Recordarme" y pide el refresh token en el body (client mobile)', async () => {
     const fetchMock = responder(200, { access_token: 'a', refresh_token: 'r' });
     await sesionApi.login('a@b.mx', 'secreta123', false);
-    expect(cuerpo(fetchMock)).toEqual({ email: 'a@b.mx', password: 'secreta123', remember_me: false, client: 'mobile' });
+    expect(cuerpo(fetchMock)).toEqual({ email: 'a@b.mx', password: 'secreta123', acepta_terminos: true, remember_me: false, client: 'mobile' });
   });
 
   it('el registro también', async () => {
