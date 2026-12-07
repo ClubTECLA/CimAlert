@@ -28,6 +28,7 @@ const catalogo = () =>
     queryKey: ['incidentes'],
     queryFn: () => http<IncidenteApi[]>('/incidentes'),
     staleTime: CATALOGO_STALE_MS,
+    networkMode: 'always',
   });
 
 // Para leer reportes el catálogo solo pone la categoría: si su petición falla, se sigue con el que haya en caché
@@ -86,7 +87,7 @@ export const reportesHttp: ReportesApi = {
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),
   confirmarDuplicado: async (id) => {
-    const incidentes = await catalogo();
+    const incidentes = await catalogoParaLeer();
 
     const reporte = await http<ReporteApi>(
       `/reportes/${id}/avistamientos`,
