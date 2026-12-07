@@ -246,7 +246,7 @@ func (c *testClient) registrarGmail() (email, password string) {
 
 	email, password = credencialesGmail()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 	return email, password
 }
@@ -258,7 +258,7 @@ func (c *testClient) login() httpapi.AuthResponse {
 
 	email, password := credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 
 	rec := c.expect(http.StatusOK, http.MethodPost, "/v1/auth/login", map[string]any{
@@ -286,7 +286,7 @@ func (c *testClient) loginComo(rol string) {
 
 	email, password := credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 
 	_, err := testPool(c.t).Exec(c.t.Context(),
@@ -309,7 +309,7 @@ func (c *testClient) loginComoConCredenciales(rol string) (email, password strin
 
 	email, password = credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 	_, err := testPool(c.t).Exec(c.t.Context(),
 		`UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = $1) WHERE email = $2`,
@@ -399,7 +399,7 @@ func TestRegistroEmailDuplicado(t *testing.T) {
 	c := newTestClient(t)
 
 	email, password := credenciales()
-	body := map[string]any{"email": email, "username": "tester", "password": password}
+	body := map[string]any{"email": email, "username": "tester", "password": password, "acepta_terminos": true}
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", body)
 	c.expect(http.StatusConflict, http.MethodPost, "/v1/auth/register", body)
 }

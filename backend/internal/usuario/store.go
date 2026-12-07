@@ -240,7 +240,11 @@ func (s *Store) loginGoogleOnce(ctx context.Context, p GoogleLoginParams) (Googl
 
 // crearConGoogle crea la cuenta sin password y su vínculo con Google.
 func (s *Store) crearConGoogle(ctx context.Context, q *sqlc.Queries, p GoogleLoginParams, res *GoogleLoginResult) error {
-	user, err := q.CreateUser(ctx, sqlc.CreateUserParams{Email: &p.Email, Username: p.Username, RolID: p.DefaultRoleID, PasswordHash: nil})
+	if !p.AceptaTerminos {
+		return ErrTerminosRequeridos
+	}
+	v := VersionTerminos
+	user, err := q.CreateUser(ctx, sqlc.CreateUserParams{Email: &p.Email, Username: p.Username, RolID: p.DefaultRoleID, PasswordHash: nil, TerminosVersion: &v})
 	if err != nil {
 		return err
 	}

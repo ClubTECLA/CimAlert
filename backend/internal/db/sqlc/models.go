@@ -298,16 +298,18 @@ type TiposCentro struct {
 }
 
 type User struct {
-	ID                uuid.UUID     `json:"id"`
-	Email             *string       `json:"email"`
-	Phone             *string       `json:"phone"`
-	Username          string        `json:"username"`
-	RolID             int           `json:"rol_id"`
-	PasswordHash      *string       `json:"password_hash"`
-	CreatedAt         time.Time     `json:"created_at"`
-	UpdatedAt         time.Time     `json:"updated_at"`
-	PasswordChangedAt *time.Time    `json:"password_changed_at"`
-	State             NullUserState `json:"state"`
+	ID                  uuid.UUID     `json:"id"`
+	Email               *string       `json:"email"`
+	Phone               *string       `json:"phone"`
+	Username            string        `json:"username"`
+	RolID               int           `json:"rol_id"`
+	PasswordHash        *string       `json:"password_hash"`
+	CreatedAt           time.Time     `json:"created_at"`
+	UpdatedAt           time.Time     `json:"updated_at"`
+	PasswordChangedAt   *time.Time    `json:"password_changed_at"`
+	State               NullUserState `json:"state"`
+	TerminosVersion     *string       `json:"terminos_version"`
+	TerminosAceptadosAt *time.Time    `json:"terminos_aceptados_at"`
 }
 
 type UsersReport struct {

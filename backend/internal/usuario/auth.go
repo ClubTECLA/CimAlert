@@ -90,7 +90,13 @@ func NewAuth(ctx context.Context, store authStore, secret []byte, ttl time.Durat
 }
 
 // Register crea el usuario con password local y le abre una sesión.
-func (s *Auth) Register(ctx context.Context, email, username, password string, rememberMe bool) (sqlc.User, Tokens, error) {
+func (s *Auth) Register(ctx context.Context, email, username, password string, rememberMe bool, aceptaTerminos bool) (sqlc.User, Tokens, error) {
+	if !aceptaTerminos {
+		return sqlc.User{}, Tokens{}, ErrTerminosNoAceptados
+	}
+
+	version := VersionTerminos
+
 	email = normalizeEmail(email)
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -100,10 +106,11 @@ func (s *Auth) Register(ctx context.Context, email, username, password string, r
 	hashed := string(hash)
 
 	user, err := s.store.CreateUserWithLocalProvider(ctx, sqlc.CreateUserParams{
-		Email:        &email,
-		Username:     username,
-		RolID:        s.defaultRoleID,
-		PasswordHash: &hashed,
+		Email:           &email,
+		Username:        username,
+		RolID:           s.defaultRoleID,
+		PasswordHash:    &hashed,
+		TerminosVersion: &version,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -186,7 +193,7 @@ func razonGoogle(err error) string {
 // LoginGoogle inicia sesión con un ID token de Google: lo verifica, busca,
 // vincula o crea la cuenta y le abre una sesión. El bool es true si creó la
 // cuenta. Escribe un solo registro de log por llamada.
-func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool) (_ sqlc.User, _ Tokens, _ bool, err error) {
+func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool, aceptaTerminos bool) (_ sqlc.User, _ Tokens, _ bool, err error) {
 	var (
 		claims googleid.Claims
 		res    GoogleLoginResult
@@ -237,6 +244,7 @@ func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool)
 		HD:              claims.HD,
 		DefaultRoleID:   s.defaultRoleID,
 		DefaultRoleName: s.defaultRoleName,
+		AceptaTerminos:  aceptaTerminos,
 	})
 	if err != nil {
 		return sqlc.User{}, Tokens{}, false, err
@@ -271,10 +279,11 @@ func (s *Auth) GetUser(ctx context.Context, id uuid.UUID) (ConRol, error) {
 	}
 
 	return ConRol{
-		ID:       row.ID,
-		Email:    row.Email,
-		Username: row.Username,
-		RolName:  row.RolName,
+		ID:              row.ID,
+		Email:           row.Email,
+		Username:        row.Username,
+		RolName:         row.RolName,
+		TerminosVersion: row.TerminosVersion,
 	}, nil
 }
 
