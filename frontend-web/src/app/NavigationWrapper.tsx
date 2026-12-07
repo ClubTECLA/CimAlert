@@ -14,6 +14,8 @@ import { addRecentSearch } from '@/lib/utils';
 const SEARCH_DEBOUNCE_MS = 400;
 // Formularios con su propio campo de ubicación: la barra no repite la dirección del marcador.
 const FORM_PANELS = ["Nuevo Incidente", "Nuevo Centro"];
+// Páginas sin la cabecera del mapa: el login y las legales tienen su propio diseño a pantalla completa.
+const PAGES_WITHOUT_HEADER = ["/auth", "/terminos", "/privacidad"];
 
 export default function NavigationWrapper() {
     const [ generalPreferences ] = useLocalStorage('Preferencias generales');
@@ -138,7 +140,7 @@ export default function NavigationWrapper() {
         openPanel('Busqueda');
     }
 
-    if(pathname === '/auth'){
+    if(PAGES_WITHOUT_HEADER.includes(pathname)){
         return null
     }
 
