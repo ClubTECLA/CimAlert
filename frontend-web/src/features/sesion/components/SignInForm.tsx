@@ -77,6 +77,7 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
     const activeRef = useRef(true)
     const [pendingGoogleToken, setPendingGoogleToken] = useState<string | null>(null)
     const [termsChecked, setTermsChecked] = useState(false)
+    const [privacyChecked, setPrivacyChecked] = useState(false)
     const [form, setForm] = useState<SignInFormState>({
         email: '',
         password: '',
@@ -153,16 +154,18 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
     })
 
     const confirmGoogleTerms = () => {
-        if (!pendingGoogleToken || !termsChecked) return
+        if (!pendingGoogleToken || !termsChecked || !privacyChecked) return
         const token = pendingGoogleToken
         setPendingGoogleToken(null)
         setTermsChecked(false)
+        setPrivacyChecked(false)
         void finishGoogleSignIn(token, true)
     }
 
     const cancelGoogleTerms = () => {
         setPendingGoogleToken(null)
         setTermsChecked(false)
+        setPrivacyChecked(false)
     }
 
     const prepareGoogleButton = useCallback(() => {
@@ -366,6 +369,23 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
                                 >Términos y Condiciones</a>
                             </span>
                         </label>
+                        <label className="flex cursor-pointer items-start gap-2 text-sm text-ink-secondary">
+                            <input
+                                type="checkbox"
+                                checked={privacyChecked}
+                                onChange={(e) => setPrivacyChecked(e.target.checked)}
+                                className="mt-0.5 size-4.5 accent-brand"
+                            />
+                            <span>
+                                He leído y acepto los{' '}
+                                <a
+                                    href="/privacidad"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline underline-offset-3"
+                                >Avisos de Privacidad</a>
+                            </span>
+                        </label>
                         <div className="flex justify-end gap-2">
                             <button
                                 type="button"
@@ -375,7 +395,7 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
                             <button
                                 type="button"
                                 onClick={confirmGoogleTerms}
-                                disabled={!termsChecked}
+                                disabled={!termsChecked || !privacyChecked}
                                 className={submitButtonStyle}
                             >Aceptar y continuar</button>
                         </div>

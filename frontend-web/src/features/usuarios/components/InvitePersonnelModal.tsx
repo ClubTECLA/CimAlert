@@ -249,8 +249,7 @@ export default function InvitePersonnelModal({
         if (!cancelled) {
           setLoadedRoles(
             response
-              .map((item) => item.nombre)
-              .filter((name) => name !== "ciudadano"),
+              .map((item) => item.nombre),
           );
         }
       })
