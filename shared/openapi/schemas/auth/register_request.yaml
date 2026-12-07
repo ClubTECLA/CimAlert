@@ -1,6 +1,6 @@
 description: Datos de la cuenta nueva.
 type: object
-required: [email, username, password]
+required: [email, username, password, acepta_terminos]
 properties:
   email:
     type: string
@@ -21,3 +21,6 @@ properties:
     description: Con true la sesión dura hasta 90 días (30 sin usarse); con false, hasta 7 días (1 sin usarse) y la cookie se borra al cerrar el navegador.
   client:
     $ref: '../../openapi.yaml#/components/schemas/Cliente'
+  acepta_terminos:
+    type: boolean
+    description: Debe ser true. Confirma que el usuario aceptó los Terminos y Condiciones vigentes.
