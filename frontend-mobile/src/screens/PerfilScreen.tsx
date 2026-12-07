@@ -25,6 +25,8 @@ interface PerfilScreenProps {
   version?: string;
   onAcercaDe?: () => void;
   onCerrarSesion?: () => void;
+  /** Si no se pasa, no se muestra la opcion (solo los ciudadanos pueden eliminar sus cuentas) */
+  onEliminarCuenta?: () => void;
 }
 
 export const PerfilScreen = ({
@@ -42,6 +44,7 @@ export const PerfilScreen = ({
   version,
   onAcercaDe,
   onCerrarSesion,
+  onEliminarCuenta,
 }: PerfilScreenProps) => {
   const total =
     reportesActivos !== undefined && reportesCerrados !== undefined ? reportesActivos + reportesCerrados : undefined;  
@@ -105,6 +108,12 @@ export const PerfilScreen = ({
           <MenuRow icon="info" title="Acerca de CimAlert" subtitle={version} onPress={onAcercaDe} />
           <View style={styles.divider} />
           <MenuRow icon="log-out" title="Cerrar sesión" danger onPress={onCerrarSesion} />
+          {onEliminarCuenta ? (
+            <>
+              <View style={styles.divider} />
+              <MenuRow icon="trash-2" title="Eliminar mi cuenta" danger onPress={onEliminarCuenta} />
+            </>
+          ) : null}
         </Card>
       </ScrollView>
     </View>
