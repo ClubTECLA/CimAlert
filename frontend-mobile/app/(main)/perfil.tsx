@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { PerfilScreen } from '@/screens/PerfilScreen';
 import { puedeSimularSesion, useEsInvitado, useSessionStore } from '@/lib/session';
-import { sesionApi } from '@/features/sesion/api';
+import { mensajeErrorEliminarCuenta, sesionApi } from '@/features/sesion/api';
 import { cerrarSesionGoogle } from '@/services/googleAuth';
-import { useMiPerfil, useMisReportes } from '@/features/perfil/hooks';
+import { useEliminarCuenta, useMiPerfil, useMisReportes } from '@/features/perfil/hooks';
 import { nombreVisible } from '@/features/perfil/nombre';
 import { textoVersion } from '@/features/acercaDe/acercaDe';
+import { Alert } from 'react-native';
 
 export default function Perfil() {
   // Al limpiar la sesión, app/_layout.tsx saca el mapa del historial y vuelve a la Bienvenida.
@@ -16,6 +17,8 @@ export default function Perfil() {
   const perfil = useMiPerfil();
   // Misma consulta que "Mis reportes": comparten caché, así que no se pide dos veces.
   const misReportes = useMisReportes();
+  const { data: me } = useMiPerfil();
+  const eliminar = useEliminarCuenta();
 
   const cerrarSesion = () => {
     // Avisa al backend sin esperar: la sesión se cierra en el teléfono aunque la petición falle. Con el
@@ -28,6 +31,26 @@ export default function Perfil() {
     }
     // app/_layout.tsx borra de la caché el perfil y los reportes del usuario al quedar sin token.
     limpiarSesion();
+  };
+
+  const confirmarEliminar = () => {
+    if (eliminar.isPending) return;
+    Alert.alert(
+      'Eliminar mi cuenta',
+      'Se borraran tu nombre de usuario y tu correo, y tus reportes dejaran de estar vinculados a ti. Esta accion no es reversible.',
+      [
+        { text: 'Cancelar'
+        },
+        {
+          text: 'Eliminar cuenta.',
+          style: 'destructive',
+          onPress: () =>
+            eliminar.mutate(undefined, {
+              onError: (e) => Alert.alert('No se pudo eliminar', mensajeErrorEliminarCuenta(e)),
+            }),
+        },
+      ],
+    );
   };
 
   return (
@@ -46,6 +69,7 @@ export default function Perfil() {
       version={textoVersion(Constants.expoConfig?.version)}
       onAcercaDe={() => router.push('/(main)/acerca-de')}
       onCerrarSesion={cerrarSesion}
+      onEliminarCuenta={me?.rol_name === 'ciudadano' ? confirmarEliminar : undefined}
     />
   );
 }
