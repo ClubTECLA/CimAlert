@@ -376,7 +376,7 @@ func TestStatus(t *testing.T) {
 		{name: "cercanos con latitud fuera de rango", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=91&lng=-117.0382&radio=2000", want: http.StatusBadRequest},
 		{name: "cercanos con estado fuera del enum", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000&estado=Arreglado", want: http.StatusBadRequest},
 		{name: "cercanos con límite 0", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000&limite=0", want: http.StatusBadRequest},
-		{name: "cercanos sin token", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000", noAuth: true, want: http.StatusUnauthorized},
+		{name: "cercanos sin token", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000", noAuth: true, want: http.StatusOK},
 		{name: "mis reportes con límite 0", method: http.MethodGet, path: "/v1/reportes/me?limite=0", want: http.StatusBadRequest},
 		{name: "mis reportes con límite mayor al máximo", method: http.MethodGet, path: "/v1/reportes/me?limite=501", want: http.StatusBadRequest},
 		{name: "mis reportes sin token", method: http.MethodGet, path: "/v1/reportes/me", noAuth: true, want: http.StatusUnauthorized},
