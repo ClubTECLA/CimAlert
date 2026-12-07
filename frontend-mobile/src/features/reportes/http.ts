@@ -85,7 +85,16 @@ export const reportesHttp: ReportesApi = {
   },
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),
-  confirmarDuplicado: (id) => http<Reporte>(`/reportes/${id}/confirmar`, { method: 'POST' }),
+  confirmarDuplicado: async (id) => {
+    const incidentes = await catalogo();
+
+    const reporte = await http<ReporteApi>(
+      `/reportes/${id}/avistamientos`,
+      { method: 'PATCH' },
+    );
+
+    return mapearDetalle(reporte, incidentes, env.apiUrl);
+  },
   // TODO(1b): el POST de comentarios existe; falta ajustar la respuesta al tipo `Comentario`.
   comentar: (id, texto) =>
     http<Comentario>(`/reportes/${id}/comentarios`, {

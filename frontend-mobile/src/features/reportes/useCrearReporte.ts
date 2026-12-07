@@ -9,6 +9,7 @@ import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, type OrigenFoto } from './foto/seleccionar';
 import { useConfirmarDuplicado, useCrearReporteMutation, useSubirFoto } from './hooks';
 import { reportesApi } from './api';
+import { mapearDetalle } from './mappers';
 
 // ---------------------------------------------------------------------------
 // Types
