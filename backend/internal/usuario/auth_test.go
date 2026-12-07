@@ -116,7 +116,7 @@ func TestAuthService_RegisterAndLogin(t *testing.T) {
 		t.Fatalf("NewAuth() error = %v", err)
 	}
 
-	user, tk, err := svc.Register(ctx, "  Test@Example.com  ", "tester", "s3cretpw", false)
+	user, tk, err := svc.Register(ctx, "  Test@Example.com  ", "tester", "s3cretpw", false, true)
 	if err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
@@ -130,7 +130,7 @@ func TestAuthService_RegisterAndLogin(t *testing.T) {
 		t.Fatalf("Register() rolID = %d, want 1 (rol por defecto)", user.RolID)
 	}
 
-	if _, _, err := svc.Register(ctx, "test@example.com", "otro", "s3cretpw", false); !errors.Is(err, ErrEmailTaken) {
+	if _, _, err := svc.Register(ctx, "test@example.com", "otro", "s3cretpw", false, true); !errors.Is(err, ErrEmailTaken) {
 		t.Fatalf("Register() with duplicate email error = %v, want ErrEmailTaken", err)
 	}
 
@@ -177,7 +177,7 @@ func TestAuthService_TokenLlevaRol(t *testing.T) {
 		t.Fatalf("NewAuth() error = %v", err)
 	}
 
-	_, tk, err := svc.Register(ctx, "test@example.com", "tester", "s3cretpw", false)
+	_, tk, err := svc.Register(ctx, "test@example.com", "tester", "s3cretpw", false, true)
 	if err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
@@ -297,7 +297,7 @@ func TestLoginGoogle_Errores(t *testing.T) {
 			store := &fakeAuthStore{googleErr: tt.storeErr}
 			a := authConGoogle(t, store, tt.verifier, &fakeMailer{enviado: make(chan string, 1)})
 
-			_, _, _, err := a.LoginGoogle(context.Background(), "token", false)
+			_, _, _, err := a.LoginGoogle(context.Background(), "token", false, true)
 			if err == nil {
 				t.Fatal("LoginGoogle() error = nil, quería un error")
 			}
@@ -352,7 +352,7 @@ func TestLoginGoogle_Exito(t *testing.T) {
 			claims.HD = "empresa.mx"
 			a := authConGoogle(t, store, fakeGoogleVerifier{claims: claims}, mailer)
 
-			user, tk, created, err := a.LoginGoogle(context.Background(), "token", false)
+			user, tk, created, err := a.LoginGoogle(context.Background(), "token", false, true)
 			if err != nil {
 				t.Fatalf("LoginGoogle() error = %v", err)
 			}
@@ -414,7 +414,7 @@ func TestLogin_Suspendido(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAuth() error = %v", err)
 	}
-	if _, _, err := svc.Register(ctx, "ana@example.com", "ana", "s3cretpw", false); err != nil {
+	if _, _, err := svc.Register(ctx, "ana@example.com", "ana", "s3cretpw", false, true); err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
 	u := store.byEmail["ana@example.com"]

@@ -101,11 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authenticate('login', { email, password }, rememberMe)
 
     /** El id_token lo obtiene el web con Google Identity Services; la sesión se abre igual que en login. */
-    const loginWithGoogle = (idToken: string, rememberMe = false) =>
-        authenticate('google', { id_token: idToken }, rememberMe)
+    const loginWithGoogle = (idToken: string, rememberMe = false, aceptaTerminos = false) =>
+        authenticate('google', { id_token: idToken, ...(aceptaTerminos && { acepta_terminos: true }) }, rememberMe)
 
-    const register = (email: string, username: string, password: string, rememberMe = false) =>
-        authenticate('register', { email, username, password }, rememberMe)
+    const register = (email: string, username: string, password: string, aceptaTerminos: boolean, rememberMe = false) =>
+        authenticate('register', { email, username, password, acepta_terminos: aceptaTerminos }, rememberMe)
 
     /**
      * Cierra la sesión en el backend (revoca la cookie) y solo entonces borra el token en memoria.

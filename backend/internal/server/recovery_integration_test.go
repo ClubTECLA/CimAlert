@@ -28,7 +28,7 @@ func (c *testClient) registrar() (email, password string) {
 
 	email, password = credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 	return email, password
 }

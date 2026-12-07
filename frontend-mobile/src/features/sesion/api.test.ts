@@ -112,7 +112,7 @@ describe('abrir y cerrar sesión', () => {
 
   it('el registro también', async () => {
     const fetchMock = responder(201, { access_token: 'a' });
-    await sesionApi.register('a@b.mx', 'ana', 'secreta123', true);
+    await sesionApi.register('a@b.mx', 'ana', 'secreta123', true, true);
     expect(cuerpo(fetchMock)).toMatchObject({ remember_me: true, client: 'mobile' });
   });
 

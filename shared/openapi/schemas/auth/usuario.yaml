@@ -20,3 +20,7 @@ properties:
     type: string
     format: date-time
     description: Fecha de registro.
+  terminos_version:
+    type: string
+    nullable: true
+    description: Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado).

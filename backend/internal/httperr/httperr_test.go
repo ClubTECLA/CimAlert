@@ -126,6 +126,8 @@ func TestResolver_TodosLosErroresDeDominio(t *testing.T) {
 		usuario.ErrGoogleNoDisponible,
 		usuario.ErrEmailInvalido,
 		usuario.ErrUsuarioNoEncontrado,
+		usuario.ErrTerminosNoAceptados,
+		usuario.ErrTerminosRequeridos,
 		multimedia.ErrReporteNotFound,
 		incidente.ErrNotFound,
 		incidente.ErrInvalido,
