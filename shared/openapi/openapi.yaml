@@ -63,8 +63,6 @@ paths:
     $ref: './paths/auth.yaml#/google'
   /auth/me:
     $ref: './paths/auth.yaml#/me'
-  /auth/delete:
-    $ref: './paths/auth.yaml#/me'
   /auth/refresh:
     $ref: './paths/auth.yaml#/refresh'
   /auth/logout:
