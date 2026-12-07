@@ -8,6 +8,7 @@ import { MenuRow } from '../components/MenuRow';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { EstadoVista } from '../components/estado/EstadoVista';
 import { perfilColors } from '../theme/perfilTokens';
+import { abrirTerminos, abrirPrivacidad } from '@/lib/documentosLegales'
 
 interface PerfilScreenProps {
   nombre: string;
@@ -24,6 +25,8 @@ interface PerfilScreenProps {
   /** "Versión 1.0.0", bajo la fila de Acerca de. */
   version?: string;
   onAcercaDe?: () => void;
+  onTerminos?: () => void;
+  onPrivacidad?: () => void;
   onCerrarSesion?: () => void;
   /** Si no se pasa, no se muestra la opcion (solo los ciudadanos pueden eliminar sus cuentas) */
   onEliminarCuenta?: () => void;
@@ -43,6 +46,8 @@ export const PerfilScreen = ({
   onAlertas,
   version,
   onAcercaDe,
+  onTerminos,
+  onPrivacidad,
   onCerrarSesion,
   onEliminarCuenta,
 }: PerfilScreenProps) => {
@@ -106,6 +111,18 @@ export const PerfilScreen = ({
         <Text style={styles.section}>Más</Text>
         <Card style={styles.block}>
           <MenuRow icon="info" title="Acerca de CimAlert" subtitle={version} onPress={onAcercaDe} />
+          <View style={styles.divider} />
+          <MenuRow
+            icon="file-text"
+            title="Terminos de servicio"
+            onPress={onTerminos}
+          />
+          <View style={styles.divider} />
+          <MenuRow
+            icon="shield"
+            title="Aviso de privacidad"
+            onPress={onPrivacidad}
+          />
           <View style={styles.divider} />
           <MenuRow icon="log-out" title="Cerrar sesión" danger onPress={onCerrarSesion} />
           {onEliminarCuenta ? (
