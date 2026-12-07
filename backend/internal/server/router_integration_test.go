@@ -134,7 +134,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 	mailer := &mailerFalso{}
 	verificador := &verificadorFalso{}
 
-	var authOpts []usuario.AuthOption
+	authOpts := []usuario.AuthOption{usuario.WithArchivos(almacen)}
 	if !cfg.sinGoogle {
 		authOpts = append(authOpts, usuario.WithGoogle(verificador, mailer))
 	}

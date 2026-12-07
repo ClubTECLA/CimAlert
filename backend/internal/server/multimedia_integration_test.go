@@ -29,7 +29,8 @@ type multimediaFalso struct {
 	subidas  []archivoSubido
 	borrados []string
 
-	subirErr error
+	subirErr  error
+	errBorrar error
 }
 
 type archivoSubido struct {
@@ -53,7 +54,7 @@ func (m *multimediaFalso) Subir(_ context.Context, carpeta, extension string, ar
 
 func (m *multimediaFalso) Borrar(_ context.Context, path string) error {
 	m.borrados = append(m.borrados, path)
-	return nil
+	return m.errBorrar
 }
 
 // subir manda un multipart con el contenido en el campo dado.
