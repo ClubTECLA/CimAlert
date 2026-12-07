@@ -294,7 +294,7 @@ DELETE FROM location WHERE user_id = $1;
 DELETE FROM users_reports WHERE user_id = $1;
 
 -- name: AnonymizeHistorialByActorID :exec
-UPDATE historial SET actor_id = NULL WHERE actor_id = $1;
+UPDATE historial SET actor_id = NULL WHERE actor_id = sqlc.arg(actor_id)::uuid;
 
 -- name: DeleteUserByID :execrows
 DELETE FROM users WHERE id = $1;

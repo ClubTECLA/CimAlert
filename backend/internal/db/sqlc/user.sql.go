@@ -30,10 +30,10 @@ func (q *Queries) AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, 
 }
 
 const anonymizeHistorialByActorID = `-- name: AnonymizeHistorialByActorID :exec
-UPDATE historial SET actor_id = NULL WHERE actor_id = $1
+UPDATE historial SET actor_id = NULL WHERE actor_id = $1::uuid
 `
 
-func (q *Queries) AnonymizeHistorialByActorID(ctx context.Context, actorID *uuid.UUID) error {
+func (q *Queries) AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, anonymizeHistorialByActorID, actorID)
 	return err
 }

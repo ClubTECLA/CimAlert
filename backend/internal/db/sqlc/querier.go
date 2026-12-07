@@ -14,7 +14,7 @@ import (
 type Querier interface {
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
-	AnonymizeHistorialByActorID(ctx context.Context, actorID *uuid.UUID) error
+	AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error
 	// Serializa las importaciones del mismo archivo hasta el fin de la
 	// transacción: sha256 no es único (un renglón por reporte), así que sin esto
 	// dos importaciones simultáneas del mismo archivo pasarían las dos.
