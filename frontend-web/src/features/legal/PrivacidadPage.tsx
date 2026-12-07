@@ -19,9 +19,9 @@ export default function PrivacidadPage() {
 <LegalTable caption="Datos personales recabados" columnas={["Categoría", "Datos recabados", "Momento y forma de obtención"]} filas={[
   ["Datos de identificación y contacto (Cuenta)", "Nombre de usuario y correo electrónico.", "Al crear la cuenta de Usuario."],
   ["Datos de geolocalización", "Coordenadas geográficas del incidente reportado y ubicación del dispositivo, incluso cuando la Aplicación se encuentra en segundo plano.", "Al crear o reforzar un reporte y, previa autorización del Usuario en los permisos de su dispositivo, mientras la Aplicación se ejecuta en segundo plano. La ubicación en segundo plano se utiliza únicamente para avisar al Usuario de incidentes cercanos y salvaguardar su seguridad. El Usuario puede revocar este permiso en cualquier momento desde la configuración de su dispositivo."],
-  ["Contenido multimedia y metadatos asociados", "Fotografías, videos cortos y comentarios cargados por el Usuario, vinculados internamente a la cuenta que los generó.", "Al crear o reforzar un reporte de incidente."],
+  ["Datos del reporte de incidente", "Tipo de incidente, fecha y hora del reporte, vinculados internamente a la cuenta que lo generó.", "Al crear o reforzar un reporte de incidente."],
 ]} />
-<p><strong>Datos personales sensibles y de terceros:</strong> CimAlert no solicita datos personales sensibles. Sin embargo, dado que los Usuarios pueden cargar fotografías y videos de la vía pública durante contingencias por lluvias, dichos archivos podrían captar de manera incidental rostros, placas vehiculares o inmuebles. Se exhorta a los Usuarios a enfocar exclusivamente el incidente hidrometeorológico y evitar capturar información identificable de personas.</p>
+<p><strong>Datos personales sensibles y de terceros:</strong> CimAlert no solicita datos personales sensibles. Los Usuarios no pueden cargar fotografías, videos ni comentarios, por lo que la Aplicación no recaba imágenes de personas, placas vehiculares ni inmuebles.</p>
 <p><strong>Menores de edad:</strong> El uso por personas entre 13 y 17 años requiere autorización y supervisión de madre, padre o tutor legal, quien otorga el consentimiento para el tratamiento de los datos aquí descritos.</p>
 
 <h2 id="p3">3. Fundamento Legal para el Tratamiento</h2>
@@ -31,16 +31,16 @@ export default function PrivacidadPage() {
 <p>Los datos personales recabados se utilizarán para las siguientes finalidades primarias, las cuales son necesarias para la operación del servicio y los fines institucionales de la UABC:</p>
 <ol>
 <li><strong>Gestión de cuentas:</strong> Crear, autenticar y administrar el acceso del Usuario a la Aplicación, así como procesar solicitudes de eliminación de cuenta.</li>
-<li><strong>Operación colaborativa de alertas:</strong> Publicar y mostrar en la Aplicación reportes geolocalizados de incidentes por lluvias (incluyendo fotos, videos y comentarios) para informar a la ciudadanía.</li>
+<li><strong>Operación colaborativa de alertas:</strong> Publicar y mostrar en la Aplicación reportes geolocalizados de incidentes por lluvias para informar a la ciudadanía.</li>
 <li><strong>Seguridad de los Usuarios mediante alertas de incidentes cercanos:</strong> Utilizar la ubicación del dispositivo, incluso cuando la Aplicación se encuentre en segundo plano, para determinar la cercanía del Usuario a los incidentes reportados y enviarle avisos oportunos sobre ellos, con el propósito de salvaguardar su seguridad e integridad.</li>
 <li><strong>Moderación y seguridad:</strong> Vincular internamente cada reporte con la cuenta de origen exclusivamente para que analistas de la UABC realicen moderación manual, atiendan reportes de abuso, prevengan información falsa y apliquen suspensiones en caso de incumplimiento.</li>
-<li><strong>Apoyo a cuerpos de rescate y auxilio:</strong> Compartir información disociada del incidente (ubicación, fotografías, videos y comentarios, sin incluir nombre de usuario ni correo electrónico) con dependencias gubernamentales de protección civil, rescate y auxilio como capa de datos adicional para la toma de decisiones.</li>
-<li><strong>Investigación académica y prevención de riesgos:</strong> Utilizar los datos de incidentes, registros espaciales y material audiovisual de manera disociada o agregada para investigación científica, proyectos académicos, elaboración de tesis, análisis estadístico y construcción de mapas históricos de riesgo.</li>
+<li><strong>Apoyo a cuerpos de rescate y auxilio:</strong> Compartir información disociada del incidente (ubicación, tipo de incidente, fecha y hora, sin incluir nombre de usuario ni correo electrónico) con dependencias gubernamentales de protección civil, rescate y auxilio como capa de datos adicional para la toma de decisiones.</li>
+<li><strong>Investigación académica y prevención de riesgos:</strong> Utilizar los datos de incidentes y registros espaciales de manera disociada o agregada para investigación científica, proyectos académicos, elaboración de tesis, análisis estadístico y construcción de mapas históricos de riesgo.</li>
 </ol>
 <p><strong>CimAlert no utiliza sus datos personales para fines publicitarios, mercadotécnicos ni comerciales.</strong></p>
 
 <h2 id="p5">5. Transferencias de Datos Personales</h2>
-<p>La UABC <strong>no transfiere su nombre de usuario ni su correo electrónico</strong> a terceros ni a las dependencias gubernamentales colaboradoras. Los cuerpos de rescate y dependencias de auxilio reciben únicamente la información técnica y audiovisual del incidente de manera disociada, sin posibilidad de identificar al Usuario que realizó el reporte.</p>
+<p>La UABC <strong>no transfiere su nombre de usuario ni su correo electrónico</strong> a terceros ni a las dependencias gubernamentales colaboradoras. Los cuerpos de rescate y dependencias de auxilio reciben únicamente la información técnica del incidente de manera disociada, sin posibilidad de identificar al Usuario que realizó el reporte.</p>
 <p>Únicamente podrán realizarse transferencias de datos personales sin consentimiento del titular cuando se actualice alguno de los supuestos previstos en la legislación aplicable en materia de protección de datos personales en posesión de sujetos obligados, tales como requerimientos debidamente fundados y motivados de una autoridad judicial o administrativa competente.</p>
 
 <h2 id="p6">6. Conservación, Depuración y Eliminación de Datos</h2>
