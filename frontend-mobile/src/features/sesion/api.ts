@@ -37,10 +37,10 @@ export const sesionApi = {
       publica,
     ),
   /** Inicia sesión con el ID token que da el SDK de Google; si no hay cuenta, la crea (`created`). */
-  loginGoogle: (idToken: string, recordar: boolean) =>
+  loginGoogle: (idToken: string, recordar: boolean, aceptaTerminos = false) =>
     http<GoogleAuthResponseApi>(
       '/auth/google',
-      { method: 'POST', body: JSON.stringify({ id_token: idToken, ...sesion(recordar) }) },
+      { method: 'POST', body: JSON.stringify({ id_token: idToken, ...(aceptaTerminos && { acepta_terminos: true }),...sesion(recordar) }) },
       publica,
     ),
   /** Revoca el refresh token de la sesión (204 aunque ya no exista). Sin refresh token (una sesión de antes
@@ -86,6 +86,11 @@ export const RECUPERACION = { minutosVigencia: 15, intentosPin: 5, codigosPorHor
 export function esErrorDeCodigo(error: unknown): boolean {
   // El otro 400 posible es el de la contraseña (8 a 72 bytes); ese menciona "password".
   return error instanceof ApiError && error.status === 400 && !/password/i.test(error.message);
+}
+
+/** 428 de /auth/google: la cuenta es nueva y falta aceptar los terminos. */
+export function esTerminosRequeridos(error: unknown): boolean {
+  return error instanceof ApiError && error.status == 428;
 }
 
 /** Mensaje para el usuario según el error del login, el registro, el inicio con Google o la recuperación. */

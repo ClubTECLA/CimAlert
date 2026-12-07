@@ -16,7 +16,7 @@ import {
   iniciarSesionYEntrar,
   nuevoIntentoDeSesion,
 } from '@/features/sesion/entrar';
-import { mensajeErrorAuth, sesionApi } from '@/features/sesion/api';
+import { esTerminosRequeridos, mensajeErrorAuth, sesionApi } from '@/features/sesion/api';
 import { esCorreoValido, PASSWORD_MIN } from '@/lib/correo';
 import { puedeSimularSesion } from '@/lib/session';
 import { colors } from '@/theme/colors';
@@ -92,6 +92,19 @@ export default function AuthScreen() {
     }
   };
 
+  const pedirAceptacionTerminos = () =>
+    new Promise<boolean>((resolve) => 
+      Alert.alert(
+        'Terminos y Condiciones',
+        'Para crear tu cuenta con Google necesitas aceptar los Terminos y Condiciones.',
+        [
+          { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Aceptar y continuar', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ),
+    );
+
   /** Elige una cuenta de Google, manda su ID token al backend y entra al mapa. Si no había cuenta con
    * ese correo, el backend la crea. Cerrar el selector de Google no muestra ningún error. */
   const entrarConGoogle = async () => {
@@ -100,8 +113,21 @@ export default function AuthScreen() {
     try {
       const idToken = await pedirIdTokenGoogle();
       if (!idToken || !esIntentoVigente(intento)) return;
-      const { access_token, refresh_token } = await sesionApi.loginGoogle(idToken, recordar);
-      iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
+
+      let respuesta;
+      try {
+        respuesta = await sesionApi.loginGoogle(idToken, recordar);
+      } catch (error) {
+        if (!esTerminosRequeridos(error)) throw error;
+        if (!esIntentoVigente(intento)) return;
+        if (!(await pedirAceptacionTerminos()) || !esIntentoVigente(intento)) return;
+        respuesta = await sesionApi.loginGoogle(idToken, recordar, true);
+      }
+
+      iniciarSesionYEntrar(respuesta.access_token, intento, {
+        refreshToken: respuesta.refresh_token ?? null,
+        recordar,
+      });
     } catch (error) {
       if (!esIntentoVigente(intento)) return;
       Alert.alert(
