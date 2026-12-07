@@ -140,7 +140,8 @@ export default function NavigationWrapper() {
         openPanel('Busqueda');
     }
 
-    if(PAGES_WITHOUT_HEADER.includes(pathname)){
+    // El router acepta /terminos/ y /Terminos como /terminos: se compara la ruta normalizada (sin tocar "/").
+    if(PAGES_WITHOUT_HEADER.includes(pathname.toLowerCase().replace(/\/+$/, "") || "/")){
         return null
     }
 
