@@ -30,10 +30,10 @@ export const sesionApi = {
       { method: 'POST', body: JSON.stringify({ email, password, ...sesion(recordar) }) },
       publica,
     ),
-  register: (email: string, username: string, password: string, recordar: boolean) =>
+  register: (email: string, username: string, password: string, acepta_terminos: boolean, recordar: boolean) =>
     http<AuthResponseApi>(
       '/auth/register',
-      { method: 'POST', body: JSON.stringify({ email, username, password, ...sesion(recordar) }) },
+      { method: 'POST', body: JSON.stringify({ email, username, acepta_terminos, password, ...sesion(recordar) }) },
       publica,
     ),
   /** Inicia sesión con el ID token que da el SDK de Google; si no hay cuenta, la crea (`created`). */

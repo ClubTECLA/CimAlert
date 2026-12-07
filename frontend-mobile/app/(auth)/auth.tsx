@@ -77,7 +77,7 @@ export default function AuthScreen() {
       const { access_token, refresh_token } =
         accion === 'login'
           ? await sesionApi.login(email.trim(), password, recordar)
-          : await sesionApi.register(email.trim(), username.trim(), password, recordar);
+          : await sesionApi.register(email.trim(), username.trim(), password, acceptedTerms, recordar);
       iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
     } catch (error) {
       // El error de un intento descartado o reemplazado por otro más nuevo ya no le importa al usuario.
