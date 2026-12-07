@@ -104,8 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const loginWithGoogle = (idToken: string, rememberMe = false) =>
         authenticate('google', { id_token: idToken }, rememberMe)
 
-    const register = (email: string, username: string, password: string, rememberMe = false) =>
-        authenticate('register', { email, username, password }, rememberMe)
+    const register = (email: string, username: string, password: string, aceptaTerminos: boolean, rememberMe = false) =>
+        authenticate('register', { email, username, password, acepta_terminos: aceptaTerminos }, rememberMe)
 
     /**
      * Cierra la sesión en el backend (revoca la cookie) y solo entonces borra el token en memoria.
