@@ -37,7 +37,11 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		return nil, err
 	}
 
-	var authOpts []usuario.AuthOption
+	// Un solo cliente de multimedia: multimedia sube y borra archivos, y
+	// reporte borra los de un reporte eliminado.
+	archivos := almacen.NewCliente(cfg.MultimediaURL, multimediaTimeout)
+
+	authOpts := []usuario.AuthOption{usuario.WithArchivos(archivos)}
 	if len(cfg.GoogleClientIDs) > 0 {
 		v := googleid.New(cfg.GoogleClientIDs, &http.Client{Timeout: googleTimeout}, googleid.CertsURL)
 		authOpts = append(authOpts, usuario.WithGoogle(v, mailer))
@@ -51,10 +55,6 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		return nil, err
 	}
 	rec := usuario.NewRecuperacion(usuarios, mailer, []byte(cfg.RecoverySecret))
-
-	// Un solo cliente de multimedia: multimedia sube y borra archivos, y
-	// reporte borra los de un reporte eliminado.
-	archivos := almacen.NewCliente(cfg.MultimediaURL, multimediaTimeout)
 
 	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono)
 	centros := centro.NewService(centro.NewStore(pool))

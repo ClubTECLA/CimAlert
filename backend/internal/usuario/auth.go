@@ -36,6 +36,8 @@ type authStore interface {
 	GetDefaultRole(ctx context.Context) (sqlc.Role, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (sqlc.GetUserWithRolByIDRow, error)
 	LoginGoogleTx(ctx context.Context, p GoogleLoginParams) (GoogleLoginResult, error)
+	ListMultimediaPathsByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
+	DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) error
 
 	CreateSesion(ctx context.Context, arg sqlc.CreateSesionParams) error
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (sqlc.RefreshToken, error)
@@ -51,6 +53,10 @@ type googleVerifier interface {
 	Verificar(ctx context.Context, raw string) (googleid.Claims, error)
 }
 
+type archivosBorrador interface {
+	Borrar(ctx context.Context, path string) error
+}
+
 type Auth struct {
 	store           authStore
 	secret          []byte
@@ -61,7 +67,8 @@ type Auth struct {
 	// google es nil cuando no hay GOOGLE_CLIENT_IDS: LoginGoogle responde 503.
 	google googleVerifier
 	// mailer manda el aviso de vínculo con Google.
-	mailer Mailer
+	mailer   Mailer
+	archivos archivosBorrador
 }
 
 // AuthOption ajusta NewAuth.
@@ -73,6 +80,11 @@ func WithGoogle(v googleVerifier, m Mailer) AuthOption {
 		a.google = v
 		a.mailer = m
 	}
+}
+
+// WithArchivos habilita el borrado de archivos al eliminar una cuenta.
+func WithArchivos(a archivosBorrador) AuthOption {
+	return func(s *Auth) { s.archivos = a }
 }
 
 // NewAuth resuelve el id del rol "ciudadano" contra la base una sola
@@ -164,6 +176,41 @@ func (s *Auth) Login(ctx context.Context, email, password string, rememberMe boo
 		return sqlc.User{}, Tokens{}, err
 	}
 	return user, t, nil
+}
+
+// DeleteUser borra la cuenta del usuario y sus archivos.
+func (s *Auth) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	row, err := s.store.GetUserWithRolByID(ctx, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrUserNotFound
+		}
+		return err
+	}
+	// Antes de tocar archivos; DeleteUserTx lo vuelve a comprobar bajo bloqueo.
+	if row.RolID != s.defaultRoleID {
+		return ErrBorrarCuentaNoPermitido
+	}
+
+	paths, err := s.store.ListMultimediaPathsByUserID(ctx, id)
+	if err != nil {
+		return err
+	}
+	// Archivos primero: el borrado es idempotente. Si multimedia está caído
+	// (almacen.ErrNoDisponible → 503) no se toca nada y el usuario reintenta.
+	for _, p := range paths {
+		if err := s.archivos.Borrar(ctx, p); err != nil {
+			return err
+		}
+	}
+
+	if err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{UserID: id, RolCiudadanoID: s.defaultRoleID}); err != nil {
+		if db.IsNotFound(err) {
+			return ErrUserNotFound
+		}
+		return err
+	}
+	return nil
 }
 
 // razonesGoogle es el campo reason del log de LoginGoogle para cada error.

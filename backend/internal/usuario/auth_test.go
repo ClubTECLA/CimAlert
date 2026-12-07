@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ClubTECLA/cimalert/backend/internal/almacen"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
@@ -43,6 +45,14 @@ type fakeAuthStore struct {
 	// rivalRota hace que el próximo RotarSesion rote primero con otro token y
 	// devuelva 0 filas, como si otra petición hubiera ganado la carrera.
 	rivalRota bool
+
+	// multimedia son las rutas de archivos de cada usuario (ListMultimediaPathsByUserID).
+	multimedia map[uuid.UUID][]string
+	// deleteTxLlamadas cuenta las llamadas a DeleteUserTx; sirve para comprobar
+	// que NO se llamó cuando el borrado de archivos falla o el rol no es ciudadano.
+	deleteTxLlamadas int
+	// errDeleteTx, si no es nil, lo devuelve DeleteUserTx (transacción caída).
+	errDeleteTx error
 }
 
 func (f *fakeAuthStore) LoginGoogleTx(_ context.Context, p GoogleLoginParams) (GoogleLoginResult, error) {
@@ -106,6 +116,34 @@ func (f *fakeAuthStore) GetUserWithRolByID(_ context.Context, id uuid.UUID) (sql
 
 func (f *fakeAuthStore) GetDefaultRole(_ context.Context) (sqlc.Role, error) {
 	return sqlc.Role{ID: f.defaultRoleID, Nombre: "ciudadano"}, nil
+}
+
+func (f *fakeAuthStore) ListMultimediaPathsByUserID(_ context.Context, id uuid.UUID) ([]string, error) {
+	return f.multimedia[id], nil
+}
+
+// DeleteUserTx imita la transacción real: comprueba el rol, borra al usuario y
+// sus sesiones (en Postgres se van por cascade). Devuelve pgx.ErrNoRows si no existe.
+func (f *fakeAuthStore) DeleteUserTx(_ context.Context, arg DeleteUserTxParams) error {
+	f.deleteTxLlamadas++
+	if f.errDeleteTx != nil {
+		return f.errDeleteTx
+	}
+	for email, u := range f.byEmail {
+		if u.ID != arg.UserID {
+			continue
+		}
+		if u.RolID != arg.RolCiudadanoID {
+			return ErrBorrarCuentaNoPermitido
+		}
+		delete(f.byEmail, email)
+		delete(f.multimedia, u.ID)
+		f.sesiones = slices.DeleteFunc(f.sesiones, func(s *sqlc.RefreshToken) bool {
+			return s.UserID == arg.UserID
+		})
+		return nil
+	}
+	return pgx.ErrNoRows
 }
 
 func TestAuthService_RegisterAndLogin(t *testing.T) {
@@ -427,5 +465,106 @@ func TestLogin_Suspendido(t *testing.T) {
 	// Sin el password correcto no se revela la suspensión.
 	if _, _, err := svc.Login(ctx, "ana@example.com", "incorrecto", false); !errors.Is(err, ErrInvalidCredentials) {
 		t.Errorf("Login() con un password incorrecto error = %v, quería ErrInvalidCredentials", err)
+	}
+}
+
+func storeParaBorrar() *fakeAuthStore {
+	return &fakeAuthStore{
+		byEmail:       map[string]sqlc.User{},
+		defaultRoleID: 1,
+		rolName:       "ciudadano",
+		multimedia:    map[uuid.UUID][]string{},
+	}
+}
+
+func sembrarUsuario(s *fakeAuthStore, email string, rolID int) sqlc.User {
+	u := sqlc.User{ID: uuid.New(), Email: &email, Username: "u", RolID: rolID}
+	s.byEmail[email] = u
+	return u
+}
+
+func authParaBorrar(t *testing.T, s *fakeAuthStore, a *archivosFalso) *Auth {
+	t.Helper()
+	auth, err := NewAuth(context.Background(), s, []byte("secret"), time.Hour, WithArchivos(a))
+	if err != nil {
+		t.Fatalf("NewAuth() = %v, want nil", err)
+	}
+	return auth
+}
+
+type archivosFalso struct {
+	borrados []string
+	err      error
+}
+
+func (f *archivosFalso) Borrar(_ context.Context, p string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.borrados = append(f.borrados, p)
+	return nil
+}
+
+func TestAuth_DeleteUser_Ciudadano(t *testing.T) {
+	store, archivos := storeParaBorrar(), &archivosFalso{}
+	u := sembrarUsuario(store, "a@b.mx", store.defaultRoleID)
+	store.multimedia[u.ID] = []string{"reportes/r1/aa.jpg", "reportes/r1/bb.mp4"}
+
+	if err := authParaBorrar(t, store, archivos).DeleteUser(context.Background(), u.ID); err != nil {
+		t.Fatalf("DeleteUser() = %v, want nil", err)
+	}
+	if len(archivos.borrados) != 2 {
+		t.Errorf("archivos borrados = %d, want 2", len(archivos.borrados))
+	}
+	if store.deleteTxLlamadas != 1 {
+		t.Errorf("DeleteUserTx llamadas = %d, want 1", store.deleteTxLlamadas)
+	}
+	if _, ok := store.byEmail["a@b.mx"]; ok {
+		t.Error("el usuario sigue existiendo, want borrado")
+	}
+}
+
+func TestAuth_DeleteUser_AdminNoPermitido(t *testing.T) {
+	store, archivos := storeParaBorrar(), &archivosFalso{}
+	admin := sembrarUsuario(store, "admin@b.mx", store.defaultRoleID+1)
+	store.multimedia[admin.ID] = []string{"reportes/r1/aa.jpg"}
+
+	err := authParaBorrar(t, store, archivos).DeleteUser(context.Background(), admin.ID)
+	if !errors.Is(err, ErrBorrarCuentaNoPermitido) {
+		t.Fatalf("DeleteUser() = %v, want ErrBorrarCuentaNoPermitido", err)
+	}
+	if len(archivos.borrados) != 0 {
+		t.Errorf("archivos borrados = %d, want 0 (el rol se revisa antes de tocar archivos)", len(archivos.borrados))
+	}
+	if store.deleteTxLlamadas != 0 {
+		t.Errorf("DeleteUserTx llamadas = %d, want 0", store.deleteTxLlamadas)
+	}
+	if _, ok := store.byEmail["admin@b.mx"]; !ok {
+		t.Error("el admin desapareció, want intacto")
+	}
+}
+
+func TestAuth_DeleteUser_MultimediaCaido(t *testing.T) {
+	store, archivos := storeParaBorrar(), &archivosFalso{err: almacen.ErrNoDisponible}
+	u := sembrarUsuario(store, "a@b.mx", store.defaultRoleID)
+	store.multimedia[u.ID] = []string{"reportes/r1/aa.jpg"}
+
+	err := authParaBorrar(t, store, archivos).DeleteUser(context.Background(), u.ID)
+	if !errors.Is(err, almacen.ErrNoDisponible) {
+		t.Fatalf("DeleteUser() = %v, want almacen.ErrNoDisponible", err)
+	}
+	if store.deleteTxLlamadas != 0 {
+		t.Errorf("DeleteUserTx llamadas = %d, want 0 (no se toca la base si fallan los archivos)", store.deleteTxLlamadas)
+	}
+	if _, ok := store.byEmail["a@b.mx"]; !ok {
+		t.Error("la cuenta se borró, want intacta para poder reintentar")
+	}
+}
+
+func TestAuth_DeleteUser_NoExiste(t *testing.T) {
+	store := storeParaBorrar()
+	err := authParaBorrar(t, store, &archivosFalso{}).DeleteUser(context.Background(), uuid.New())
+	if !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("DeleteUser() = %v, want ErrUserNotFound", err)
 	}
 }

@@ -98,6 +98,22 @@ func (h *Handler) Me(ctx context.Context, request httpapi.MeRequestObject) (http
 	return httpapi.Me200JSONResponse(toUsuarioMeResponse(user)), nil
 }
 
+// DeleteMe borra la cuenta del usuario autenticado y la cookie del refresh token.
+func (h *Handler) DeleteMe(ctx context.Context, request httpapi.DeleteMeRequestObject) (httpapi.DeleteMeResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	if err := h.auth.DeleteUser(ctx, userID); err != nil {
+		return nil, err
+	}
+	// Sin body no se sabe si es web o móvil; borrar la cookie en móvil es inofensivo.
+	if err := h.borrarCookie(ctx); err != nil {
+		return nil, err
+	}
+	return httpapi.DeleteMe204Response{}, nil
+}
+
 // Refresh renueva la sesión con el refresh token del body (móvil) o de la
 // cookie (web) y lo devuelve rotado por el mismo camino.
 func (h *Handler) Refresh(ctx context.Context, request httpapi.RefreshRequestObject) (httpapi.RefreshResponseObject, error) {
