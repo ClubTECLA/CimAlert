@@ -48,6 +48,7 @@ interface listTileProps {
     debug?: boolean;
     color?: keyof typeof colorWrapped;
     icon?: ReactNode;
+    rightIcon?: ReactNode; //Icono secundario opcional
     tileName: string;
     tileDescription?: string;
     /** "button": la fila entera es un botón con flecha; "checkbox": la fila lleva un interruptor a la derecha. */
@@ -65,7 +66,8 @@ interface listTileProps {
 export function ListTile(
     {
         debug, 
-        icon, 
+        icon,
+        rightIcon, 
         tileName, 
         type = 'button', 
         tileDescription, 
@@ -123,12 +125,23 @@ export function ListTile(
             )}
         >
             {content}
-            {onClick &&
-                <span className="flex h-10 shrink-0 items-center gap-1 text-2xl text-ink-secondary">
-                    {valueBadge !== undefined && <span className={`text-body font-bold ${tone.badgeStyle}`}>{valueBadge}</span>}
-                    <IoIosArrowForward aria-hidden />
+            {onClick && (
+                <span className="flex h-10 shrink-0 items-center gap-2 text-ink-secondary">
+                    {valueBadge !== undefined && (
+                        <span className={`text-body font-bold ${tone.badgeStyle}`}>
+                            {valueBadge}
+                        </span>
+                    )}
+
+                    {rightIcon ? (
+                        <span className="flex items-center justify-center text-xl" aria-hidden="true">
+                            {rightIcon}
+                        </span>
+                    ) : (
+                        <IoIosArrowForward aria-hidden />
+                    )}
                 </span>
-            }
+            )}
         </button>
     );
 }
