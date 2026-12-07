@@ -1,27 +1,26 @@
-import LegalLayout from './LegalLayout'
+import LegalLayout from "./LegalLayout";
+import LegalHeader from "./components/LegalHeader";
+import LegalTable from "./components/LegalTable";
 
 export default function PrivacidadPage() {
-  return (
-    <LegalLayout titulo="Aviso de Privacidad Integral" otro={{ to: '/terminos', texto: '← Términos y Condiciones' }}>
-<article>
-<header className="doc">
-  <p className="org">Universidad Autónoma de Baja California • Protección de Datos Personales</p>
-  <h1>Aviso de Privacidad Integral — CimAlert</h1>
-  <p className="sub">En cumplimiento con la Ley General y la Ley Estatal de Protección de Datos Personales en Posesión de Sujetos Obligados</p>
-</header>
+    return (
+        <LegalLayout titulo="Aviso de Privacidad Integral" otro={{ to: "/terminos", texto: "← Términos y Condiciones" }}>
+<LegalHeader
+  titulo="Aviso de Privacidad Integral - CimAlert"
+  organizacion="Universidad Autónoma de Baja California • Protección de Datos Personales"
+  subtitulo="En cumplimiento con la Ley General y la Ley Estatal de Protección de Datos Personales en Posesión de Sujetos Obligados"
+/>
 
 <h2 id="p1">1. Identidad y Domicilio del Responsable</h2>
 <p>La <strong>Universidad Autónoma de Baja California (UABC)</strong>, organismo público descentralizado del Estado de Baja California con autonomía, personalidad jurídica y patrimonio propios, a través de la <strong>Facultad de Ciencias Químicas e Ingeniería (FCQI)</strong>, con domicilio en <strong>Calzada Universidad 14418, Parque Industrial Internacional Tijuana, C.P. 22424, Tijuana, Baja California</strong>, es la responsable del tratamiento de los datos personales que se recaben mediante la aplicación móvil <strong>CimAlert</strong>, los cuales serán protegidos conforme a lo dispuesto por la <strong>Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados</strong>, la <strong>Ley de Protección de Datos Personales en Posesión de Sujetos Obligados para el Estado de Baja California</strong> y demás normativa aplicable.</p>
 
 <h2 id="p2">2. Datos Personales Recabados</h2>
 <p>Para el funcionamiento de la Aplicación, la UABC recaba exclusivamente los siguientes datos:</p>
-<div className="wrap"><table>
-<thead><tr><th scope="col">Categoría</th><th scope="col">Datos recabados</th><th scope="col">Momento y forma de obtención</th></tr></thead>
-<tbody>
-<tr><th scope="row">Datos de identificación y contacto (Cuenta)</th><td>Nombre de usuario y correo electrónico.</td><td>Al crear la cuenta de Usuario.</td></tr>
-<tr><th scope="row">Datos de geolocalización</th><td>Coordenadas geográficas del incidente reportado y ubicación del dispositivo, incluso cuando la Aplicación se encuentra en segundo plano.</td><td>Al crear o reforzar un reporte y, previa autorización del Usuario en los permisos de su dispositivo, mientras la Aplicación se ejecuta en segundo plano. La ubicación en segundo plano se utiliza únicamente para avisar al Usuario de incidentes cercanos y salvaguardar su seguridad. El Usuario puede revocar este permiso en cualquier momento desde la configuración de su dispositivo.</td></tr>
-<tr><th scope="row">Contenido multimedia y metadatos asociados</th><td>Fotografías, videos cortos y comentarios cargados por el Usuario, vinculados internamente a la cuenta que los generó.</td><td>Al crear o reforzar un reporte de incidente.</td></tr>
-</tbody></table></div>
+<LegalTable caption="Datos personales recabados" columnas={["Categoría", "Datos recabados", "Momento y forma de obtención"]} filas={[
+  ["Datos de identificación y contacto (Cuenta)", "Nombre de usuario y correo electrónico.", "Al crear la cuenta de Usuario."],
+  ["Datos de geolocalización", "Coordenadas geográficas del incidente reportado y ubicación del dispositivo, incluso cuando la Aplicación se encuentra en segundo plano.", "Al crear o reforzar un reporte y, previa autorización del Usuario en los permisos de su dispositivo, mientras la Aplicación se ejecuta en segundo plano. La ubicación en segundo plano se utiliza únicamente para avisar al Usuario de incidentes cercanos y salvaguardar su seguridad. El Usuario puede revocar este permiso en cualquier momento desde la configuración de su dispositivo."],
+  ["Contenido multimedia y metadatos asociados", "Fotografías, videos cortos y comentarios cargados por el Usuario, vinculados internamente a la cuenta que los generó.", "Al crear o reforzar un reporte de incidente."],
+]} />
 <p><strong>Datos personales sensibles y de terceros:</strong> CimAlert no solicita datos personales sensibles. Sin embargo, dado que los Usuarios pueden cargar fotografías y videos de la vía pública durante contingencias por lluvias, dichos archivos podrían captar de manera incidental rostros, placas vehiculares o inmuebles. Se exhorta a los Usuarios a enfocar exclusivamente el incidente hidrometeorológico y evitar capturar información identificable de personas.</p>
 <p><strong>Menores de edad:</strong> El uso por personas entre 13 y 17 años requiere autorización y supervisión de madre, padre o tutor legal, quien otorga el consentimiento para el tratamiento de los datos aquí descritos.</p>
 
@@ -60,7 +59,6 @@ export default function PrivacidadPage() {
 
 <h2 id="p8">8. Cambios al Aviso de Privacidad</h2>
 <p>El presente Aviso de Privacidad puede sufrir modificaciones derivadas de actualizaciones normativas o mejoras técnicas en la Aplicación. Cualquier cambio será notificado directamente dentro de CimAlert y publicado en el portal institucional correspondiente: <strong>https://cimalert.software-fcqi.com/privacidad</strong>.</p>
-</article>
-    </LegalLayout>
-  )
+        </LegalLayout>
+    );
 }

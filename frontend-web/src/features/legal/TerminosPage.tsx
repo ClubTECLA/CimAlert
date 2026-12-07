@@ -1,24 +1,25 @@
-import { Link } from 'react-router-dom'
-import LegalLayout from './LegalLayout'
+import { Link } from "react-router-dom";
+import LegalLayout from "./LegalLayout";
+import LegalHeader from "./components/LegalHeader";
+import LegalNotice from "./components/LegalNotice";
+import LegalTable from "./components/LegalTable";
 
 export default function TerminosPage() {
-  return (
-    <LegalLayout titulo="Términos y Condiciones de Uso" otro={{ to: '/privacidad', texto: 'Aviso de Privacidad →' }}>
-<article>
-<header className="doc">
-  <p className="org">Universidad Autónoma de Baja California • Facultad de Ciencias Químicas e Ingeniería</p>
-  <h1>Términos y Condiciones de Uso</h1>
-  <p className="sub">Aplicación móvil ciudadana de reporte colaborativo de incidentes por lluvias — CimAlert</p>
-</header>
+    return (
+        <LegalLayout titulo="Términos y Condiciones de Uso" otro={{ to: "/privacidad", texto: "Aviso de Privacidad →" }}>
+<LegalHeader
+  titulo="Términos y Condiciones de Uso"
+  organizacion="Universidad Autónoma de Baja California • Facultad de Ciencias Químicas e Ingeniería"
+  subtitulo="Aplicación móvil ciudadana de reporte colaborativo de incidentes por lluvias — CimAlert"
+/>
 
-<div className="wrap"><table>
-<tbody>
-<tr><th scope="row">Aplicación</th><td>CimAlert</td></tr>
-<tr><th scope="row">Titular</th><td>Universidad Autónoma de Baja California (UABC)</td></tr>
-<tr><th scope="row">Unidad operadora</th><td>Facultad de Ciencias Químicas e Ingeniería (FCQI)</td></tr>
-<tr><th scope="row">Contacto oficial</th><td><a href="mailto:desarrollosoftware.fcqi@uabc.edu.mx">desarrollosoftware.fcqi@uabc.edu.mx</a></td></tr>
-<tr><th scope="row">Última actualización</th><td>01 de Diciembre del 2026</td></tr>
-</tbody></table></div>
+<LegalTable caption="Datos del documento" filas={[
+  ["Aplicación", "CimAlert"],
+  ["Titular", "Universidad Autónoma de Baja California (UABC)"],
+  ["Unidad operadora", "Facultad de Ciencias Químicas e Ingeniería (FCQI)"],
+  ["Contacto oficial", <a href="mailto:desarrollosoftware.fcqi@uabc.edu.mx">desarrollosoftware.fcqi@uabc.edu.mx</a>],
+  ["Última actualización", "01 de Diciembre del 2026"],
+]} />
 
 <h2 id="t1">1. Aceptación de los Términos</h2>
 <p>Los presentes Términos y Condiciones regulan el acceso, descarga y uso de la aplicación móvil <strong>CimAlert</strong> (en adelante, la “Aplicación”), desarrollada y operada por la <strong>Universidad Autónoma de Baja California (UABC)</strong> a través de la <strong>Facultad de Ciencias Químicas e Ingeniería (FCQI)</strong>.</p>
@@ -27,7 +28,7 @@ export default function TerminosPage() {
 <h2 id="t2">2. Naturaleza del Servicio y Deslinde frente a Servicios de Emergencia</h2>
 <p>CimAlert es una plataforma ciudadana, colaborativa e informativa que permite a los Usuarios reportar y consultar incidentes derivados de lluvias y fenómenos hidrometeorológicos (como inundaciones, encharcamientos, deslaves, caída de árboles o afectaciones viales) mediante registros geolocalizados, así como reforzar reportes existentes.</p>
 <p>Con su autorización, la Aplicación también puede utilizar la ubicación del dispositivo, incluso en segundo plano, para avisar al Usuario de incidentes cercanos. Los detalles de este tratamiento se describen en el <Link to="/privacidad">Aviso de Privacidad Integral</Link>.</p>
-<div className="alert" role="note"><strong>AVISO IMPORTANTE DE EMERGENCIAS:</strong> CimAlert <strong>NO es un servicio de emergencias ni sustituye al número 911</strong> ni a los canales oficiales de Protección Civil, Bomberos, Cruz Roja o seguridad pública. Publicar un reporte en la Aplicación <strong>NO garantiza</strong> la recepción inmediata por parte de las autoridades, la validación del incidente ni el envío de unidades de rescate o auxilio. Ante cualquier situación que ponga en riesgo la vida, la integridad física o el patrimonio, el Usuario debe comunicarse de inmediato al <strong>911</strong>.</div>
+<LegalNotice titulo="AVISO IMPORTANTE DE EMERGENCIAS">CimAlert <strong>NO es un servicio de emergencias ni sustituye al número 911</strong> ni a los canales oficiales de Protección Civil, Bomberos, Cruz Roja o seguridad pública. Publicar un reporte en la Aplicación <strong>NO garantiza</strong> la recepción inmediata por parte de las autoridades, la validación del incidente ni el envío de unidades de rescate o auxilio. Ante cualquier situación que ponga en riesgo la vida, la integridad física o el patrimonio, el Usuario debe comunicarse de inmediato al <strong>911</strong>.</LegalNotice>
 <p>El Usuario se compromete a <strong>priorizar su seguridad personal</strong> y a no exponerse ni exponer a terceros a situaciones de riesgo (como cruzar corrientes de agua, acercarse a cables eléctricos caídos o usar la Aplicación mientras conduce) con el fin de generar o complementar un reporte. La UABC no será responsable por lesiones, accidentes o daños sufridos al capturar o enviar información.</p>
 
 <h2 id="t3">3. Edad Mínima y Registro de Cuenta</h2>
@@ -79,7 +80,6 @@ export default function TerminosPage() {
 
 <h2 id="t12">12. Legislación Aplicable y Jurisdicción</h2>
 <p>Estos Términos y Condiciones se rigen por las leyes vigentes de los Estados Unidos Mexicanos y del Estado de Baja California. Para cualquier controversia derivada de su interpretación o cumplimiento, las partes se someten a la jurisdicción de los tribunales competentes en la ciudad de Tijuana, Baja California, renunciando a cualquier otro fuero que pudiera corresponderles por razón de su domicilio presente o futuro.</p>
-</article>
-    </LegalLayout>
-  )
+        </LegalLayout>
+    );
 }
