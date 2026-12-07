@@ -2879,6 +2879,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description La cuenta tiene un rol distinto de ciudadano */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description Error interno del servidor */
             500: {
                 headers: {
@@ -2946,6 +2955,15 @@ export interface operations {
             };
             /** @description No autenticado */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La cuenta tiene un rol distinto de ciudadano */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
