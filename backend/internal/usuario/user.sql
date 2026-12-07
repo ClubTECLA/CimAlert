@@ -1,8 +1,12 @@
 -- name: CreateUser :one
 INSERT INTO
-    users (email, username, rol_id, password_hash)
+    users (email, username, rol_id, password_hash, terminos_version, terminos_aceptados_at)
 VALUES
-    ($1, $2, $3, $4) RETURNING *;
+    (
+        $1, $2, $3, $4,
+        sqlc.narg(terminos_version)::text,
+        CASE WHEN sqlc.narg(terminos_version)::text IS NULL THEN NULL ELSE now() END
+    ) RETURNING *;
 
 -- Se inserta junto con el usuario dentro de la misma transacción, para que
 -- nunca quede un usuario sin forma de autenticarse ni un auth_provider 
