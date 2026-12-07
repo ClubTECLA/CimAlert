@@ -279,10 +279,11 @@ func (s *Auth) GetUser(ctx context.Context, id uuid.UUID) (ConRol, error) {
 	}
 
 	return ConRol{
-		ID:       row.ID,
-		Email:    row.Email,
-		Username: row.Username,
-		RolName:  row.RolName,
+		ID:              row.ID,
+		Email:           row.Email,
+		Username:        row.Username,
+		RolName:         row.RolName,
+		TerminosVersion: row.TerminosVersion,
 	}, nil
 }
 

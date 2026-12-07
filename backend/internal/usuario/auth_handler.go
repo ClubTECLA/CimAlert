@@ -238,11 +238,12 @@ func toUsuario(user sqlc.User) httpapi.Usuario {
 	}
 
 	return httpapi.Usuario{
-		Id:        user.ID,
-		Email:     email,
-		Username:  user.Username,
-		RolId:     user.RolID,
-		CreatedAt: user.CreatedAt,
+		Id:              user.ID,
+		Email:           email,
+		Username:        user.Username,
+		RolId:           user.RolID,
+		CreatedAt:       user.CreatedAt,
+		TerminosVersion: user.TerminosVersion,
 	}
 }
 
@@ -255,9 +256,10 @@ func toUsuarioMeResponse(user ConRol) httpapi.UsuarioMeResponse {
 	}
 
 	return httpapi.UsuarioMeResponse{
-		Id:       user.ID,
-		Email:    email,
-		Username: user.Username,
-		RolName:  user.RolName,
+		Id:              user.ID,
+		Email:           email,
+		Username:        user.Username,
+		RolName:         user.RolName,
+		TerminosVersion: user.TerminosVersion,
 	}
 }

@@ -30,10 +30,11 @@ type ResetPasswordTxParams struct {
 // ConRol es un usuario junto con el nombre de su rol, ya resuelto contra
 // la tabla roles.
 type ConRol struct {
-	ID       uuid.UUID
-	Email    *string
-	Username string
-	RolName  string
+	ID              uuid.UUID
+	Email           *string
+	Username        string
+	RolName         string
+	TerminosVersion *string
 }
 
 // GoogleLoginParams son los datos verificados del token de Google para
