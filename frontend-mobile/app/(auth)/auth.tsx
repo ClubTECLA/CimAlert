@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, Modal } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Feather } from '@expo/vector-icons';
 import { AuthScreenShell } from '@/components/auth/AuthScreenShell';
@@ -47,6 +47,10 @@ export default function AuthScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; email?: string }>();
   const [tab, setTab] = useState<AuthTab>(params.tab === 'login' ? 'login' : 'signup');
+  const [mostrarAceptacionTerminos, setMostrarAceptacionTerminos] = useState(false);
+  const [aceptoTerminosGoogle, setAceptoTerminosGoogle] = useState(false);
+
+  const resolverAceptacionRef = useRef<((acepta: boolean) => void) | null>(null);
 
   // Al volver de recuperar la contraseña llegan `tab=login` y el correo: la pantalla ya existía,
   // así que el estado inicial no basta.
@@ -114,17 +118,19 @@ export default function AuthScreen() {
   };
 
   const pedirAceptacionTerminos = () =>
-    new Promise<boolean>((resolve) => 
-      Alert.alert(
-        'Terminos y Condiciones',
-        'Para crear tu cuenta con Google necesitas aceptar los Terminos y Condiciones.',
-        [
-          { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
-          { text: 'Aceptar y continuar', onPress: () => resolve(true) },
-        ],
-        { cancelable: true, onDismiss: () => resolve(false) },
-      ),
-    );
+    new Promise<boolean>((resolve) => {
+      resolverAceptacionRef.current = resolve;
+      setAceptoTerminosGoogle(false);
+      setMostrarAceptacionTerminos(true);
+    });
+  
+  const resolverAceptacionTerminos = (acepta: boolean) => {
+    setMostrarAceptacionTerminos(false);
+    setAceptoTerminosGoogle(false);
+
+    resolverAceptacionRef.current?.(acepta);
+    resolverAceptacionRef.current = null;
+  };
 
   /** Elige una cuenta de Google, manda su ID token al backend y entra al mapa. Si no había cuenta con
    * ese correo, el backend la crea. Cerrar el selector de Google no muestra ningún error. */
@@ -137,10 +143,11 @@ export default function AuthScreen() {
 
       let respuesta;
       try {
-        respuesta = await sesionApi.loginGoogle(idToken, recordar);
+        respuesta = await sesionApi.loginGoogle(idToken, recordar, false);
       } catch (error) {
         if (!esTerminosRequeridos(error)) throw error;
         if (!esIntentoVigente(intento)) return;
+
         if (!(await pedirAceptacionTerminos()) || !esIntentoVigente(intento)) return;
         respuesta = await sesionApi.loginGoogle(idToken, recordar, true);
       }
@@ -240,6 +247,74 @@ export default function AuthScreen() {
         onPress={() => (puedeSimularSesion ? iniciarSesionYEntrar() : void entrarConGoogle())}
         disabled={enviando}
       />
+      
+      <Modal
+        visible={mostrarAceptacionTerminos}
+        transparent
+        animationType='fade'
+        onRequestClose={() => resolverAceptacionTerminos(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>
+              Terminos y condiciones
+            </Text>
+
+            <Text style={styles.modalDescription}>
+              Para crear tu cuenta con Google necesitas aceptar los
+              Terminos de servicio y el Aviso de privacidad de CimAlert.
+            </Text>
+
+            <Pressable
+              style={styles.modalCheckboxRow}
+              onPress={() => setAceptoTerminosGoogle((current) => !current)}
+              accessibilityRole='checkbox'
+              accessibilityState={{ checked: aceptoTerminosGoogle }}
+            >
+              <View
+                style={[
+                  styles.modalCheckbox,
+                  aceptoTerminosGoogle && styles.modalCheckboxChecked,
+                ]}
+              />
+
+              <Text style={styles.modalCheckboxText}>
+                He leido y acepto los{' '}
+                <Text style={styles.modalLink } onPress={abrirTerminos}>
+                  Terminos de servicio
+                </Text>
+                {' '}y el{' '}
+                <Text style={styles.modalLink} onPress={abrirPrivacidad}>
+                  Aviso de privacidad
+                </Text>
+                {' '}de CimAlert.
+              </Text>
+            </Pressable>
+
+            <View style={styles.modalAction}>
+              <Pressable
+                style={styles.modalCancelButton}
+                onPress={() => resolverAceptacionTerminos(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancelar</Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.modalAcceptButton,
+                  !aceptoTerminosGoogle && styles.modalAcceptDisabled,
+                ]}
+                disabled={!aceptoTerminosGoogle}
+                onPress={() => resolverAceptacionTerminos(true)}
+                >
+                  <Text style={styles.modalAcceptText}>
+                    Aceptar y continuar
+                  </Text>
+                </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </AuthScreenShell>
   );
 }
@@ -326,5 +401,88 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 13,
     color: colors.textMuted,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: colors.appBackground,
+    borderRadius: 16,
+    padding: 22,
+    gap: 16,
+  },
+  modalTitle: {
+    fontFamily: fontFamily.bold,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  modalDescription: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textMuted,
+  },
+  modalCheckboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  modalCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.checkboxBorder,
+    marginTop: 2,
+  },
+  modalCheckboxChecked: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  modalCheckboxText: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  modalLink: {
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  modalAction: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 12,
+  },
+  modalCancelButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  modalCancelText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  modalAcceptButton: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  modalAcceptDisabled: {
+    opacity: 0.5,
+  },
+  modalAcceptText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: '#FFFFFF',
   },
 });
