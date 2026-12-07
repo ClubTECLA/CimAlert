@@ -34,7 +34,7 @@ func (h *Handler) Register(ctx context.Context, request httpapi.RegisterRequestO
 		return httpapi.Register400JSONResponse{Message: "password debe tener entre 8 y 72 bytes"}, nil
 	}
 
-	user, t, err := h.auth.Register(ctx, string(request.Body.Email), username, password, verdad(request.Body.RememberMe))
+	user, t, err := h.auth.Register(ctx, string(request.Body.Email), username, password, verdad(request.Body.RememberMe), verdad(&request.Body.AceptaTerminos))
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (h *Handler) Login(ctx context.Context, request httpapi.LoginRequestObject)
 // LoginGoogle inicia sesión con un ID token de Google. Responde 200 también
 // cuando crea la cuenta; created distingue los dos casos.
 func (h *Handler) LoginGoogle(ctx context.Context, request httpapi.LoginGoogleRequestObject) (httpapi.LoginGoogleResponseObject, error) {
-	user, t, created, err := h.auth.LoginGoogle(ctx, request.Body.IdToken, verdad(request.Body.RememberMe))
+	user, t, created, err := h.auth.LoginGoogle(ctx, request.Body.IdToken, verdad(request.Body.RememberMe), verdad(request.Body.AceptaTerminos))
 	if err != nil {
 		return nil, err
 	}

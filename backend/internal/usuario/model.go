@@ -42,6 +42,7 @@ type GoogleLoginParams struct {
 	Sub, Email, Username, HD string
 	DefaultRoleName          string
 	DefaultRoleID            int
+	AceptaTerminos           bool
 }
 
 // GoogleLoginResult es lo que hizo LoginGoogleTx.
