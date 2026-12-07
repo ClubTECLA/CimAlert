@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LuChevronLeft } from "react-icons/lu";
 import Button from "@/components/ui/Button";
+import { useCommonPanel } from "@/panels/useCommonPanel";
+import useModals from "@/panels/useModals";
 
 interface Props {
     titulo: string
@@ -28,8 +30,20 @@ const prose = `
 // La página entera se desplaza para que funcionen Ctrl+F, los #anclas y la impresión.
 // Páginas públicas: no requieren sesión.
 export default function LegalLayout({ titulo, otro, children }: Props) {
+    const { closePanel } = useCommonPanel();
+    const { closeModal } = useModals();
+
+    // Como en AuthPage: al volver con "Atrás" desde el mapa, un panel o modal abierto quedaría encima del documento.
+    // closePanel pasa por el guard de salida de los borradores.
     useEffect(() => {
+        closeModal();
+        closePanel();
+    }, [closeModal, closePanel]);
+
+    useEffect(() => {
+        const previo = document.title;
         document.title = `${titulo} · CimAlert`;
+        return () => { document.title = previo; };
     }, [titulo]);
 
     return (
@@ -40,7 +54,7 @@ export default function LegalLayout({ titulo, otro, children }: Props) {
                 {/* xl: fijo a la izquierda, fuera del panel; antes no cabe al lado y va encima. */}
                 <Button to="/" title="Volver a CimAlert" icon={<LuChevronLeft />} className="self-start shadow-raised xl:fixed xl:left-5 xl:top-6 xl:z-10 print:hidden" />
 
-                <main className="w-full max-w-[847px] rounded-[20px] border border-glass-line bg-glass px-4 py-5 shadow-glass backdrop-blur-glass sm:rounded-[28px] sm:px-8 sm:py-6 print:max-w-none print:border-0 print:p-0 print:shadow-none">
+                <main className="w-full max-w-211.75 rounded-[20px] border border-glass-line bg-glass px-4 py-5 shadow-glass backdrop-blur-glass sm:rounded-[28px] sm:px-8 sm:py-6 print:max-w-none print:border-0 print:p-0 print:shadow-none">
                     <article className={prose}>{children}</article>
                     <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-4 text-caption text-ink-secondary">
                         <span>Contacto: <a href={`mailto:${contacto}`} className={`${link} wrap-anywhere`}>{contacto}</a></span>
