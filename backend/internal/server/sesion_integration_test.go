@@ -213,7 +213,7 @@ func TestSesion_RegisterYGoogleAbrenSesion(t *testing.T) {
 
 	email, password := credenciales()
 	rec := c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password, "client": "mobile", "remember_me": true,
+		"email": email, "username": "tester", "password": password, "client": "mobile", "remember_me": true, "acepta_terminos": true,
 	})
 	if tk := decode[httpapi.AuthResponse](t, rec).RefreshToken; tk == nil || *tk == "" {
 		t.Error("register móvil: sin refresh_token en el body")
