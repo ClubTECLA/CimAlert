@@ -182,24 +182,27 @@ func TestBorrarCuenta_NoCiudadano(t *testing.T) {
 }
 
 // TestBorrarCuenta_MultimediaCaido comprueba que, si multimedia no responde,
-// no se toca nada y el usuario puede reintentar.
+// la cuenta se elimina igualmente y la ruta queda en la cola para mantenimiento.
 func TestBorrarCuenta_MultimediaCaido(t *testing.T) {
 	c := newTestClient(t)
-	email, password := c.loginComoConCredenciales("ciudadano")
+	c.loginComo("ciudadano")
 	r := c.crearReporte()
 	if rec := c.subir(r.Id.String(), "file", jpegRuidoso(t, 64, 64)); rec.Code != http.StatusCreated {
 		t.Fatalf("subiendo la foto: status = %d; body: %s", rec.Code, rec.Body)
 	}
 
 	c.multimedia.errBorrar = fmt.Errorf("%w: caído", almacenpkg.ErrNoDisponible)
-	c.expect(http.StatusServiceUnavailable, http.MethodDelete, "/v1/auth/me", nil)
-
-	// La cuenta sigue ahí, con sus datos.
-	c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil)
-	c.reloginar(email, password)
-
-	// Al volver multimedia, el reintento funciona.
-	c.multimedia.errBorrar = nil
 	c.expect(http.StatusNoContent, http.MethodDelete, "/v1/auth/me", nil)
+
+	// La cuenta ya no existe aunque multimedia haya fallado. El borrado físico
+	// queda pendiente en la cola persistente para que mantenimiento lo reintente.
 	c.expect(http.StatusUnauthorized, http.MethodGet, "/v1/auth/me", nil)
+
+	wantPath := "reportes/" + r.Id.String() + "/falso1.jpg"
+	if !slices.Equal(c.multimedia.intentosBorrar, []string{wantPath}) {
+		t.Errorf("intentos de borrado = %v, quería [%s]", c.multimedia.intentosBorrar, wantPath)
+	}
+	if len(c.multimedia.borrados) != 0 {
+		t.Errorf("borrados exitosos = %v, quería ninguno mientras multimedia está caída", c.multimedia.borrados)
+	}
 }

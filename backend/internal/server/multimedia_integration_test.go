@@ -24,10 +24,12 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 )
 
-// multimediaFalso hace de servicio multimedia: guarda lo que recibe y anota lo que se borra.
+// multimediaFalso hace de servicio multimedia: guarda lo que recibe y separa
+// los intentos de borrado de los borrados que terminaron correctamente.
 type multimediaFalso struct {
-	subidas  []archivoSubido
-	borrados []string
+	subidas        []archivoSubido
+	intentosBorrar []string
+	borrados       []string
 
 	subirErr  error
 	errBorrar error
@@ -53,8 +55,13 @@ func (m *multimediaFalso) Subir(_ context.Context, carpeta, extension string, ar
 }
 
 func (m *multimediaFalso) Borrar(_ context.Context, path string) error {
+	m.intentosBorrar = append(m.intentosBorrar, path)
+	if m.errBorrar != nil {
+		return m.errBorrar
+	}
+
 	m.borrados = append(m.borrados, path)
-	return m.errBorrar
+	return nil
 }
 
 // subir manda un multipart con el contenido en el campo dado.
@@ -207,8 +214,11 @@ func TestSubirMultimedia_SegundaVezEs409YBorraElArchivo(t *testing.T) {
 		t.Fatalf("status = %d, quería %d; body: %s", rec.Code, http.StatusConflict, rec.Body)
 	}
 	want := "reportes/" + reporte.Id.String() + "/falso2.jpg"
+	if len(c.multimedia.intentosBorrar) != 1 || c.multimedia.intentosBorrar[0] != want {
+		t.Errorf("intentos de borrado = %v, quería [%q]", c.multimedia.intentosBorrar, want)
+	}
 	if len(c.multimedia.borrados) != 1 || c.multimedia.borrados[0] != want {
-		t.Errorf("borrados = %v, quería [%q] (el segundo archivo, que no se registró)", c.multimedia.borrados, want)
+		t.Errorf("borrados exitosos = %v, quería [%q] (el segundo archivo, que no se registró)", c.multimedia.borrados, want)
 	}
 
 	rec = c.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporte.Id.String(), nil)
