@@ -36,8 +36,9 @@ type authStore interface {
 	GetDefaultRole(ctx context.Context) (sqlc.Role, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (sqlc.GetUserWithRolByIDRow, error)
 	LoginGoogleTx(ctx context.Context, p GoogleLoginParams) (GoogleLoginResult, error)
-	ListMultimediaPathsByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
-	DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) error
+	DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]string, error)
+	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
+	DeleteArchivoPorBorrar(ctx context.Context, path string) error
 
 	CreateSesion(ctx context.Context, arg sqlc.CreateSesionParams) error
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (sqlc.RefreshToken, error)
@@ -180,36 +181,47 @@ func (s *Auth) Login(ctx context.Context, email, password string, rememberMe boo
 
 // DeleteUser borra la cuenta del usuario y sus archivos.
 func (s *Auth) DeleteUser(ctx context.Context, id uuid.UUID) error {
-	row, err := s.store.GetUserWithRolByID(ctx, id)
+	paths, err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{UserID: id, RolCiudadanoID: s.defaultRoleID})
 	if err != nil {
 		if db.IsNotFound(err) {
 			return ErrUserNotFound
 		}
 		return err
 	}
-	// Antes de tocar archivos; DeleteUserTx lo vuelve a comprobar bajo bloqueo.
-	if row.RolID != s.defaultRoleID {
-		return ErrBorrarCuentaNoPermitido
-	}
+	// La cuenta ya no existe y los archivos están en cola: lo que falle aquí
+	// lo reintenta LimpiarArchivosPendientes.
+	s.borrarArchivos(ctx, paths)
+	return nil
+}
 
-	paths, err := s.store.ListMultimediaPathsByUserID(ctx, id)
-	if err != nil {
-		return err
+// borrarArchivos intenta borrar de multimedia cada ruta y la saca de la cola
+// si lo logra. Se detiene en el primer fallo para no esperar un timeout por archivo.
+func (s *Auth) borrarArchivos(ctx context.Context, paths []string) {
+	if s.archivos == nil || len(paths) == 0 {
+		return
 	}
-	// Archivos primero: el borrado es idempotente. Si multimedia está caído
-	// (almacen.ErrNoDisponible → 503) no se toca nada y el usuario reintenta.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+
 	for _, p := range paths {
 		if err := s.archivos.Borrar(ctx, p); err != nil {
-			return err
+			slog.Warn("archivo pendiente de borrar", "path", p, "err", err)
+			return
+		}
+		if err := s.store.DeleteArchivoPorBorrar(ctx, p); err != nil {
+			slog.Warn("no se pudo sacar de la cola", "path", p, "err", err)
+			return
 		}
 	}
+}
 
-	if err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{UserID: id, RolCiudadanoID: s.defaultRoleID}); err != nil {
-		if db.IsNotFound(err) {
-			return ErrUserNotFound
-		}
+// LimpiarArchivosPendientes reintenta lo que quedó en cola; lo llama el mantenimiento.
+func (s *Auth) LimpiarArchivosPendientes(ctx context.Context) error {
+	paths, err := s.store.ListArchivosPorBorrar(ctx, 500)
+	if err != nil {
 		return err
 	}
+	s.borrarArchivos(ctx, paths)
 	return nil
 }
 

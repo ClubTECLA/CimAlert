@@ -325,8 +325,9 @@ func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.
 // multimedia, etiquetas, ubicaciones, vínculos con reportes y sesiones). Los
 // reportes se conservan. Devuelve las rutas de sus archivos para que el
 // servicio los borre del disco una vez confirmada la transacción.
-func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) error {
-	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]string, error) {
+	var paths []string
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		u, err := q.GetUserRolForUpdate(ctx, arg.UserID)
 		if err != nil {
 			return err // pgx.ErrNoRows: el servicio lo traduce a ErrUserNotFound
@@ -336,6 +337,9 @@ func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) error 
 		}
 
 		if err := historial.Registrar(ctx, q, arg.UserID, "usuario.borrar", "usuario", arg.UserID.String(), nil); err != nil {
+			return err
+		}
+		if paths, err = q.EnqueueArchivosPorBorrarByUserID(ctx, arg.UserID); err != nil {
 			return err
 		}
 		if err := q.DeleteComentariosByUserID(ctx, arg.UserID); err != nil {
@@ -360,4 +364,9 @@ func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) error 
 		_, err = q.DeleteUserByID(ctx, arg.UserID)
 		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	return paths, nil
 }
