@@ -59,6 +59,7 @@ type Querier interface {
 	CreateTipoCentro(ctx context.Context, nombre string) (TiposCentro, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserReporte(ctx context.Context, arg CreateUserReporteParams) (UsersReport, error)
+	DeleteArchivoPorBorrar(ctx context.Context, path string) error
 	DeleteComentariosByUserID(ctx context.Context, userID uuid.UUID) error
 	// Borra los reportes del archivo en una sola sentencia; su location,
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
@@ -84,6 +85,8 @@ type Querier interface {
 	// Ahora sí hace falta: ya no se borran los reportes, así que esta fila
 	// no se va por cascade.
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
+	// Se llama antes de borrar las filas de multimedia del usuario.
+	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
@@ -118,6 +121,7 @@ type Querier interface {
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (GetUserWithRolByIDRow, error)
 	ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error)
+	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
 	// Catálogo para reconocer la categoría de cada fila al importar un dataset.
 	ListCategoriasCatalogo(ctx context.Context) ([]ListCategoriasCatalogoRow, error)
 	// Las consultas del riesgo leen la vista reporte_historico_peso (migración
@@ -157,8 +161,6 @@ type Querier interface {
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]Incidente, error)
 	ListLocationsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Location, error)
 	ListMultimediaByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Multimedia, error)
-	// Solo los archivos del propio usuario; se consulta antes de borrar las filas.
-	ListMultimediaPathsByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Rutas de las filas creadas desde (incluido) hasta (no incluido).
 	ListMultimediaPathsCreadas(ctx context.Context, arg ListMultimediaPathsCreadasParams) ([]string, error)
 	// De las rutas dadas, las que tienen fila en multimedia.

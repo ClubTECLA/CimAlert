@@ -272,10 +272,6 @@ SET rol_id = sqlc.arg(rol_id), updated_at = now()
 WHERE id = sqlc.arg(id)
 RETURNING id, email, username, rol_id;
 
--- name: ListMultimediaPathsByUserID :many
--- Solo los archivos del propio usuario; se consulta antes de borrar las filas.
-SELECT path FROM multimedia WHERE user_id = $1;
-
 -- name: DeleteComentariosByUserID :exec
 DELETE FROM comentarios WHERE user_id = $1;
 
@@ -298,3 +294,16 @@ UPDATE historial SET actor_id = NULL WHERE actor_id = sqlc.arg(actor_id)::uuid;
 
 -- name: DeleteUserByID :execrows
 DELETE FROM users WHERE id = $1;
+
+-- name: EnqueueArchivosPorBorrarByUserID :many
+-- Se llama antes de borrar las filas de multimedia del usuario.
+INSERT INTO archivos_por_borrar (path)
+SELECT path FROM multimedia WHERE user_id = $1
+ON CONFLICT (path) DO NOTHING
+RETURNING path;
+
+-- name: ListArchivosPorBorrar :many
+SELECT path FROM archivos_por_borrar ORDER BY creado_en LIMIT $1;
+
+-- name: DeleteArchivoPorBorrar :exec
+DELETE FROM archivos_por_borrar WHERE path = $1;

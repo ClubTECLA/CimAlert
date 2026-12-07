@@ -201,6 +201,15 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteArchivoPorBorrar = `-- name: DeleteArchivoPorBorrar :exec
+DELETE FROM archivos_por_borrar WHERE path = $1
+`
+
+func (q *Queries) DeleteArchivoPorBorrar(ctx context.Context, path string) error {
+	_, err := q.db.Exec(ctx, deleteArchivoPorBorrar, path)
+	return err
+}
+
 const deleteComentariosByUserID = `-- name: DeleteComentariosByUserID :exec
 DELETE FROM comentarios WHERE user_id = $1
 `
@@ -285,6 +294,34 @@ DELETE FROM users_reports WHERE user_id = $1
 func (q *Queries) DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteUsersReportsByUserID, userID)
 	return err
+}
+
+const enqueueArchivosPorBorrarByUserID = `-- name: EnqueueArchivosPorBorrarByUserID :many
+INSERT INTO archivos_por_borrar (path)
+SELECT path FROM multimedia WHERE user_id = $1
+ON CONFLICT (path) DO NOTHING
+RETURNING path
+`
+
+// Se llama antes de borrar las filas de multimedia del usuario.
+func (q *Queries) EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, enqueueArchivosPorBorrarByUserID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getActiveResetByTokenHash = `-- name: GetActiveResetByTokenHash :one
@@ -646,13 +683,12 @@ func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 	return items, nil
 }
 
-const listMultimediaPathsByUserID = `-- name: ListMultimediaPathsByUserID :many
-SELECT path FROM multimedia WHERE user_id = $1
+const listArchivosPorBorrar = `-- name: ListArchivosPorBorrar :many
+SELECT path FROM archivos_por_borrar ORDER BY creado_en LIMIT $1
 `
 
-// Solo los archivos del propio usuario; se consulta antes de borrar las filas.
-func (q *Queries) ListMultimediaPathsByUserID(ctx context.Context, userID uuid.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, listMultimediaPathsByUserID, userID)
+func (q *Queries) ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error) {
+	rows, err := q.db.Query(ctx, listArchivosPorBorrar, limit)
 	if err != nil {
 		return nil, err
 	}
