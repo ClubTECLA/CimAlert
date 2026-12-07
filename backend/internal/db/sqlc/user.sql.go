@@ -29,6 +29,15 @@ func (q *Queries) AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, 
 	return attempts, err
 }
 
+const anonymizeHistorialByActorID = `-- name: AnonymizeHistorialByActorID :exec
+UPDATE historial SET actor_id = NULL WHERE actor_id = $1::uuid
+`
+
+func (q *Queries) AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, anonymizeHistorialByActorID, actorID)
+	return err
+}
+
 const cancelPINByUserID = `-- name: CancelPINByUserID :exec
 UPDATE
     recovery_pins
@@ -192,6 +201,33 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteArchivoPorBorrar = `-- name: DeleteArchivoPorBorrar :exec
+DELETE FROM archivos_por_borrar WHERE path = $1
+`
+
+func (q *Queries) DeleteArchivoPorBorrar(ctx context.Context, path string) error {
+	_, err := q.db.Exec(ctx, deleteArchivoPorBorrar, path)
+	return err
+}
+
+const deleteComentariosByUserID = `-- name: DeleteComentariosByUserID :exec
+DELETE FROM comentarios WHERE user_id = $1
+`
+
+func (q *Queries) DeleteComentariosByUserID(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteComentariosByUserID, userID)
+	return err
+}
+
+const deleteIncidenteTagsByUserID = `-- name: DeleteIncidenteTagsByUserID :exec
+DELETE FROM incidente_tags WHERE added_by = $1
+`
+
+func (q *Queries) DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteIncidenteTagsByUserID, addedBy)
+	return err
+}
+
 const deleteLocalAuthProviderByUserID = `-- name: DeleteLocalAuthProviderByUserID :exec
 DELETE FROM
     auth_providers
@@ -202,6 +238,24 @@ WHERE
 
 func (q *Queries) DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteLocalAuthProviderByUserID, userID)
+	return err
+}
+
+const deleteLocationsByUserID = `-- name: DeleteLocationsByUserID :exec
+DELETE FROM location WHERE user_id = $1
+`
+
+func (q *Queries) DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteLocationsByUserID, userID)
+	return err
+}
+
+const deleteMultimediaByUserID = `-- name: DeleteMultimediaByUserID :exec
+DELETE FROM multimedia WHERE user_id = $1
+`
+
+func (q *Queries) DeleteMultimediaByUserID(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteMultimediaByUserID, userID)
 	return err
 }
 
@@ -217,6 +271,57 @@ WHERE
 func (q *Queries) DeleteUsedOrExpiredPINByUserID(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteUsedOrExpiredPINByUserID, userID)
 	return err
+}
+
+const deleteUserByID = `-- name: DeleteUserByID :execrows
+DELETE FROM users WHERE id = $1
+`
+
+func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserByID, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUsersReportsByUserID = `-- name: DeleteUsersReportsByUserID :exec
+DELETE FROM users_reports WHERE user_id = $1
+`
+
+// Ahora sí hace falta: ya no se borran los reportes, así que esta fila
+// no se va por cascade.
+func (q *Queries) DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUsersReportsByUserID, userID)
+	return err
+}
+
+const enqueueArchivosPorBorrarByUserID = `-- name: EnqueueArchivosPorBorrarByUserID :many
+INSERT INTO archivos_por_borrar (path)
+SELECT path FROM multimedia WHERE user_id = $1
+ON CONFLICT (path) DO NOTHING
+RETURNING path
+`
+
+// Se llama antes de borrar las filas de multimedia del usuario.
+func (q *Queries) EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, enqueueArchivosPorBorrarByUserID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getActiveResetByTokenHash = `-- name: GetActiveResetByTokenHash :one
@@ -571,6 +676,30 @@ func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArchivosPorBorrar = `-- name: ListArchivosPorBorrar :many
+SELECT path FROM archivos_por_borrar ORDER BY creado_en LIMIT $1
+`
+
+func (q *Queries) ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error) {
+	rows, err := q.db.Query(ctx, listArchivosPorBorrar, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

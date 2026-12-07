@@ -28,6 +28,39 @@ const multimediaTimeout = 30 * time.Second
 // googleTimeout es lo que se espera a que Google entregue sus claves.
 const googleTimeout = 5 * time.Second
 
+const intervaloReintentoArchivos = time.Hour
+
+func iniciarReintentosArchivosPendientes(ctx context.Context, auth *usuario.Auth) {
+	ejecutar := func() {
+		intentoCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+
+		if err := auth.LimpiarArchivosPendientes(intentoCtx); err != nil {
+			slog.ErrorContext(
+				intentoCtx,
+				"error al limpiar archivos multimedia pendientes",
+				"error", err,
+			)
+		}
+	}
+
+	ejecutar()
+
+	ticker := time.NewTicker(intervaloReintentoArchivos)
+	go func() {
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				ejecutar()
+			}
+		}
+	}()
+}
+
 // New arma los servicios de producción sobre pool y devuelve el router con
 // el que se sirven. Es la única pieza que conoce a todas las funcionalidades.
 func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engine, error) {
@@ -37,7 +70,11 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		return nil, err
 	}
 
-	var authOpts []usuario.AuthOption
+	// Un solo cliente de multimedia: multimedia sube y borra archivos, y
+	// reporte borra los de un reporte eliminado.
+	archivos := almacen.NewCliente(cfg.MultimediaURL, multimediaTimeout)
+
+	authOpts := []usuario.AuthOption{usuario.WithArchivos(archivos)}
 	if len(cfg.GoogleClientIDs) > 0 {
 		v := googleid.New(cfg.GoogleClientIDs, &http.Client{Timeout: googleTimeout}, googleid.CertsURL)
 		authOpts = append(authOpts, usuario.WithGoogle(v, mailer))
@@ -50,11 +87,8 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 	if err != nil {
 		return nil, err
 	}
+	iniciarReintentosArchivosPendientes(ctx, auth)
 	rec := usuario.NewRecuperacion(usuarios, mailer, []byte(cfg.RecoverySecret))
-
-	// Un solo cliente de multimedia: multimedia sube y borra archivos, y
-	// reporte borra los de un reporte eliminado.
-	archivos := almacen.NewCliente(cfg.MultimediaURL, multimediaTimeout)
 
 	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono)
 	centros := centro.NewService(centro.NewStore(pool))

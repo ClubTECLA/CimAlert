@@ -106,6 +106,11 @@ type Accione struct {
 	Nombre string `json:"nombre"`
 }
 
+type ArchivosPorBorrar struct {
+	Path     string    `json:"path"`
+	CreadoEn time.Time `json:"creado_en"`
+}
+
 type AuthProvider struct {
 	ID         uuid.UUID `json:"id"`
 	UserID     uuid.UUID `json:"user_id"`
