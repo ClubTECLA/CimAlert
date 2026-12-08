@@ -3,20 +3,24 @@ import { Alert } from 'react-native';
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL;
 
-export const abrirTerminos = async () => {
-  if(!WEB_URL) {
-    Alert.alert('No disponible', 'No se pudo abrir los Terminos de servicio');
+const abrirDocumento = async (ruta: string, nombre: string) => {
+  if (!WEB_URL) {
+    Alert.alert('No disponible', `No se pudo abrir ${nombre}.`);
     return;
   }
 
-  await WebBrowser.openBrowserAsync(`${WEB_URL}/terminos`);
-}
-
-export const abrirPrivacidad = async () => {
-  if(!WEB_URL) {
-    Alert.alert('No disponible', 'No se pudo abrir el Aviso de privacidad');
-    return;
+  try {
+    await WebBrowser.openBrowserAsync(`${WEB_URL}${ruta}`);
+  } catch {
+    Alert.alert(
+      'No se pudo abrir el documento',
+      `No fue posible abrir ${nombre}. Comprueba tu conexión e inténtalo nuevamente.`,
+    );
   }
+};
 
-  await WebBrowser.openBrowserAsync(`${WEB_URL}/privacidad`);
-}
+export const abrirTerminos = () =>
+  abrirDocumento('/terminos', 'los Términos de servicio');
+
+export const abrirPrivacidad = () =>
+  abrirDocumento('/privacidad', 'el Aviso de privacidad');

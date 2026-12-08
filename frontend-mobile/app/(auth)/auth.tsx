@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View, Modal } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
 import { Feather } from '@expo/vector-icons';
 import { AuthScreenShell } from '@/components/auth/AuthScreenShell';
 import { AuthTabs, AuthTab } from '@/components/auth/AuthTabs';
@@ -245,32 +244,39 @@ export default function AuthScreen() {
               Para crear tu cuenta con Google necesitas aceptar los
               Terminos de servicio y el Aviso de privacidad de CimAlert.
             </Text>
+            <View style={styles.modalCheckboxRow}>
+              <Pressable
+                style={styles.modalCheckboxRow}
+                onPress={() => setAceptoTerminosGoogle((current) => !current)}
+                accessibilityRole='checkbox'
+                accessibilityLabel="Acepto los Términos de servicio y el Aviso de privacidad"
+                accessibilityState={{ checked: aceptoTerminosGoogle }}
+              >
+                <View
+                  style={[
+                    styles.modalCheckbox,
+                    aceptoTerminosGoogle && styles.modalCheckboxChecked,
+                  ]}
+                >
+                  {aceptoTerminosGoogle && (
+                    <Feather name="check" size={15} color={colors.white} />
+                  )}
+                </View>
+              </Pressable>
 
-            <Pressable
-              style={styles.modalCheckboxRow}
-              onPress={() => setAceptoTerminosGoogle((current) => !current)}
-              accessibilityRole='checkbox'
-              accessibilityState={{ checked: aceptoTerminosGoogle }}
-            >
-              <View
-                style={[
-                  styles.modalCheckbox,
-                  aceptoTerminosGoogle && styles.modalCheckboxChecked,
-                ]}
-              />
+              <View style={styles.modalCheckboxContent}>
+                <Text style={styles.modalCheckboxText}>
+                  He leído y acepto los documentos de CimAlert.
+                </Text>
+                <Pressable onPress={abrirTerminos} accessibilityRole="link">
+                  <Text style={styles.modalLink}>Términos de servicio</Text>
+                </Pressable>
 
-              <Text style={styles.modalCheckboxText}>
-                He leido y acepto los{' '}
-                <Text style={styles.modalLink } onPress={abrirTerminos}>
-                  Terminos de servicio
-                </Text>
-                {' '}y el{' '}
-                <Text style={styles.modalLink} onPress={abrirPrivacidad}>
-                  Aviso de privacidad
-                </Text>
-                {' '}de CimAlert.
-              </Text>
-            </Pressable>
+                <Pressable onPress={abrirPrivacidad} accessibilityRole="link">
+                  <Text style={styles.modalLink}>Aviso de privacidad</Text>
+                </Pressable>
+              </View>
+            </View>
 
             <View style={styles.modalAction}>
               <Pressable
@@ -465,5 +471,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.medium,
     fontSize: 14,
     color: '#FFFFFF',
+  },
+  modalCheckboxControl: {
+    paddingTop: 2,
+  },
+  modalCheckboxContent: {
+    flex: 1,
+    gap: 6,
   },
 });

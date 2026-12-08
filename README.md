@@ -92,7 +92,7 @@ La app móvil **no corre en Docker** — Expo necesita comunicarse directamente 
    docker compose up postgres backend
    ```
 
-2. Crea `frontend-mobile/.env.local` (ignorado por git) con la URL de tu API. **El valor depende de dónde corras la app:**
+2. Crea `frontend-mobile/.env.local` (ignorado por git) con la URL de tu API y la URL sin el prefijo que se utilice. **El valor depende de dónde corras la app:**
 
    | Dónde corres la app | Qué host usar |
    |---|---|
@@ -103,6 +103,7 @@ La app móvil **no corre en Docker** — Expo necesita comunicarse directamente 
    Ejemplo para dispositivo físico:
    ```
    EXPO_PUBLIC_API_URL=http://192.168.1.45:8080/v1
+   EXPO_PUBLIC_WEB_URL=http://192.168.1.45:8080/terminos
    ```
 
    > Expo usa el prefijo `EXPO_PUBLIC_` (no `VITE_`) para exponer variables al código del cliente. En el código se leen con `process.env.EXPO_PUBLIC_API_URL`.
