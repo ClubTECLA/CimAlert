@@ -5,7 +5,6 @@ import Input from "@/components/ui/Input";
 import { ListTile, OptionList } from "@/components/ui/OptionsList";
 import UserCard from "@/features/perfil/components/UserCard";
 import { GoShieldCheck } from "react-icons/go";
-import { LuLock, LuSun } from "react-icons/lu";
 import { IoMdNotificationsOutline } from "react-icons/io";
 import { useAuth } from "@/features/sesion/useAuth";
 import { FaUserLock } from "react-icons/fa6";
@@ -31,6 +30,12 @@ import {
     type ProfileForm,
 } from "@/features/perfil/profileDraft";
 import type { SessionUser } from "@/types/api-types";
+import {
+    LuLock,
+    LuSun,
+    LuFileText,
+    LuExternalLink,
+} from "react-icons/lu";
 
 type ProfileViewProps = {
     user: SessionUser;
@@ -220,6 +225,22 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 preferences={draft.area}
                 onPreferencesChange={(area) => setDraft((prev) => ({ ...prev, area }))}
             />
+            <OptionList format="col" title="Información legal">
+                <ListTile
+                    tileName="Términos y Condiciones"
+                    tileDescription="Consulta los términos de uso de la plataforma"
+                    icon={<LuFileText />}
+                    rightIcon={<LuExternalLink />}
+                    href="/terminos"
+                />
+                <ListTile
+                    tileName="Aviso de Privacidad"
+                    tileDescription="Consulta cómo se utilizan y protegen tus datos"
+                    icon={<GoShieldCheck />}
+                    rightIcon={<LuExternalLink />}
+                    href="/privacidad"
+                />
+            </OptionList>
             <RowSection debug={false} arrangementSubsections='toLeft' className="gap-3 mt-5">
                 <Button
                     title="Descartar"

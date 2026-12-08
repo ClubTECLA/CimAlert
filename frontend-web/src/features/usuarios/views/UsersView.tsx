@@ -192,8 +192,7 @@ export default function UserView() {
               {
                 roles:
                   roles
-                    ?.map((role) => role.nombre)
-                    .filter((name) => name !== EXCLUDED_ROLE) ?? null,
+                    ?.map((role) => role.nombre) ?? null,
                 onRoleChanged: (updatedUser) => {
                   if (usersRef.current.some((user) => user.id === updatedUser.id)) {
                     setUsers((currentUsers) =>

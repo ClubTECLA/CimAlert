@@ -9,6 +9,7 @@ import { useEliminarCuenta, useMiPerfil, useMisReportes } from '@/features/perfi
 import { nombreVisible } from '@/features/perfil/nombre';
 import { textoVersion } from '@/features/acercaDe/acercaDe';
 import { Alert } from 'react-native';
+import { abrirPrivacidad, abrirTerminos } from '@/lib/documentosLegales';
 
 export default function Perfil() {
   // Al limpiar la sesión, app/_layout.tsx saca el mapa del historial y vuelve a la Bienvenida.
@@ -68,6 +69,8 @@ export default function Perfil() {
       onAlertas={() => router.push('/(main)/alertas')}
       version={textoVersion(Constants.expoConfig?.version)}
       onAcercaDe={() => router.push('/(main)/acerca-de')}
+      onTerminos={abrirTerminos}
+      onPrivacidad={abrirPrivacidad}
       onCerrarSesion={cerrarSesion}
       onEliminarCuenta={me?.rol_name === 'ciudadano' ? confirmarEliminar : undefined}
     />

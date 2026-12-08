@@ -5,16 +5,43 @@ import { fontFamily } from '@/theme/typography';
 type Props = {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  onPressTerms: () => void;
+  onPressPrivacy: () => void;
 };
 
-export function TermsCheckbox({ checked, onChange }: Props) {
+export function TermsCheckbox({ checked, onChange, onPressTerms, onPressPrivacy }: Props) {
   return (
-    <Pressable style={styles.row} onPress={() => onChange(!checked)} accessibilityRole="checkbox" accessibilityState={{ checked }}>
-      <View style={[styles.box, checked && styles.boxChecked]} />
+    <View style={styles.row}>
+      <Pressable
+        style={styles.checkbox}
+        onPress={() => onChange(!checked)}
+        accessibilityRole='checkbox'
+        accessibilityState={{ checked }}
+        accessibilityLabel='Acepto los documentos legales'
+      >
+        <View style={[styles.box, checked && styles.boxChecked]} />
+      </Pressable>
+
       <Text style={styles.label}>
-        Acepto los Términos de servicio y el Aviso de privacidad de CimAlert.
+        Acepto los{' '}
+        <Text
+          style={styles.link}
+          onPress={onPressTerms}
+          accessibilityRole='link'
+        >
+          Terminos de servicio
+        </Text>
+        {' '}y el{' '}
+        <Text
+          style={styles.link}
+          onPress={onPressPrivacy}
+          accessibilityRole='link'
+        >
+          Aviso de privacidad
+        </Text>
+        {' '}de CimAlert.
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -23,6 +50,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
+  },
+  checkbox: {
+    paddingTop: 2,
   },
   box: {
     width: 22,
@@ -42,5 +72,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.textMuted,
+  },
+  link: {
+    color: colors.primary,
+    textDecorationLine: 'underline',
   },
 });
