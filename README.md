@@ -103,7 +103,7 @@ La app móvil **no corre en Docker** — Expo necesita comunicarse directamente 
    Ejemplo para dispositivo físico:
    ```
    EXPO_PUBLIC_API_URL=http://192.168.1.45:8080/v1
-   EXPO_PUBLIC_WEB_URL=http://192.168.1.45:8080/terminos
+   EXPO_PUBLIC_WEB_URL=http://192.168.1.45:8080
    ```
 
    > Expo usa el prefijo `EXPO_PUBLIC_` (no `VITE_`) para exponer variables al código del cliente. En el código se leen con `process.env.EXPO_PUBLIC_API_URL`.
