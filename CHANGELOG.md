@@ -1,15 +1,27 @@
 # Changelog
 
-## [1.0.3] - 2026
+## [1.0.3] - 2026-12-04
 ### Versión en progreso
 
 ### Agregado
-- Inicio de sesión con google en WebAdmin
-- Remember me para WebAdmin
+- Inicio de sesión con google en WebAdmin y Móvil
+- Remember me para WebAdmin y Móvil
+- Exportar e importar históricos
+- Cambiar de rol a usuarios (Añadir usuarios)
+- Apartado de información de la app (Términos y condiciones, etc)
+- Páginas de frontend de los Términos y Condiciones, y Privacidad.
+- Los usuarios ciudadanos pueden borrar sus cuentas.
+
+### Corregido
+- Se quitaron comentarios y fotos/videos de ajenos (se arreglará en versión futura)
+- Se pueden ver los reportes sin tener que iniciar sesión.
+- Los usuarios que hagan un reporte cercano y parecido a otro ya se les añadirá y se agregará un avistamiento al reporte.
 
 ### Al actualizar
-- **Variables nuevas:** `VITE_GOOGLE_CLIENT_ID`
-
+- **Variables nuevas:** `VITE_GOOGLE_CLIENT_ID` y se añadio un valor nuevo a `GOOGLE_CLIENT_IDS` separado por ; (el id del cliente de ios)
+- **Migraciones:** `004_riesgo_datasets`, `005_terminos_condiciones` y `006_archivos_por_borrar`.
+- **Imágenes:** las seis con el tag `1.0.3`.
+- **Compose:** Las variables de frontend ya vienen dentro de la imagen.
 
 ## [1.0.2] - 2026-11-30
 
