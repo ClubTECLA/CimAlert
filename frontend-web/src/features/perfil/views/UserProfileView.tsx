@@ -229,16 +229,16 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 <ListTile
                     tileName="Términos y Condiciones"
                     tileDescription="Consulta los términos de uso de la plataforma"
-                    onClick={() => window.open("/terminos", "_blank", "noopener,noreferrer")}
                     icon={<LuFileText />}
                     rightIcon={<LuExternalLink />}
+                    href="/terminos"
                 />
                 <ListTile
                     tileName="Aviso de Privacidad"
                     tileDescription="Consulta cómo se utilizan y protegen tus datos"
-                    onClick={() => window.open("/privacidad", "_blank", "noopener,noreferrer")}
                     icon={<GoShieldCheck />}
                     rightIcon={<LuExternalLink />}
+                    href="/privacidad"
                 />
             </OptionList>
             <RowSection debug={false} arrangementSubsections='toLeft' className="gap-3 mt-5">

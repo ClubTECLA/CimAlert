@@ -59,6 +59,8 @@ interface listTileProps {
     onChange?: () => void;
     checked?: boolean;
     disabled?: boolean;
+    href?: string;
+    target?: '_blank' | '_self';
 }
 
 // Fila de una lista de opciones (perfil, notificaciones, ayuda, menú de usuario). Las dos variantes comparten
@@ -76,7 +78,9 @@ export function ListTile(
         onClick, 
         color = 'white',
         checked = false,
-        disabled = false
+        disabled = false,
+        href,
+        target = '_blank'
     } : listTileProps
 ) {
     const tone = colorWrapped[color];
@@ -91,6 +95,33 @@ export function ListTile(
             {tileDescription && <span className={`w-full max-w-xs break-words text-caption ${tone.descriptionStyle}`}>{tileDescription}</span>}
         </span>
     </>;
+
+    if (href) {
+        return (
+            <a
+                href={href}
+                target={target}
+                rel={target === '_self' ? undefined : 'noopener noreferrer'}
+                className={cn(
+                    rowStyle,
+                    "transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand",
+                    disabled && "pointer-events-none cursor-not-allowed opacity-50",
+                )}
+                aria-disabled={disabled}
+            >
+                {content}
+                <span className="flex h-10 shrink-0 items-center gap-2 text-ink-secondary">
+                    {rightIcon ? (
+                        <span className="flex items-center justify-center text-xl" aria-hidden="true">
+                            {rightIcon}
+                        </span>
+                    ) : (
+                        <IoIosArrowForward aria-hidden />
+                    )}
+                </span>
+            </a>
+        );
+    }
 
     if (type === 'checkbox') {
         return (

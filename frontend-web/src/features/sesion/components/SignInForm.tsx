@@ -134,6 +134,7 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
             if (status === 428 && !aceptaTerminos) {
                 setPendingGoogleToken(idToken)
                 setTermsChecked(false)
+                setPrivacyChecked(false)
                 return
             }
             const copy = googleErrorCopy(error)
