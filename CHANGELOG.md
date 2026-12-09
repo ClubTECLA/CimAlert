@@ -1,13 +1,15 @@
 # Changelog
 
-## [1.0.4] - 
-### Versión en progreso
+## [1.0.4] - 2026-12-09
 
 ### Agregado
 - Carpetas de privacidad y terminos para que la información pueda ser accedida por google al momento de la revisión
 
 ### Corregido
 - Se eliminaron PrivacidadPage.tsx y TerminosPage.tsx. Ya no se usan.
+- Se bloquearon o quitaron botones que no tenian funcionalidad.
+- Se cambiaron los términos y condiciones.
+- Se modificó el nginx para que no se guardaran los logs de los request a reportes/cercanos (para no almacenar las posiciones de los usuarios) - Solo se guardan en caso de errores (explicados en el aviso de privacidad)
 
 ## [1.0.3] - 2026-12-04
 
