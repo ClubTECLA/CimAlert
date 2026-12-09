@@ -6,10 +6,6 @@ import MapContainer from '@/features/mapa/MapContainer'
 //page imports
 import AuthPage from '@/features/sesion/views/AuthPage'
 
-//Terminos y condiciones y privacidad
-import TerminosPage from '@/features/legal/TerminosPage'
-import PrivacidadPage from '@/features/legal/PrivacidadPage'
-
 function App() {
 
   return (
@@ -17,8 +13,6 @@ function App() {
       <Routes>
         <Route path="/" element={<MapContainer />} />
         <Route path="/auth" element={<AuthPage />} />
-        <Route path="/terminos" element={<TerminosPage />} />
-        <Route path="/privacidad" element={<PrivacidadPage />} />
       </Routes>
     </>
   )

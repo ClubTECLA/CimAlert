@@ -142,12 +142,12 @@ function CategoriesSection({ debug }: subsectionProps) {
               {
                 title: "Etiquetas",
               },
-              {
+/*               {
                 title: "Reportes 30 D",
               },
               {
                 title: "Activa",
-              },
+              }, */
             ]}
           >
             {categories.map((c) => (
@@ -162,14 +162,14 @@ function CategoriesSection({ debug }: subsectionProps) {
                   text={c.nombre}
                 />
                 <SimpleStatistics statistics={c.tags?.length ?? 0} />
-                <SimpleStatistics statistics="N/A" />
+                {/* <SimpleStatistics statistics="N/A" /> */}
                 <TCell className="flex flex-row items-center justify-end p-2">
-                  <Checkbox
+{/*                   <Checkbox
                     id={`${c.id}`}
                     name={c.nombre}
                     checked={c.esta_activo}
                     onChange={(e) => handleChangeIsActive(e)}
-                  />
+                  /> */}
                   <TdButton
                     ariaLabel={`Editar ${c.nombre}`}
                     content={{
@@ -234,10 +234,10 @@ const SideNavItems = {
     icon: <FiLayers />,
     node: <CategoriesSection />,
   },
-  "Roles y permisos": {
+/*   "Roles y permisos": {
     icon: <LuShieldCheck />,
     node: null,
-  },
+  }, */
 };
 
 type nodesName = keyof typeof SideNavItems;

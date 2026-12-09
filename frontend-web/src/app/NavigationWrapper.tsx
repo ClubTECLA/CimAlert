@@ -166,12 +166,12 @@ export default function NavigationWrapper() {
                     </div>
                 </div>
                 <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 max-sm:absolute max-sm:right-1.5 max-sm:top-1.5 sm:gap-2 lg:flex-1/6">
-                    <BellButton
+{/*                     <BellButton
                         className="max-sm:hidden"
                         onClick={() => currentModal === 'Menu de Notificaciones'
                             ? closeModal()
                             : openModal('Menu de Notificaciones')}
-                    />
+                    /> */}
                     <UserProfileWidget
                         className="max-sm:h-11 max-sm:border-0 max-sm:p-0.5 max-sm:shadow-none"
                         onClick={() => openModal('Menu de Usuario')}
