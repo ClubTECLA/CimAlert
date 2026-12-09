@@ -3,6 +3,12 @@
 ## [1.0.4] - 
 ### Versión en progreso
 
+### Agregado
+- Carpetas de privacidad y terminos para que la información pueda ser accedida por google al momento de la revisión
+
+### Corregido
+- Se eliminaron PrivacidadPage.tsx y TerminosPage.tsx. Ya no se usan.
+
 ## [1.0.3] - 2026-12-04
 
 ### Agregado
