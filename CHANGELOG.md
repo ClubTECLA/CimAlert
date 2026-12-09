@@ -1,7 +1,9 @@
 # Changelog
 
-## [1.0.3] - 2026-12-04
+## [1.0.4] - 
 ### Versión en progreso
+
+## [1.0.3] - 2026-12-04
 
 ### Agregado
 - Inicio de sesión con google en WebAdmin y Móvil
