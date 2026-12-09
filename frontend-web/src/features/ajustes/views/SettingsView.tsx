@@ -2,20 +2,19 @@ import { FiLayers } from "react-icons/fi";
 import ColSection from "@/components/layout/ColSection";
 import RowSection from "@/components/layout/RowSection";
 import { SideNav, SideNavItem } from "@/components/ui/SideNav";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { LuShieldCheck } from "react-icons/lu";
+import { useEffect, useRef, useState } from "react"; // Agregar type ChangeEvent para codigo comentado
+/* import { LuShieldCheck } from "react-icons/lu"; */
 import SubsectionTitle from "@/components/ui/SubsectionTitle";
 import Button from "@/components/ui/Button";
 import { BiPlus } from "react-icons/bi";
 import {
-  Checkbox,
   SimpleStatistics,
   SimpleText,
   Table,
   TdButton,
   TCell,
   TRow,
-} from "@/components/ui/Tables";
+} from "@/components/ui/Tables"; //Importar Checkbox para codigo comentado
 import { GoPencil } from "react-icons/go";
 import type { ApiIncidente } from "@/types/api-types";
 import CategoryForm from "@/features/categorias/components/CategoryForm";
@@ -89,17 +88,17 @@ function CategoriesSection({ debug }: subsectionProps) {
     };
   }, [categoryReloadGeneration, showMessage]);
 
-  const handleChangeIsActive = (e: ChangeEvent<HTMLInputElement>) => {
+/*   const handleChangeIsActive = (e: ChangeEvent<HTMLInputElement>) => {
     setCategories((prev) =>
       prev.map((c) =>
         c.id.toString() === e.target.id
           ? { ...c, esta_activo: e.target.checked }
           : c,
       ),
-    );
+    ); 
 
     //change esta_activo in db(send complete incident)
-  };
+  }; */
 
   return (
     <ColSection

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react"; // Agregar type ChangeEvent para codigo comentado
 import { FiHelpCircle, FiMoon } from "react-icons/fi";
 import ColSection from "@/components/layout/ColSection";
-import Input from "@/components/ui/Input";
+/* import Input from "@/components/ui/Input"; */
 import { ListTile, OptionList } from "@/components/ui/OptionsList";
 import UserCard from "@/features/perfil/components/UserCard";
 import { GoShieldCheck } from "react-icons/go";
@@ -15,7 +15,7 @@ import { GrMapLocation } from "react-icons/gr";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import useModals from "@/panels/useModals";
-import AreaFilterPreferences from "@/features/areas/views/AreaFilterPreferences";
+/* import AreaFilterPreferences from "@/features/areas/views/AreaFilterPreferences"; */
 import { normalizeAreaPreferences } from "@/features/areas/areaPreferences";
 import {
     AREA_FILTER_STORAGE_KEY,
@@ -96,10 +96,10 @@ function ProfilePanel({ user }: ProfileViewProps) {
         }
     };
 
-    const handleChangeForm = (event: ChangeEvent<HTMLInputElement>) => {
+/*     const handleChangeForm = (event: ChangeEvent<HTMLInputElement>) => {
         const field = event.target.name as keyof ProfileForm;
         setDraft((prev) => ({ ...prev, form: { ...prev.form, [field]: event.target.value } }));
-    };
+    }; */
 
     const handleSave = () => {
         const savedDraft = { ...draft, area: normalizeAreaPreferences(draft.area) };

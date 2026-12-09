@@ -1,6 +1,5 @@
 import { useRouter } from '@/lib/useRouter';
-import BellButton from '@/features/notificaciones/components/BellButton';
-import NavBar from "./NavBar";
+/* import BellButton from '@/features/notificaciones/components/BellButton';*/import NavBar from "./NavBar";
 import SearchBar from './SearchBar';
 import UserProfileWidget from "@/features/perfil/components/UserProfileWidget";
 import useModals from '@/panels/useModals';
@@ -20,7 +19,7 @@ const PAGES_WITHOUT_HEADER = ["/auth", "/terminos", "/privacidad"];
 export default function NavigationWrapper() {
     const [ generalPreferences ] = useLocalStorage('Preferencias generales');
     const [ searchStorage, setSearchStorage ] = useLocalStorage('Almacenamiento de Busqueda');
-    const { openModal, closeModal, currentModal} = useModals()
+    const { openModal } = useModals() // closeModal, currentModal ponerlos para el codigo comentado
     const { currentPanelView, openPanel } = useCommonPanel();
     const { pathname } = useRouter();
     const { search, editAddress, cancelSearch, address, locationFlightVersion } = useLocationPicker();
