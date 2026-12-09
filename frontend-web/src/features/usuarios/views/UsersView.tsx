@@ -253,9 +253,9 @@ export default function UserView() {
               {
                 title: "Reportes",
               },
-              {
+/*               {
                 title: "",
-              },
+              }, */
             ]}
             format="col"
           >
@@ -277,6 +277,8 @@ export default function UserView() {
                       statistics={String(user.reportes_count)}
                     />
                   </TCell>
+                  {/**
+                   * 
                   {getUserKey(user.username, user.email) !== userOptionsOpen ? (
                     <TCell className="flex items-center justify-center w-full">
                       <TdButton
@@ -307,6 +309,7 @@ export default function UserView() {
                       />
                     </TCell>
                   )}
+                   */}
                 </TRow>
               ))}
           </Table>

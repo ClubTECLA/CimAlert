@@ -30,6 +30,7 @@ import {
     type ProfileForm,
 } from "@/features/perfil/profileDraft";
 import type { SessionUser } from "@/types/api-types";
+import { roleLabel } from '../../../lib/roles';
 import {
     LuLock,
     LuSun,
@@ -115,7 +116,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
             return;
         }
         setDraft(savedDraft);
-        showMessage("Preferencias guardadas. Nombre y correo no se pueden guardar todavía.", { type: "float", color: "green", title: "Mi perfil" });
+        showMessage("Preferencias guardadas.", { type: "float", color: "green", title: "Mi perfil" });
     };
 
     /** Sale del panel solo si no hay cambios; si los hay, ofrece descartarlos desde el modal. */
@@ -144,7 +145,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
         <ColSection
             arrangementSubsections="toDown"
             title="Mi perfil"
-            subtitle="Cuenta institucional - Proteccion Civil"
+            subtitle={roleLabel(user.rol_name)}
             className="pb-10 overflow-y-auto px-2"
             onClose={closePanel}
             onBack={backView}
@@ -156,6 +157,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 rolName={user.rol_name}
                 bg_color='blue'
             />
+            {/*
             <Input
                 format="col"
                 label="Nombre visible"
@@ -172,6 +174,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 onChange={handleChangeForm}
                 name="email"
             />
+            */}
             <OptionList format="col" title="Seguridad">
                 <ListTile
                     tileName="Cambiar contraseña"
@@ -187,6 +190,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                     checked={draft.security.two_steps_verification}
                     onChange={() => handleChangeCheckboxPreferences("two_steps_verification", !draft.security.two_steps_verification)}
                     icon={<GoShieldCheck />}
+                    disabled={true}
                 />
             </OptionList>
             <OptionList format="col" title="Preferencias">
@@ -219,12 +223,15 @@ function ProfilePanel({ user }: ProfileViewProps) {
                     tileDescription="Respuestas rapidas para el equipo"
                     onClick={() => openPanel('Ayudas y guias')}
                     icon={<FiHelpCircle />}
+                    disabled={true}
                 />
             </OptionList>
+            {/* 
             <AreaFilterPreferences
                 preferences={draft.area}
                 onPreferencesChange={(area) => setDraft((prev) => ({ ...prev, area }))}
             />
+            */}
             <OptionList format="col" title="Información legal">
                 <ListTile
                     tileName="Términos y Condiciones"
