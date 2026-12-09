@@ -32,14 +32,6 @@
         }
       ],
       [
-        "expo-image-picker",
-        {
-          "cameraPermission": "CimAlert usa la cámara para que tomes una foto del incidente que reportas.",
-          "photosPermission": "CimAlert accede a tus fotos para que adjuntes una imagen del incidente que reportas.",
-          "microphonePermission": false
-        }
-      ],
-      [
         "expo-location",
         {
           "locationWhenInUsePermission": "CimAlert usa tu ubicación para ubicar el incidente que reportas.",
