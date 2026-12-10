@@ -132,7 +132,7 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
 
     // Tiempo real por SSE: al llegar un evento del backend (reporte creado, eliminado,
     // actualizado o cambio de estado) se recarga la lista y el mapa.
-    useReportesSSE(() => void refresh());
+    useReportesSSE(() => void refresh(), isAuthenticated);
 
     // Carga al iniciar sesión, consulta periódica solo con la pestaña visible, y recarga al volver a ella.
     useEffect(() => {

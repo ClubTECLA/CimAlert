@@ -277,8 +277,48 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 	// EventSource no soporta headers Authorization, así que el JWT viaja por
 	// query param ?token=<jwt>. nginx no necesita configuración especial
 	// (no es WebSocket), solo respetar X-Accel-Buffering: no del handler.
+
 	if cfg.realtime != nil {
-		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, jwtSecret))
+		tickets := realtime.NewTicketManager()
+
+		// Middleware para que Auth reconozca esta ruta como protegida.
+		// Las rutas generadas por OpenAPI normalmente reciben esta clave
+		// automáticamente; esta ruta está registrada directamente en Gin.
+		authScopes := string(httpapi.BearerAuthScopes)
+
+		r.POST("/v1/reportes/stream-ticket",
+			func(c *gin.Context) {
+				c.Set(authScopes, []string{})
+				c.Next()
+			},
+			middleware.Auth(jwtSecret, authScopes, estadoDe),
+			middleware.RequireRole(authScopes),
+			func(c *gin.Context) {
+				userID, ok := middleware.UserIDFromContext(c.Request.Context())
+				if !ok {
+					c.JSON(http.StatusUnauthorized, gin.H{
+						"message": "usuario no autenticado",
+					})
+					return
+				}
+
+				ticket, err := tickets.Crear(userID)
+				if err != nil {
+					slog.Error("error generando ticket SSE", "error", err)
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"message": "no se pudo generar el ticket",
+					})
+					return
+				}
+
+				c.JSON(http.StatusOK, gin.H{
+					"ticket": ticket,
+				})
+			},
+		)
+
+		// Endpoint SSE: autentica mediante un ticket temporal de un solo uso.
+		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, tickets))
 	}
 
 	return r

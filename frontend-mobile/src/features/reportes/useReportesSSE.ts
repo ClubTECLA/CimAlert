@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionStore } from "@/lib/session";
@@ -7,9 +8,8 @@ import { reportesKeys, detalleKeys } from "./hooks";
 import { detalleApiKey } from "./claves";
 
 /**
- * Se conecta al stream SSE de reportes del backend y, al recibir un evento,
- * invalida las consultas de React Query de la lista y del detalle afectado
- * para que el mapa y las pantallas se actualicen sin necesidad de recargar.
+ * Se conecta al stream SSE de reportes mediante tickets temporales.
+ * Al recibir un evento, invalida las consultas de la lista y del detalle afectado.
  *
  * Solo se conecta cuando hay una sesión de usuario activa (no invitado).
  */
@@ -20,17 +20,30 @@ export function useReportesSSE() {
 
   const conectar = useCallback(() => {
     if (!token || modo !== "usuario") return;
+
+    const apiBase = env.apiUrl.replace(/\/+$/, "");
+
     const cliente = new SSEClient(
-      `${env.apiUrl.replace(/\/+$/, "")}/reportes/stream?token=${encodeURIComponent(token)}`,
+      `${apiBase}/reportes/stream-ticket`,
+      `${apiBase}/reportes/stream`,
+      () => token,
       (evt) => {
         queryClient.invalidateQueries({ queryKey: reportesKeys.all });
+
         if (evt.reporte_id) {
-          queryClient.invalidateQueries({ queryKey: detalleApiKey(evt.reporte_id) });
-          queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(evt.reporte_id) });
+          queryClient.invalidateQueries({
+            queryKey: detalleApiKey(evt.reporte_id),
+          });
+
+          queryClient.invalidateQueries({
+            queryKey: detalleKeys.reporte(evt.reporte_id),
+          });
         }
       },
     );
-    void cliente.conectar();
+
+    cliente.iniciar();
+
     return () => cliente.cerrar();
   }, [token, modo, queryClient]);
 
