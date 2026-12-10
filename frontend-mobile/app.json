@@ -2,6 +2,7 @@
   "expo": {
     "name": "CimAlert",
     "slug": "frontend-mobile",
+    "owner": "cimalert",
     "version": "1.0.0",
     "scheme": "cimalert",
     "orientation": "portrait",
@@ -29,14 +30,6 @@
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.300238206889-henm2sorcb3ga2d4jgljt16ct8l6tdq4"
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "cameraPermission": "CimAlert usa la cámara para que tomes una foto del incidente que reportas.",
-          "photosPermission": "CimAlert accede a tus fotos para que adjuntes una imagen del incidente que reportas.",
-          "microphonePermission": false
         }
       ],
       [
