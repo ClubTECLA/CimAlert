@@ -313,11 +313,12 @@ export default function MainMap() {
     const sinFixMasNuevo = () => fixes === fixesSeguimiento.current;
     try {
       const posicion = await obtenerPosicionActual({
-        // Si la posición salió de la caché, el fix nuevo llega después. El punto azul siempre sigue al fix;
-        // la cámara solo se recentra si cambió de verdad y el usuario no ha movido el mapa mientras tanto.
+        // Si la posición salió de la caché, el fix nuevo llega después y mueve el punto azul, salvo que el
+        // seguimiento ya haya entregado uno más reciente. La cámara solo se recentra si cambió de verdad y el
+        // usuario no ha movido el mapa mientras tanto.
         alRefinar: (fresca) => {
-          if (!vigente()) return;
-          if (sinFixMasNuevo()) setMiPosicion({ lat: fresca.lat, lng: fresca.lng });
+          if (!vigente() || !sinFixMasNuevo()) return;
+          setMiPosicion({ lat: fresca.lat, lng: fresca.lng });
           const previa = posicionMostrada.current;
           if (huboGesto.current || (previa && distanciaMetros(previa, fresca) < REFINAR_MIN_M)) return;
           posicionMostrada.current = { lat: fresca.lat, lng: fresca.lng };
