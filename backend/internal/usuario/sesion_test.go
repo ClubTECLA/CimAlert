@@ -89,7 +89,7 @@ func sesionAbierta(t *testing.T, rememberMe bool) (*Auth, *fakeAuthStore, string
 	if err != nil {
 		t.Fatalf("NewAuth() error = %v", err)
 	}
-	_, tk, err := svc.Register(context.Background(), "ana@example.com", "ana", "s3cretpw", rememberMe)
+	_, tk, err := svc.Register(context.Background(), "ana@example.com", "ana", "s3cretpw", rememberMe, true)
 	if err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}

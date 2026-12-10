@@ -240,7 +240,11 @@ func (s *Store) loginGoogleOnce(ctx context.Context, p GoogleLoginParams) (Googl
 
 // crearConGoogle crea la cuenta sin password y su vínculo con Google.
 func (s *Store) crearConGoogle(ctx context.Context, q *sqlc.Queries, p GoogleLoginParams, res *GoogleLoginResult) error {
-	user, err := q.CreateUser(ctx, sqlc.CreateUserParams{Email: &p.Email, Username: p.Username, RolID: p.DefaultRoleID, PasswordHash: nil})
+	if !p.AceptaTerminos {
+		return ErrTerminosRequeridos
+	}
+	v := VersionTerminos
+	user, err := q.CreateUser(ctx, sqlc.CreateUserParams{Email: &p.Email, Username: p.Username, RolID: p.DefaultRoleID, PasswordHash: nil, TerminosVersion: &v})
 	if err != nil {
 		return err
 	}
@@ -315,4 +319,54 @@ func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.
 		return middleware.AuthState{}, err
 	}
 	return middleware.AuthState{PasswordChangedAt: r.PasswordChangedAt, Rol: r.RolName}, nil
+}
+
+// DeleteUserTx borra la cuenta y todo lo que el usuario aportó (comentarios,
+// multimedia, etiquetas, ubicaciones, vínculos con reportes y sesiones). Los
+// reportes se conservan. Devuelve las rutas de sus archivos para que el
+// servicio los borre del disco una vez confirmada la transacción.
+func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]string, error) {
+	var paths []string
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		u, err := q.GetUserRolForUpdate(ctx, arg.UserID)
+		if err != nil {
+			return err // pgx.ErrNoRows: el servicio lo traduce a ErrUserNotFound
+		}
+		if u.RolID != arg.RolCiudadanoID {
+			return ErrBorrarCuentaNoPermitido
+		}
+
+		if err := historial.Registrar(ctx, q, arg.UserID, "usuario.borrar", "usuario", arg.UserID.String(), nil); err != nil {
+			return err
+		}
+		if paths, err = q.EnqueueArchivosPorBorrarByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteComentariosByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteMultimediaByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteIncidenteTagsByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteLocationsByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteUsersReportsByUserID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		if err := q.AnonymizeHistorialByActorID(ctx, arg.UserID); err != nil {
+			return err
+		}
+		// auth_providers, refresh_tokens, recovery_pins y notificaciones se van por cascade.
+		_, err = q.DeleteUserByID(ctx, arg.UserID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return paths, nil
 }

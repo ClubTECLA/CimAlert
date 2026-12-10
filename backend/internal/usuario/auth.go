@@ -36,6 +36,9 @@ type authStore interface {
 	GetDefaultRole(ctx context.Context) (sqlc.Role, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (sqlc.GetUserWithRolByIDRow, error)
 	LoginGoogleTx(ctx context.Context, p GoogleLoginParams) (GoogleLoginResult, error)
+	DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]string, error)
+	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
+	DeleteArchivoPorBorrar(ctx context.Context, path string) error
 
 	CreateSesion(ctx context.Context, arg sqlc.CreateSesionParams) error
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (sqlc.RefreshToken, error)
@@ -51,6 +54,10 @@ type googleVerifier interface {
 	Verificar(ctx context.Context, raw string) (googleid.Claims, error)
 }
 
+type archivosBorrador interface {
+	Borrar(ctx context.Context, path string) error
+}
+
 type Auth struct {
 	store           authStore
 	secret          []byte
@@ -61,7 +68,8 @@ type Auth struct {
 	// google es nil cuando no hay GOOGLE_CLIENT_IDS: LoginGoogle responde 503.
 	google googleVerifier
 	// mailer manda el aviso de vínculo con Google.
-	mailer Mailer
+	mailer   Mailer
+	archivos archivosBorrador
 }
 
 // AuthOption ajusta NewAuth.
@@ -73,6 +81,11 @@ func WithGoogle(v googleVerifier, m Mailer) AuthOption {
 		a.google = v
 		a.mailer = m
 	}
+}
+
+// WithArchivos habilita el borrado de archivos al eliminar una cuenta.
+func WithArchivos(a archivosBorrador) AuthOption {
+	return func(s *Auth) { s.archivos = a }
 }
 
 // NewAuth resuelve el id del rol "ciudadano" contra la base una sola
@@ -90,7 +103,13 @@ func NewAuth(ctx context.Context, store authStore, secret []byte, ttl time.Durat
 }
 
 // Register crea el usuario con password local y le abre una sesión.
-func (s *Auth) Register(ctx context.Context, email, username, password string, rememberMe bool) (sqlc.User, Tokens, error) {
+func (s *Auth) Register(ctx context.Context, email, username, password string, rememberMe bool, aceptaTerminos bool) (sqlc.User, Tokens, error) {
+	if !aceptaTerminos {
+		return sqlc.User{}, Tokens{}, ErrTerminosNoAceptados
+	}
+
+	version := VersionTerminos
+
 	email = normalizeEmail(email)
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -100,10 +119,11 @@ func (s *Auth) Register(ctx context.Context, email, username, password string, r
 	hashed := string(hash)
 
 	user, err := s.store.CreateUserWithLocalProvider(ctx, sqlc.CreateUserParams{
-		Email:        &email,
-		Username:     username,
-		RolID:        s.defaultRoleID,
-		PasswordHash: &hashed,
+		Email:           &email,
+		Username:        username,
+		RolID:           s.defaultRoleID,
+		PasswordHash:    &hashed,
+		TerminosVersion: &version,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -159,6 +179,52 @@ func (s *Auth) Login(ctx context.Context, email, password string, rememberMe boo
 	return user, t, nil
 }
 
+// DeleteUser borra la cuenta del usuario y sus archivos.
+func (s *Auth) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	paths, err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{UserID: id, RolCiudadanoID: s.defaultRoleID})
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrUserNotFound
+		}
+		return err
+	}
+	// La cuenta ya no existe y los archivos están en cola: lo que falle aquí
+	// lo reintenta LimpiarArchivosPendientes.
+	s.borrarArchivos(ctx, paths)
+	return nil
+}
+
+// borrarArchivos intenta borrar de multimedia cada ruta y la saca de la cola
+// si lo logra. Se detiene en el primer fallo para no esperar un timeout por archivo.
+func (s *Auth) borrarArchivos(ctx context.Context, paths []string) {
+	if s.archivos == nil || len(paths) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+
+	for _, p := range paths {
+		if err := s.archivos.Borrar(ctx, p); err != nil {
+			slog.Warn("archivo pendiente de borrar", "path", p, "err", err)
+			return
+		}
+		if err := s.store.DeleteArchivoPorBorrar(ctx, p); err != nil {
+			slog.Warn("no se pudo sacar de la cola", "path", p, "err", err)
+			return
+		}
+	}
+}
+
+// LimpiarArchivosPendientes reintenta lo que quedó en cola; lo llama el mantenimiento.
+func (s *Auth) LimpiarArchivosPendientes(ctx context.Context) error {
+	paths, err := s.store.ListArchivosPorBorrar(ctx, 500)
+	if err != nil {
+		return err
+	}
+	s.borrarArchivos(ctx, paths)
+	return nil
+}
+
 // razonesGoogle es el campo reason del log de LoginGoogle para cada error.
 var razonesGoogle = []struct {
 	err    error
@@ -186,7 +252,7 @@ func razonGoogle(err error) string {
 // LoginGoogle inicia sesión con un ID token de Google: lo verifica, busca,
 // vincula o crea la cuenta y le abre una sesión. El bool es true si creó la
 // cuenta. Escribe un solo registro de log por llamada.
-func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool) (_ sqlc.User, _ Tokens, _ bool, err error) {
+func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool, aceptaTerminos bool) (_ sqlc.User, _ Tokens, _ bool, err error) {
 	var (
 		claims googleid.Claims
 		res    GoogleLoginResult
@@ -237,6 +303,7 @@ func (s *Auth) LoginGoogle(ctx context.Context, idToken string, rememberMe bool)
 		HD:              claims.HD,
 		DefaultRoleID:   s.defaultRoleID,
 		DefaultRoleName: s.defaultRoleName,
+		AceptaTerminos:  aceptaTerminos,
 	})
 	if err != nil {
 		return sqlc.User{}, Tokens{}, false, err
@@ -271,10 +338,11 @@ func (s *Auth) GetUser(ctx context.Context, id uuid.UUID) (ConRol, error) {
 	}
 
 	return ConRol{
-		ID:       row.ID,
-		Email:    row.Email,
-		Username: row.Username,
-		RolName:  row.RolName,
+		ID:              row.ID,
+		Email:           row.Email,
+		Username:        row.Username,
+		RolName:         row.RolName,
+		TerminosVersion: row.TerminosVersion,
 	}, nil
 }
 

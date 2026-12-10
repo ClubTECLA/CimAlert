@@ -23,6 +23,20 @@ type fakeUserStore struct {
 	cambiarErr  error
 	gotCambiar  CambiarRolTxParams
 	cambiarCall bool
+
+	byID    map[uuid.UUID]sqlc.User // GetUserByID busca aquí por id
+	byIDErr error
+}
+
+func (f *fakeUserStore) GetUserByID(_ context.Context, id uuid.UUID) (sqlc.User, error) {
+	if f.byIDErr != nil {
+		return sqlc.User{}, f.byIDErr
+	}
+	u, ok := f.byID[id]
+	if !ok {
+		return sqlc.User{}, pgx.ErrNoRows
+	}
+	return u, nil
 }
 
 func (f *fakeUserStore) ListAllUsers(context.Context) ([]sqlc.ListAllUsersRow, error) {
@@ -59,7 +73,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		want := sqlc.User{ID: uuid.New(), Username: "foo", Email: &email}
 		st := &fakeUserStore{user: want}
 
-		got, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), "  Foo@X.com ")
+		got, err := NewService(st, "").BuscarUsuarioPorCorreo(t.Context(), "  Foo@X.com ")
 		if err != nil {
 			t.Fatalf("err = %v", err)
 		}
@@ -76,7 +90,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		// comillas; la búsqueda debe usar la misma llave.
 		st := &fakeUserStore{}
 
-		if _, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), ` "John"@X.com `); err != nil {
+		if _, err := NewService(st, "").BuscarUsuarioPorCorreo(t.Context(), ` "John"@X.com `); err != nil {
 			t.Fatalf("err = %v", err)
 		}
 		if want := `"john"@x.com`; st.gotEmail != want {
@@ -87,7 +101,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 	t.Run("sin usuario", func(t *testing.T) {
 		st := &fakeUserStore{err: pgx.ErrNoRows}
 
-		_, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), "nadie@x.com")
+		_, err := NewService(st, "").BuscarUsuarioPorCorreo(t.Context(), "nadie@x.com")
 		if !errors.Is(err, ErrUsuarioNoEncontrado) {
 			t.Errorf("err = %v, quería ErrUsuarioNoEncontrado", err)
 		}
@@ -97,7 +111,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		t.Run("inválido "+in, func(t *testing.T) {
 			st := &fakeUserStore{}
 
-			_, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), in)
+			_, err := NewService(st, "").BuscarUsuarioPorCorreo(t.Context(), in)
 			if !errors.Is(err, ErrEmailInvalido) {
 				t.Errorf("err = %v, quería ErrEmailInvalido", err)
 			}
@@ -111,7 +125,7 @@ func TestService_BuscarUsuarioPorCorreo(t *testing.T) {
 		storeErr := errors.New("conexión perdida")
 		st := &fakeUserStore{err: storeErr}
 
-		_, err := NewService(st).BuscarUsuarioPorCorreo(t.Context(), "foo@x.com")
+		_, err := NewService(st, "").BuscarUsuarioPorCorreo(t.Context(), "foo@x.com")
 		if !errors.Is(err, storeErr) {
 			t.Errorf("err = %v, quería envolver %v", err, storeErr)
 		}
@@ -137,7 +151,7 @@ func TestService_CambiarRol(t *testing.T) {
 			cambiarRow: sqlc.UpdateUserRolRow{ID: objetivo, Username: "ana", RolID: 2},
 		}
 
-		got, err := NewService(st).CambiarRol(t.Context(), actor, objetivo, " ciudadano ")
+		got, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, " ciudadano ")
 		if err != nil {
 			t.Fatalf("CambiarRol() error = %v, want nil", err)
 		}
@@ -153,7 +167,7 @@ func TestService_CambiarRol(t *testing.T) {
 	t.Run("no puede cambiar su propio rol", func(t *testing.T) {
 		st := &fakeUserStore{roles: rolesDePrueba()}
 
-		_, err := NewService(st).CambiarRol(t.Context(), actor, actor, "ciudadano")
+		_, err := NewService(st, "").CambiarRol(t.Context(), actor, actor, "ciudadano")
 		if !errors.Is(err, ErrCambiarRolPropio) {
 			t.Errorf("CambiarRol() error = %v, want ErrCambiarRolPropio", err)
 		}
@@ -165,7 +179,7 @@ func TestService_CambiarRol(t *testing.T) {
 	t.Run("rol inexistente", func(t *testing.T) {
 		st := &fakeUserStore{roles: rolesDePrueba()}
 
-		_, err := NewService(st).CambiarRol(t.Context(), actor, objetivo, "superheroe")
+		_, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, "superheroe")
 		if !errors.Is(err, ErrRolInexistente) {
 			t.Errorf("CambiarRol() error = %v, want ErrRolInexistente", err)
 		}
@@ -177,7 +191,7 @@ func TestService_CambiarRol(t *testing.T) {
 	t.Run("usuario inexistente", func(t *testing.T) {
 		st := &fakeUserStore{roles: rolesDePrueba(), cambiarErr: pgx.ErrNoRows}
 
-		_, err := NewService(st).CambiarRol(t.Context(), actor, objetivo, "ciudadano")
+		_, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, "ciudadano")
 		if !errors.Is(err, ErrUsuarioNoEncontrado) {
 			t.Errorf("CambiarRol() error = %v, want ErrUsuarioNoEncontrado", err)
 		}
@@ -186,7 +200,7 @@ func TestService_CambiarRol(t *testing.T) {
 	t.Run("propaga el último administrador", func(t *testing.T) {
 		st := &fakeUserStore{roles: rolesDePrueba(), cambiarErr: ErrUltimoAdmin}
 
-		_, err := NewService(st).CambiarRol(t.Context(), actor, objetivo, "ciudadano")
+		_, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, "ciudadano")
 		if !errors.Is(err, ErrUltimoAdmin) {
 			t.Errorf("CambiarRol() error = %v, want ErrUltimoAdmin", err)
 		}
@@ -196,9 +210,50 @@ func TestService_CambiarRol(t *testing.T) {
 		boom := errors.New("boom")
 		st := &fakeUserStore{roles: rolesDePrueba(), cambiarErr: boom}
 
-		_, err := NewService(st).CambiarRol(t.Context(), actor, objetivo, "ciudadano")
+		_, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, "ciudadano")
 		if !errors.Is(err, boom) {
 			t.Errorf("CambiarRol() error = %v, want %v", err, boom)
+		}
+	})
+
+	t.Run("no puede cambiar el rol del admin de ADMIN_EMAIL", func(t *testing.T) {
+		email := "admin@x.com"
+		st := &fakeUserStore{
+			roles: rolesDePrueba(),
+			byID:  map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo, Email: &email}},
+		}
+
+		_, err := NewService(st, " Admin@X.com ").CambiarRol(t.Context(), actor, objetivo, "ciudadano")
+		if !errors.Is(err, ErrCambiarRolAdminPrincipal) {
+			t.Errorf("CambiarRol() error = %v, want ErrCambiarRolAdminPrincipal", err)
+		}
+		if st.cambiarCall {
+			t.Error("no debía llamar a CambiarRolTx")
+		}
+	})
+
+	t.Run("con ADMIN_EMAIL definido cambia el rol de otros usuarios", func(t *testing.T) {
+		email := "ana@x.com"
+		st := &fakeUserStore{
+			roles:      rolesDePrueba(),
+			byID:       map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo, Email: &email}},
+			cambiarRow: sqlc.UpdateUserRolRow{ID: objetivo, Username: "ana", RolID: 2},
+		}
+
+		if _, err := NewService(st, "admin@x.com").CambiarRol(t.Context(), actor, objetivo, "ciudadano"); err != nil {
+			t.Fatalf("CambiarRol() error = %v, want nil", err)
+		}
+		if !st.cambiarCall {
+			t.Error("debía llamar a CambiarRolTx")
+		}
+	})
+
+	t.Run("con ADMIN_EMAIL definido, usuario inexistente", func(t *testing.T) {
+		st := &fakeUserStore{roles: rolesDePrueba()}
+
+		_, err := NewService(st, "admin@x.com").CambiarRol(t.Context(), actor, objetivo, "ciudadano")
+		if !errors.Is(err, ErrUsuarioNoEncontrado) {
+			t.Errorf("CambiarRol() error = %v, want ErrUsuarioNoEncontrado", err)
 		}
 	})
 }

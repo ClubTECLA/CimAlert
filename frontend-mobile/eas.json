@@ -6,13 +6,30 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_USE_MOCKS": "false"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_USE_MOCKS": "false",
+        "EXPO_PUBLIC_API_URL": "https://cimalert.software-fcqi.com/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://cimalert.software-fcqi.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "300238206889-7n9lcsu946a8bfc7vasfnq829skll1dk.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "300238206889-henm2sorcb3ga2d4jgljt16ct8l6tdq4.apps.googleusercontent.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_USE_MOCKS": "false",
+        "EXPO_PUBLIC_API_URL": "https://cimalert.software-fcqi.com/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://cimalert.software-fcqi.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "300238206889-7n9lcsu946a8bfc7vasfnq829skll1dk.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "300238206889-henm2sorcb3ga2d4jgljt16ct8l6tdq4.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {

@@ -134,7 +134,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 	mailer := &mailerFalso{}
 	verificador := &verificadorFalso{}
 
-	var authOpts []usuario.AuthOption
+	authOpts := []usuario.AuthOption{usuario.WithArchivos(almacen)}
 	if !cfg.sinGoogle {
 		authOpts = append(authOpts, usuario.WithGoogle(verificador, mailer))
 	}
@@ -161,7 +161,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		Reportes:    reporte.NewHandler(reportes),
 		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(testPool(t)))),
 		Comentarios: comentario.NewHandler(comentario.NewService(comentario.NewStore(testPool(t)))),
-		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios), usuario.NewRecuperacion(usuarios, mailer, []byte(testJWTSecret)), usuario.CookieConfig{Path: testCookiePath, Secure: true}),
+		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, ""), usuario.NewRecuperacion(usuarios, mailer, []byte(testJWTSecret)), usuario.CookieConfig{Path: testCookiePath, Secure: true}),
 		Multimedia: multimedia.NewHandler(multimedia.NewService(sqlc.New(testPool(t)), almacen, multimedia.OpcionesFoto{
 			MaxBytes:   3 << 20,
 			MaxPixeles: 16_000_000,
@@ -246,7 +246,7 @@ func (c *testClient) registrarGmail() (email, password string) {
 
 	email, password = credencialesGmail()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 	return email, password
 }
@@ -258,7 +258,7 @@ func (c *testClient) login() httpapi.AuthResponse {
 
 	email, password := credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 
 	rec := c.expect(http.StatusOK, http.MethodPost, "/v1/auth/login", map[string]any{
@@ -286,7 +286,7 @@ func (c *testClient) loginComo(rol string) {
 
 	email, password := credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 
 	_, err := testPool(c.t).Exec(c.t.Context(),
@@ -309,7 +309,7 @@ func (c *testClient) loginComoConCredenciales(rol string) (email, password strin
 
 	email, password = credenciales()
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", map[string]any{
-		"email": email, "username": "tester", "password": password,
+		"email": email, "username": "tester", "password": password, "acepta_terminos": true,
 	})
 	_, err := testPool(c.t).Exec(c.t.Context(),
 		`UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = $1) WHERE email = $2`,
@@ -376,7 +376,7 @@ func TestStatus(t *testing.T) {
 		{name: "cercanos con latitud fuera de rango", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=91&lng=-117.0382&radio=2000", want: http.StatusBadRequest},
 		{name: "cercanos con estado fuera del enum", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000&estado=Arreglado", want: http.StatusBadRequest},
 		{name: "cercanos con límite 0", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000&limite=0", want: http.StatusBadRequest},
-		{name: "cercanos sin token", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000", noAuth: true, want: http.StatusUnauthorized},
+		{name: "cercanos sin token", method: http.MethodGet, path: "/v1/reportes/cercanos?lat=32.5149&lng=-117.0382&radio=2000", noAuth: true, want: http.StatusOK},
 		{name: "mis reportes con límite 0", method: http.MethodGet, path: "/v1/reportes/me?limite=0", want: http.StatusBadRequest},
 		{name: "mis reportes con límite mayor al máximo", method: http.MethodGet, path: "/v1/reportes/me?limite=501", want: http.StatusBadRequest},
 		{name: "mis reportes sin token", method: http.MethodGet, path: "/v1/reportes/me", noAuth: true, want: http.StatusUnauthorized},
@@ -399,7 +399,7 @@ func TestRegistroEmailDuplicado(t *testing.T) {
 	c := newTestClient(t)
 
 	email, password := credenciales()
-	body := map[string]any{"email": email, "username": "tester", "password": password}
+	body := map[string]any{"email": email, "username": "tester", "password": password, "acepta_terminos": true}
 	c.expect(http.StatusCreated, http.MethodPost, "/v1/auth/register", body)
 	c.expect(http.StatusConflict, http.MethodPost, "/v1/auth/register", body)
 }

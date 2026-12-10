@@ -1,6 +1,5 @@
 import { useRouter } from '@/lib/useRouter';
-import BellButton from '@/features/notificaciones/components/BellButton';
-import NavBar from "./NavBar";
+/* import BellButton from '@/features/notificaciones/components/BellButton';*/import NavBar from "./NavBar";
 import SearchBar from './SearchBar';
 import UserProfileWidget from "@/features/perfil/components/UserProfileWidget";
 import useModals from '@/panels/useModals';
@@ -14,11 +13,13 @@ import { addRecentSearch } from '@/lib/utils';
 const SEARCH_DEBOUNCE_MS = 400;
 // Formularios con su propio campo de ubicación: la barra no repite la dirección del marcador.
 const FORM_PANELS = ["Nuevo Incidente", "Nuevo Centro"];
+// Páginas sin la cabecera del mapa: el login y las legales tienen su propio diseño a pantalla completa.
+const PAGES_WITHOUT_HEADER = ["/auth", "/terminos", "/privacidad"];
 
 export default function NavigationWrapper() {
     const [ generalPreferences ] = useLocalStorage('Preferencias generales');
     const [ searchStorage, setSearchStorage ] = useLocalStorage('Almacenamiento de Busqueda');
-    const { openModal, closeModal, currentModal} = useModals()
+    const { openModal } = useModals() // closeModal, currentModal ponerlos para el codigo comentado
     const { currentPanelView, openPanel } = useCommonPanel();
     const { pathname } = useRouter();
     const { search, editAddress, cancelSearch, address, locationFlightVersion } = useLocationPicker();
@@ -138,7 +139,8 @@ export default function NavigationWrapper() {
         openPanel('Busqueda');
     }
 
-    if(pathname === '/auth'){
+    // El router acepta /terminos/ y /Terminos como /terminos: se compara la ruta normalizada (sin tocar "/").
+    if(PAGES_WITHOUT_HEADER.includes(pathname.toLowerCase().replace(/\/+$/, "") || "/")){
         return null
     }
 
@@ -163,12 +165,12 @@ export default function NavigationWrapper() {
                     </div>
                 </div>
                 <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 max-sm:absolute max-sm:right-1.5 max-sm:top-1.5 sm:gap-2 lg:flex-1/6">
-                    <BellButton
+{/*                     <BellButton
                         className="max-sm:hidden"
                         onClick={() => currentModal === 'Menu de Notificaciones'
                             ? closeModal()
                             : openModal('Menu de Notificaciones')}
-                    />
+                    /> */}
                     <UserProfileWidget
                         className="max-sm:h-11 max-sm:border-0 max-sm:p-0.5 max-sm:shadow-none"
                         onClick={() => openModal('Menu de Usuario')}

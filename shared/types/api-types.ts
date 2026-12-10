@@ -267,7 +267,7 @@ export interface paths {
         put?: never;
         /**
          * Iniciar sesión con Google
-         * @description Inicia sesión con un ID token de Google. Si no existe una cuenta para esa identidad de Google, la vincula con la cuenta del mismo email (si Google es la autoridad del email) o crea una cuenta nueva. Responde 200 también cuando crea la cuenta; `created` distingue los dos casos. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body.
+         * @description Inicia sesión con un ID token de Google. Si no existe una cuenta para esa identidad de Google, la vincula con la cuenta del mismo email (si Google es la autoridad del email) o crea una cuenta nueva. Responde 200 también cuando crea la cuenta; `created` distingue los dos casos. Abre una sesión. En el web el refresh token llega en la cookie HttpOnly `refresh_token`; con `client` = `mobile`, en `refresh_token` del body. Si la cuenta es nueva y no viene acepta_terminos: true, responde 428 sin crear la cuenta.
          */
         post: operations["loginGoogle"];
         delete?: never;
@@ -290,7 +290,11 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Borrar la cuenta autenticada
+         * @description Borra la cuenta ligada al token autenticado.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1091,6 +1095,8 @@ export interface components {
              */
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
+            /** @description Debe ser true. Confirma que el usuario aceptó los Terminos y Condiciones vigentes. */
+            acepta_terminos: boolean;
         };
         /** @description Cuenta de usuario. */
         usuario: {
@@ -1113,6 +1119,8 @@ export interface components {
              * @description Fecha de registro.
              */
             created_at: string;
+            /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
+            terminos_version?: string | null;
         };
         /** @description Sesión abierta: token de acceso y datos de la cuenta. */
         auth_response: {
@@ -1156,6 +1164,8 @@ export interface components {
              */
             remember_me?: boolean;
             client?: components["schemas"]["cliente"];
+            /** @description Obligatorio solo si la cuenta aún no existe. Confirma que el usuario aceptó los Términos y Condiciones vigentes. */
+            acepta_terminos?: boolean;
         };
         /** @description Sesión abierta con Google. Igual que AuthResponse, más `created`. */
         google_auth_response: components["schemas"]["auth_response"] & {
@@ -1178,6 +1188,8 @@ export interface components {
             username: string;
             /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
             rol_name: string;
+            /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
+            terminos_version?: string | null;
         };
         /** @description Refresh token de una sesión móvil. */
         refresh_request: {
@@ -2577,7 +2589,7 @@ export interface operations {
                     "application/json": components["schemas"]["auth_response"];
                 };
             };
-            /** @description Datos inválidos */
+            /** @description Datos inválidos o no se aceptaron los Términos y Condiciones */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2742,6 +2754,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description `faltan los términos`: la cuenta es nueva y hay que repetir la petición con `acepta_terminos` en true. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description `demasiadas solicitudes` (límite por IP) */
             429: {
                 headers: {
@@ -2791,6 +2812,51 @@ export interface operations {
             };
             /** @description No autenticado */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario borrado con éxito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La cuenta tiene un rol distinto de ciudadano */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

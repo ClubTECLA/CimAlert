@@ -13,20 +13,19 @@ import { useSysMessage } from "@/components/ui/SysMessageContext";
 import {
   Table,
   TRow,
-  TdButton,
   TCell,
   SimpleStatistics,
-} from "@/components/ui/Tables";
+} from "@/components/ui/Tables"; //Importar TdButton para codigo comentado
 import UserCard from "@/features/perfil/components/UserCard";
 import ColorBadge, { type ColorBadgeColor } from "@/components/ui/ColorBadge";
-import { IoIosMore } from "react-icons/io";
+/* import { IoIosMore } from "react-icons/io"; */
 import Button from "@/components/ui/Button";
 import { BiPlus } from "react-icons/bi";
 import FooterUsersView from "../components/FooterUsersView";
 import { roleLabel } from "@/lib/roles";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import SubSection from "@/components/layout/SubSection";
-import { FaUserEdit, FaUserMinus } from "react-icons/fa";
+/* import { FaUserEdit, FaUserMinus } from "react-icons/fa"; */
 import useModals from "@/panels/useModals";
 
 const EXCLUDED_ROLE = "ciudadano";
@@ -56,7 +55,7 @@ function getUserKey(username: string, email?: string | null) {
 
 export default function UserView() {
   const [users, setUsers] = useState<ApiListarUsuariosResponse>([]);
-  const [userOptionsOpen, setUserOptionsOpen] = useState("");
+  const [, setUserOptionsOpen] = useState(""); // Cambiar a [userOptionsOpen, setUserOptionsOpen] para el codigo comentado
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -192,8 +191,7 @@ export default function UserView() {
               {
                 roles:
                   roles
-                    ?.map((role) => role.nombre)
-                    .filter((name) => name !== EXCLUDED_ROLE) ?? null,
+                    ?.map((role) => role.nombre) ?? null,
                 onRoleChanged: (updatedUser) => {
                   if (usersRef.current.some((user) => user.id === updatedUser.id)) {
                     setUsers((currentUsers) =>
@@ -254,9 +252,9 @@ export default function UserView() {
               {
                 title: "Reportes",
               },
-              {
+/*               {
                 title: "",
-              },
+              }, */
             ]}
             format="col"
           >
@@ -278,6 +276,8 @@ export default function UserView() {
                       statistics={String(user.reportes_count)}
                     />
                   </TCell>
+                  {/**
+                   * 
                   {getUserKey(user.username, user.email) !== userOptionsOpen ? (
                     <TCell className="flex items-center justify-center w-full">
                       <TdButton
@@ -308,6 +308,7 @@ export default function UserView() {
                       />
                     </TCell>
                   )}
+                   */}
                 </TRow>
               ))}
           </Table>

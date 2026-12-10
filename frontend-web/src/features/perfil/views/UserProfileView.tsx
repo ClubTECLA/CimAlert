@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react"; // Agregar type ChangeEvent para codigo comentado
 import { FiHelpCircle, FiMoon } from "react-icons/fi";
 import ColSection from "@/components/layout/ColSection";
-import Input from "@/components/ui/Input";
+/* import Input from "@/components/ui/Input"; */
 import { ListTile, OptionList } from "@/components/ui/OptionsList";
 import UserCard from "@/features/perfil/components/UserCard";
 import { GoShieldCheck } from "react-icons/go";
-import { LuLock, LuSun } from "react-icons/lu";
 import { IoMdNotificationsOutline } from "react-icons/io";
 import { useAuth } from "@/features/sesion/useAuth";
 import { FaUserLock } from "react-icons/fa6";
@@ -16,7 +15,7 @@ import { GrMapLocation } from "react-icons/gr";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import useModals from "@/panels/useModals";
-import AreaFilterPreferences from "@/features/areas/views/AreaFilterPreferences";
+/* import AreaFilterPreferences from "@/features/areas/views/AreaFilterPreferences"; */
 import { normalizeAreaPreferences } from "@/features/areas/areaPreferences";
 import {
     AREA_FILTER_STORAGE_KEY,
@@ -31,6 +30,13 @@ import {
     type ProfileForm,
 } from "@/features/perfil/profileDraft";
 import type { SessionUser } from "@/types/api-types";
+import { roleLabel } from '../../../lib/roles';
+import {
+    LuLock,
+    LuSun,
+    LuFileText,
+    LuExternalLink,
+} from "react-icons/lu";
 
 type ProfileViewProps = {
     user: SessionUser;
@@ -90,10 +96,10 @@ function ProfilePanel({ user }: ProfileViewProps) {
         }
     };
 
-    const handleChangeForm = (event: ChangeEvent<HTMLInputElement>) => {
+/*     const handleChangeForm = (event: ChangeEvent<HTMLInputElement>) => {
         const field = event.target.name as keyof ProfileForm;
         setDraft((prev) => ({ ...prev, form: { ...prev.form, [field]: event.target.value } }));
-    };
+    }; */
 
     const handleSave = () => {
         const savedDraft = { ...draft, area: normalizeAreaPreferences(draft.area) };
@@ -110,7 +116,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
             return;
         }
         setDraft(savedDraft);
-        showMessage("Preferencias guardadas. Nombre y correo no se pueden guardar todavía.", { type: "float", color: "green", title: "Mi perfil" });
+        showMessage("Preferencias guardadas.", { type: "float", color: "green", title: "Mi perfil" });
     };
 
     /** Sale del panel solo si no hay cambios; si los hay, ofrece descartarlos desde el modal. */
@@ -139,7 +145,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
         <ColSection
             arrangementSubsections="toDown"
             title="Mi perfil"
-            subtitle="Cuenta institucional - Proteccion Civil"
+            subtitle={roleLabel(user.rol_name)}
             className="pb-10 overflow-y-auto px-2"
             onClose={closePanel}
             onBack={backView}
@@ -151,6 +157,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 rolName={user.rol_name}
                 bg_color='blue'
             />
+            {/*
             <Input
                 format="col"
                 label="Nombre visible"
@@ -167,6 +174,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                 onChange={handleChangeForm}
                 name="email"
             />
+            */}
             <OptionList format="col" title="Seguridad">
                 <ListTile
                     tileName="Cambiar contraseña"
@@ -182,6 +190,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                     checked={draft.security.two_steps_verification}
                     onChange={() => handleChangeCheckboxPreferences("two_steps_verification", !draft.security.two_steps_verification)}
                     icon={<GoShieldCheck />}
+                    disabled={true}
                 />
             </OptionList>
             <OptionList format="col" title="Preferencias">
@@ -214,12 +223,31 @@ function ProfilePanel({ user }: ProfileViewProps) {
                     tileDescription="Respuestas rapidas para el equipo"
                     onClick={() => openPanel('Ayudas y guias')}
                     icon={<FiHelpCircle />}
+                    disabled={true}
                 />
             </OptionList>
+            {/* 
             <AreaFilterPreferences
                 preferences={draft.area}
                 onPreferencesChange={(area) => setDraft((prev) => ({ ...prev, area }))}
             />
+            */}
+            <OptionList format="col" title="Información legal">
+                <ListTile
+                    tileName="Términos y Condiciones"
+                    tileDescription="Consulta los términos de uso de la plataforma"
+                    icon={<LuFileText />}
+                    rightIcon={<LuExternalLink />}
+                    href="/terminos"
+                />
+                <ListTile
+                    tileName="Aviso de Privacidad"
+                    tileDescription="Consulta cómo se utilizan y protegen tus datos"
+                    icon={<GoShieldCheck />}
+                    rightIcon={<LuExternalLink />}
+                    href="/privacidad"
+                />
+            </OptionList>
             <RowSection debug={false} arrangementSubsections='toLeft' className="gap-3 mt-5">
                 <Button
                     title="Descartar"

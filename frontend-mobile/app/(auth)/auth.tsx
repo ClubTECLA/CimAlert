@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, Modal } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { AuthScreenShell } from '@/components/auth/AuthScreenShell';
 import { AuthTabs, AuthTab } from '@/components/auth/AuthTabs';
@@ -16,16 +16,21 @@ import {
   iniciarSesionYEntrar,
   nuevoIntentoDeSesion,
 } from '@/features/sesion/entrar';
-import { mensajeErrorAuth, sesionApi } from '@/features/sesion/api';
+import { esTerminosRequeridos, mensajeErrorAuth, sesionApi } from '@/features/sesion/api';
 import { esCorreoValido, PASSWORD_MIN } from '@/lib/correo';
 import { puedeSimularSesion } from '@/lib/session';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+import { abrirTerminos, abrirPrivacidad } from '@/lib/documentosLegales'
 
 export default function AuthScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; email?: string }>();
   const [tab, setTab] = useState<AuthTab>(params.tab === 'login' ? 'login' : 'signup');
+  const [mostrarAceptacionTerminos, setMostrarAceptacionTerminos] = useState(false);
+  const [aceptoTerminosGoogle, setAceptoTerminosGoogle] = useState(false);
+
+  const resolverAceptacionRef = useRef<((acepta: boolean) => void) | null>(null);
 
   // Al volver de recuperar la contraseña llegan `tab=login` y el correo: la pantalla ya existía,
   // así que el estado inicial no basta.
@@ -77,7 +82,7 @@ export default function AuthScreen() {
       const { access_token, refresh_token } =
         accion === 'login'
           ? await sesionApi.login(email.trim(), password, recordar)
-          : await sesionApi.register(email.trim(), username.trim(), password, recordar);
+          : await sesionApi.register(email.trim(), username.trim(), password, acceptedTerms, recordar);
       iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
     } catch (error) {
       // El error de un intento descartado o reemplazado por otro más nuevo ya no le importa al usuario.
@@ -92,6 +97,21 @@ export default function AuthScreen() {
     }
   };
 
+  const pedirAceptacionTerminos = () =>
+    new Promise<boolean>((resolve) => {
+      resolverAceptacionRef.current = resolve;
+      setAceptoTerminosGoogle(false);
+      setMostrarAceptacionTerminos(true);
+    });
+  
+  const resolverAceptacionTerminos = (acepta: boolean) => {
+    setMostrarAceptacionTerminos(false);
+    setAceptoTerminosGoogle(false);
+
+    resolverAceptacionRef.current?.(acepta);
+    resolverAceptacionRef.current = null;
+  };
+
   /** Elige una cuenta de Google, manda su ID token al backend y entra al mapa. Si no había cuenta con
    * ese correo, el backend la crea. Cerrar el selector de Google no muestra ningún error. */
   const entrarConGoogle = async () => {
@@ -100,8 +120,22 @@ export default function AuthScreen() {
     try {
       const idToken = await pedirIdTokenGoogle();
       if (!idToken || !esIntentoVigente(intento)) return;
-      const { access_token, refresh_token } = await sesionApi.loginGoogle(idToken, recordar);
-      iniciarSesionYEntrar(access_token, intento, { refreshToken: refresh_token ?? null, recordar });
+
+      let respuesta;
+      try {
+        respuesta = await sesionApi.loginGoogle(idToken, recordar, false);
+      } catch (error) {
+        if (!esTerminosRequeridos(error)) throw error;
+        if (!esIntentoVigente(intento)) return;
+
+        if (!(await pedirAceptacionTerminos()) || !esIntentoVigente(intento)) return;
+        respuesta = await sesionApi.loginGoogle(idToken, recordar, true);
+      }
+
+      iniciarSesionYEntrar(respuesta.access_token, intento, {
+        refreshToken: respuesta.refresh_token ?? null,
+        recordar,
+      });
     } catch (error) {
       if (!esIntentoVigente(intento)) return;
       Alert.alert(
@@ -143,7 +177,7 @@ export default function AuthScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
           />
-          <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
+          <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} onPressTerms={abrirTerminos} onPressPrivacy={abrirPrivacidad}/>
 
           <PrimaryButton
             label={enviando ? 'Creando cuenta…' : 'Registrarse'}
@@ -193,6 +227,81 @@ export default function AuthScreen() {
         onPress={() => (puedeSimularSesion ? iniciarSesionYEntrar() : void entrarConGoogle())}
         disabled={enviando}
       />
+      
+      <Modal
+        visible={mostrarAceptacionTerminos}
+        transparent
+        animationType='fade'
+        onRequestClose={() => resolverAceptacionTerminos(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>
+              Terminos y condiciones
+            </Text>
+
+            <Text style={styles.modalDescription}>
+              Para crear tu cuenta con Google necesitas aceptar los
+              Terminos de servicio y el Aviso de privacidad de CimAlert.
+            </Text>
+            <View style={styles.modalCheckboxRow}>
+              <Pressable
+                style={styles.modalCheckboxRow}
+                onPress={() => setAceptoTerminosGoogle((current) => !current)}
+                accessibilityRole='checkbox'
+                accessibilityLabel="Acepto los Términos de servicio y el Aviso de privacidad"
+                accessibilityState={{ checked: aceptoTerminosGoogle }}
+              >
+                <View
+                  style={[
+                    styles.modalCheckbox,
+                    aceptoTerminosGoogle && styles.modalCheckboxChecked,
+                  ]}
+                >
+                  {aceptoTerminosGoogle && (
+                    <Feather name="check" size={15} color={colors.white} />
+                  )}
+                </View>
+              </Pressable>
+
+              <View style={styles.modalCheckboxContent}>
+                <Text style={styles.modalCheckboxText}>
+                  He leído y acepto los documentos de CimAlert.
+                </Text>
+                <Pressable onPress={abrirTerminos} accessibilityRole="link">
+                  <Text style={styles.modalLink}>Términos de servicio</Text>
+                </Pressable>
+
+                <Pressable onPress={abrirPrivacidad} accessibilityRole="link">
+                  <Text style={styles.modalLink}>Aviso de privacidad</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.modalAction}>
+              <Pressable
+                style={styles.modalCancelButton}
+                onPress={() => resolverAceptacionTerminos(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancelar</Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.modalAcceptButton,
+                  !aceptoTerminosGoogle && styles.modalAcceptDisabled,
+                ]}
+                disabled={!aceptoTerminosGoogle}
+                onPress={() => resolverAceptacionTerminos(true)}
+                >
+                  <Text style={styles.modalAcceptText}>
+                    Aceptar y continuar
+                  </Text>
+                </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </AuthScreenShell>
   );
 }
@@ -279,5 +388,95 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 13,
     color: colors.textMuted,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: colors.appBackground,
+    borderRadius: 16,
+    padding: 22,
+    gap: 16,
+  },
+  modalTitle: {
+    fontFamily: fontFamily.bold,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  modalDescription: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textMuted,
+  },
+  modalCheckboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  modalCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.checkboxBorder,
+    marginTop: 2,
+  },
+  modalCheckboxChecked: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  modalCheckboxText: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  modalLink: {
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  modalAction: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 12,
+  },
+  modalCancelButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  modalCancelText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  modalAcceptButton: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  modalAcceptDisabled: {
+    opacity: 0.5,
+  },
+  modalAcceptText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  modalCheckboxControl: {
+    paddingTop: 2,
+  },
+  modalCheckboxContent: {
+    flex: 1,
+    gap: 6,
   },
 });

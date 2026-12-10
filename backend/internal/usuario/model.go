@@ -30,10 +30,11 @@ type ResetPasswordTxParams struct {
 // ConRol es un usuario junto con el nombre de su rol, ya resuelto contra
 // la tabla roles.
 type ConRol struct {
-	ID       uuid.UUID
-	Email    *string
-	Username string
-	RolName  string
+	ID              uuid.UUID
+	Email           *string
+	Username        string
+	RolName         string
+	TerminosVersion *string
 }
 
 // GoogleLoginParams son los datos verificados del token de Google para
@@ -42,6 +43,7 @@ type GoogleLoginParams struct {
 	Sub, Email, Username, HD string
 	DefaultRoleName          string
 	DefaultRoleID            int
+	AceptaTerminos           bool
 }
 
 // GoogleLoginResult es lo que hizo LoginGoogleTx.
@@ -72,6 +74,11 @@ type CambiarRolTxParams struct {
 	RolID      int // el rol nuevo
 	RolAdminID int // para la regla del último administrador
 	ActorID    uuid.UUID
+}
+
+type DeleteUserTxParams struct {
+	UserID         uuid.UUID
+	RolCiudadanoID int
 }
 
 // UsuarioConRol es el usuario ya actualizado, con el nombre de su rol.

@@ -75,6 +75,9 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
     // El formulario puede desmontarse mientras la petición sigue en vuelo (por
     // ejemplo al pasar a recuperación). En ese caso se ignoran navigate y mensajes.
     const activeRef = useRef(true)
+    const [pendingGoogleToken, setPendingGoogleToken] = useState<string | null>(null)
+    const [termsChecked, setTermsChecked] = useState(false)
+    const [privacyChecked, setPrivacyChecked] = useState(false)
     const [form, setForm] = useState<SignInFormState>({
         email: '',
         password: '',
@@ -111,7 +114,7 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
         setForm((current) => ({ ...current, [name]: value }))
     }
 
-    const finishGoogleSignIn = async (idToken: string) => {
+    const finishGoogleSignIn = async (idToken: string, aceptaTerminos = false) => {
         // El popup de Google puede entregar el token cuando el formulario ya se desmontó (por ejemplo al
         // pasar a recuperación): en ese caso no se debe abrir sesión ni tocar el estado del componente.
         if (!activeRef.current || submittingRef.current) return
@@ -121,12 +124,19 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
         cleanMessage()
 
         try {
-            await loginWithGoogle(idToken, rememberRef.current)
+            await loginWithGoogle(idToken, rememberRef.current, aceptaTerminos)
             setSecurityPreferences((current) => ({ ...current, remember_in_this_device: rememberRef.current }))
             if (!activeRef.current) return
             navigate('/')
         } catch (error) {
             if (!activeRef.current) return
+            const status = error instanceof Error && 'status' in error ? error.status : undefined
+            if (status === 428 && !aceptaTerminos) {
+                setPendingGoogleToken(idToken)
+                setTermsChecked(false)
+                setPrivacyChecked(false)
+                return
+            }
             const copy = googleErrorCopy(error)
             showMessage(copy.message, { type: 'inline', color: copy.color, showTime: null, title: copy.title })
         } finally {
@@ -143,6 +153,21 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
     useEffect(() => {
         finishGoogleSignInRef.current = finishGoogleSignIn
     })
+
+    const confirmGoogleTerms = () => {
+        if (!pendingGoogleToken || !termsChecked || !privacyChecked) return
+        const token = pendingGoogleToken
+        setPendingGoogleToken(null)
+        setTermsChecked(false)
+        setPrivacyChecked(false)
+        void finishGoogleSignIn(token, true)
+    }
+
+    const cancelGoogleTerms = () => {
+        setPendingGoogleToken(null)
+        setTermsChecked(false)
+        setPrivacyChecked(false)
+    }
 
     const prepareGoogleButton = useCallback(() => {
         if (!googleClientId || !googleButtonRef.current) {
@@ -314,6 +339,70 @@ export function SignInForm({ onForgotPassword }: SignInFormProps) {
                 <LuShield className="size-4.5 shrink-0 text-ink-secondary" />
                 <span className="text-caption text-ink-secondary">¿Eres ciudadano? Descarga la app CimAlert para reportar incidentes.</span>
             </div>
+            {pendingGoogleToken && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="google-terms-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                >
+                    <div className="flex w-full max-w-sm flex-col gap-4 rounded-[14px] bg-white p-5 shadow-raised">
+                        <h2 id="google-terms-title" className="text-base font-semibold text-ink">
+                            Términos y Condiciones
+                        </h2>
+                        <p className="text-sm text-ink-secondary">
+                            Para crear tu cuenta con Google necesitas aceptar los Términos y Condiciones.
+                        </p>
+                        <label className="flex cursor-pointer items-start gap-2 text-sm text-ink-secondary">
+                            <input
+                                type="checkbox"
+                                checked={termsChecked}
+                                onChange={(e) => setTermsChecked(e.target.checked)}
+                                className="mt-0.5 size-4.5 accent-brand"
+                            />
+                            <span>
+                                He leído y acepto los{' '}
+                                <a
+                                    href="/terminos"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline underline-offset-3"
+                                >Términos y Condiciones</a>
+                            </span>
+                        </label>
+                        <label className="flex cursor-pointer items-start gap-2 text-sm text-ink-secondary">
+                            <input
+                                type="checkbox"
+                                checked={privacyChecked}
+                                onChange={(e) => setPrivacyChecked(e.target.checked)}
+                                className="mt-0.5 size-4.5 accent-brand"
+                            />
+                            <span>
+                                He leído y acepto los{' '}
+                                <a
+                                    href="/privacidad"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline underline-offset-3"
+                                >Avisos de Privacidad</a>
+                            </span>
+                        </label>
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={cancelGoogleTerms}
+                                className="rounded-lg px-3 py-2 text-sm text-ink-secondary hover:bg-subtle"
+                            >Cancelar</button>
+                            <button
+                                type="button"
+                                onClick={confirmGoogleTerms}
+                                disabled={!termsChecked || !privacyChecked}
+                                className={submitButtonStyle}
+                            >Aceptar y continuar</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </form>
     )
 }

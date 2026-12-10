@@ -1,15 +1,37 @@
 # Changelog
 
-## [1.0.3] - 2026
-### Versión en progreso
+## [1.0.4] - 2026-12-09
 
 ### Agregado
-- Inicio de sesión con google en WebAdmin
-- Remember me para WebAdmin
+- Carpetas de privacidad y terminos para que la información pueda ser accedida por google al momento de la revisión
+
+### Corregido
+- Se eliminaron PrivacidadPage.tsx y TerminosPage.tsx. Ya no se usan.
+- Se bloquearon o quitaron botones que no tenian funcionalidad.
+- Se cambiaron los términos y condiciones.
+- Se modificó el nginx para que no se guardaran los logs de los request a reportes/cercanos (para no almacenar las posiciones de los usuarios) - Solo se guardan en caso de errores (explicados en el aviso de privacidad)
+
+## [1.0.3] - 2026-12-04
+
+### Agregado
+- Inicio de sesión con google en WebAdmin y Móvil
+- Remember me para WebAdmin y Móvil
+- Exportar e importar históricos
+- Cambiar de rol a usuarios (Añadir usuarios)
+- Apartado de información de la app (Términos y condiciones, etc)
+- Páginas de frontend de los Términos y Condiciones, y Privacidad.
+- Los usuarios ciudadanos pueden borrar sus cuentas.
+
+### Corregido
+- Se quitaron comentarios y fotos/videos de ajenos (se arreglará en versión futura)
+- Se pueden ver los reportes sin tener que iniciar sesión.
+- Los usuarios que hagan un reporte cercano y parecido a otro ya se les añadirá y se agregará un avistamiento al reporte.
 
 ### Al actualizar
-- **Variables nuevas:** `VITE_GOOGLE_CLIENT_ID`
-
+- **Variables nuevas:** `VITE_GOOGLE_CLIENT_ID` y se añadio un valor nuevo a `GOOGLE_CLIENT_IDS` separado por ; (el id del cliente de ios)
+- **Migraciones:** `004_riesgo_datasets`, `005_terminos_condiciones` y `006_archivos_por_borrar`.
+- **Imágenes:** las seis con el tag `1.0.3`.
+- **Compose:** Las variables de frontend ya vienen dentro de la imagen.
 
 ## [1.0.2] - 2026-11-30
 

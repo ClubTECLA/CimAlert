@@ -448,6 +448,7 @@ listarReportesCercanos:
     description: Lista los reportes activos dentro del radio indicado alrededor de un punto, ordenados del más cercano al más lejano. Puede filtrar por tipo de incidente, estado y fecha.
     tags: [Reportes]
     # ?lat=..&lng=..&radio=..&incidente_id=1&incidente_id=4&estado=Verificado
+    security: []
     parameters:
       - { name: lat,   in: query, required: true, description: Latitud del punto central., schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
       - { name: lng,   in: query, required: true, description: Longitud del punto central., schema: { type: number, format: double, minimum: -180, maximum: 180 } }

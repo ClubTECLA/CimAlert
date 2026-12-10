@@ -42,7 +42,7 @@ func (c *testClient) google(claims googleid.Claims) *httptest.ResponseRecorder {
 	c.t.Helper()
 
 	c.verificador.poner(claims, nil)
-	return c.do(http.MethodPost, rutaGoogle, map[string]any{"id_token": "token-falso"})
+	return c.do(http.MethodPost, rutaGoogle, map[string]any{"id_token": "token-falso", "acepta_terminos": true})
 }
 
 // googleOK es google exigiendo 200; devuelve la respuesta decodificada.
@@ -362,7 +362,7 @@ func (c *testClient) enParalelo(claims googleid.Claims) [2]*httptest.ResponseRec
 		go func() {
 			defer wg.Done()
 			<-listo
-			req := httptest.NewRequest(http.MethodPost, rutaGoogle, strings.NewReader(`{"id_token":"token-falso"}`))
+			req := httptest.NewRequest(http.MethodPost, rutaGoogle, strings.NewReader(`{"id_token":"token-falso", "acepta_terminos":true}`))
 			req.Header.Set("Content-Type", "application/json")
 			recs[i] = httptest.NewRecorder()
 			c.router.ServeHTTP(recs[i], req)

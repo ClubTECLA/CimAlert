@@ -19,7 +19,7 @@ register:
             schema:
               $ref: '#/components/schemas/AuthResponse'
       '400':
-        description: Datos inválidos
+        description: Datos inválidos o no se aceptaron los Términos y Condiciones
         content:
           application/json:
             schema:
@@ -99,6 +99,8 @@ google:
       crea la cuenta; `created` distingue los dos casos. Abre una sesión. En
       el web el refresh token llega en la cookie HttpOnly `refresh_token`; con
       `client` = `mobile`, en `refresh_token` del body.
+      Si la cuenta es nueva y no viene acepta_terminos: true, responde 428 sin
+      crear la cuenta.
     tags: [Autenticación]
     security: []
     requestBody:
@@ -144,6 +146,12 @@ google:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '428':
+        description: '`faltan los términos`: la cuenta es nueva y hay que repetir la petición con `acepta_terminos` en true.'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
       '429':
         description: '`demasiadas solicitudes` (límite por IP)'
         content:
@@ -178,6 +186,32 @@ me:
               $ref: '#/components/schemas/UsuarioMeResponse'
       '401':
         description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+  delete:
+    operationId: deleteMe
+    summary: Borrar la cuenta autenticada
+    description: Borra la cuenta ligada al token autenticado.
+    tags: [Autenticación]
+    responses:
+      '204':
+        description: Usuario borrado con éxito
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: La cuenta tiene un rol distinto de ciudadano
         content:
           application/json:
             schema:
