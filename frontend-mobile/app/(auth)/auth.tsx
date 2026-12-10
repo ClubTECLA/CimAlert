@@ -312,9 +312,9 @@ function mensajeErrorGoogle(error: ErrorGoogle): string {
     case 'no-configurado':
       return 'El inicio de sesión con Google no está configurado en esta versión de la app.';
     case 'sin-play-services':
-      return 'Necesitas los servicios de Google Play actualizados para entrar con Google.';
+      return error.message;
     default:
-      return 'Google no respondió. Inténtalo de nuevo.';
+      return error.message || 'Google no respondió. Inténtalo de nuevo.';
   }
 }
 
