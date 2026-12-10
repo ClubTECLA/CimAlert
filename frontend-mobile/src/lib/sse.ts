@@ -44,6 +44,7 @@ export class SSEClient {
   private conectando = false;
   private timeout: ReturnType<typeof setTimeout> | null = null;
   private intentos = 0;
+  private vigilanciaEOF: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private ticketUrl: string,
@@ -134,6 +135,7 @@ export class SSEClient {
         console.warn("[SSE] El servidor cerró la conexión");
         this.reconectar(source);
       });
+      this.vigilarFinStream(source);
     } catch (error) {
       if (this.cerrando || controller.signal.aborted) return;
 
@@ -165,6 +167,10 @@ export class SSEClient {
 
   private reconectar(source: EventSource) {
     if (this.eventSource !== source || this.cerrando) return;
+    if (this.vigilanciaEOF !== null) {
+      clearTimeout(this.vigilanciaEOF);
+      this.vigilanciaEOF = null;
+    }
     this.eventSource = null;
     source.close();
     this.programarReconexion();
@@ -198,6 +204,10 @@ export class SSEClient {
     this.controller = null;
 
     this.eventSource?.close();
+    if (this.vigilanciaEOF !== null) {
+      clearTimeout(this.vigilanciaEOF);
+      this.vigilanciaEOF = null;
+    }
     this.eventSource = null;
   }
 
@@ -206,5 +216,37 @@ export class SSEClient {
     this.cerrando = false;
     this.intentos = 0;
     void this.conectar();
+  }
+
+  /**
+   * react-native-sse 1.2.1 no emite un evento cuando un HTTP 2xx
+   * termina normalmente. Detectamos el EOF mediante el XHR interno.
+   */
+  private vigilarFinStream(source: EventSource) {
+    const revisar = () => {
+      this.vigilanciaEOF = null;
+
+      if (this.eventSource !== source || this.cerrando) return;
+
+      // _xhr existe en la implementación 1.2.1, aunque no está
+      // declarado en sus tipos públicos.
+      const xhr = (
+        source as unknown as {
+          _xhr?: { readyState: number; status: number } | null;
+        }
+      )._xhr;
+
+      if (xhr?.readyState === 4) {
+        if (xhr.status >= 200 && xhr.status < 400) {
+          log("El stream terminó normalmente (EOF)");
+          this.reconectar(source);
+        }
+        return;
+      }
+
+      this.vigilanciaEOF = setTimeout(revisar, 500);
+    };
+
+    this.vigilanciaEOF = setTimeout(revisar, 500);
   }
 }
