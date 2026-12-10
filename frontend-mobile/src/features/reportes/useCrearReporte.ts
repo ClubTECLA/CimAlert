@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
@@ -6,7 +6,7 @@ import { cambiarCategoria, tituloReporte } from './crear/categorias';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
-import { elegirFoto as seleccionarFoto, type OrigenFoto } from './foto/seleccionar';
+import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
 import { useConfirmarDuplicado, useCrearReporteMutation, useSubirFoto } from './hooks';
 import { reportesApi } from './api';
 import { mapearDetalle } from './mappers';
@@ -108,6 +108,25 @@ export function useCrearReporte(): UseCrearReporteReturn {
   // Candado síncrono, como `enviando`: dos toques seguidos no deben abrir el selector dos veces.
   const eligiendoFoto = useRef(false);
   const reintentando = useRef(false);
+  const fotoUriActual = useRef<string | null>(null);
+
+  const liberarFotoActual = (uri: string | null) => {
+    if (!uri) return;
+
+    liberarFoto(uri);
+
+    if (fotoUriActual.current === uri) {
+      fotoUriActual.current = null;
+    }
+  };
+
+  // Si se cierra el formulario, libera la foto que todavía conserve.
+  useEffect(() => {
+    return () => {
+      liberarFoto(fotoUriActual.current);
+      fotoUriActual.current = null;
+    };
+  }, []);
 
   /** Abre el selector, reduce la foto y la deja en el formulario. Cancelar no es un error. */
   const elegirFoto = async (origen: OrigenFoto): Promise<void> => {
@@ -118,7 +137,16 @@ export function useCrearReporte(): UseCrearReporteReturn {
     setSinPermisoCamara(false);
     try {
       const resultado = await seleccionarFoto(origen);
-      if (resultado.tipo === 'ok') setForm((prev) => ({ ...prev, fotoUri: resultado.uri }));
+      if (resultado.tipo === 'ok') {
+        const anterior = fotoUriActual.current;
+
+        fotoUriActual.current = resultado.uri;
+        setForm((prev) => ({ ...prev, fotoUri: resultado.uri }));
+
+        if (anterior !== resultado.uri) {
+          liberarFotoActual(anterior);
+        }
+      }
       else if (resultado.tipo === 'sin_permiso') setSinPermisoCamara(true);
       else if (resultado.tipo === 'error') setErrorSeleccionFoto(resultado.mensaje);
     } finally {
@@ -128,7 +156,12 @@ export function useCrearReporte(): UseCrearReporteReturn {
   };
 
   const quitarFoto = (): void => {
+    const anterior = fotoUriActual.current;
+    fotoUriActual.current = null;
+
     setForm((prev) => ({ ...prev, fotoUri: null }));
+    liberarFotoActual(anterior);
+
     setErrorSeleccionFoto(null);
     setSinPermisoCamara(false);
   };
@@ -142,6 +175,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       const imageUrl = await subirFoto.mutateAsync({ id: creado.id, uri: form.fotoUri });
       setCreado({ ...creado, image_url: imageUrl });
       setErrorFoto(null);
+      liberarFotoActual(form.fotoUri);
     } catch (err) {
       // 409: el servidor ya tiene una foto, a menudo la de un intento que sí llegó aunque el móvil lo diera
       // por perdido. Se pide el reporte: si trae la foto, el éxito es real y no hay error que mostrar.
@@ -150,6 +184,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
         if (actual?.image_url) {
           setCreado({ ...creado, image_url: actual.image_url });
           setErrorFoto(null);
+          liberarFotoActual(form.fotoUri);
           return;
         }
       }
@@ -214,6 +249,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
     setCreado(reporte);
     setCreadoViaDuplicado(false);
     setErrorFoto(falloFoto);
+    if (!falloFoto) {
+      liberarFotoActual(form.fotoUri);
+    }
     return reporte;
   };
 
@@ -273,6 +311,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       setCreado(actualizado);
       setErrorFoto(null);
       setCreadoViaDuplicado(true);
+      liberarFotoActual(form.fotoUri);
       setDuplicado(null);
     } catch (err) {
       console.error('[useCrearReporte] confirmarEsElMismo error:', err);

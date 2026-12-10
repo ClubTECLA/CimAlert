@@ -23,16 +23,6 @@ async function pesoDeArchivo(uri: string): Promise<number> {
   return (await archivoDeFoto(uri)).size;
 }
 
-/** Borra un intento de compresión que no cupo. En web la uri es un blob en memoria: no hay archivo que borrar. */
-async function descartarArchivo(uri: string): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    new File(uri).delete();
-  } catch {
-    // Ya no existe: no hay nada que limpiar.
-  }
-}
-
 /** Reduce la foto a JPEG de lado largo acotado y menos de 2 MB, como pide el servidor. Re-codificar también
  * convierte HEIC/PNG a JPEG y deja la orientación aplicada (el servidor descarta el EXIF). */
 async function reducirFoto(foto: { uri: string; width: number; height: number }): Promise<string> {
@@ -66,5 +56,25 @@ export async function elegirFoto(origen: OrigenFoto): Promise<ResultadoSeleccion
     return { tipo: 'ok', uri: await reducirFoto(resultado.assets[0]) };
   } catch (error) {
     return { tipo: 'error', mensaje: mensajePrepararFoto(error) };
+  }
+}
+
+/** Libera una blob URL de web cuando la foto deja de necesitarse. */
+export function liberarFoto(uri: string | null | undefined): void {
+  if (Platform.OS !== 'web' || !uri?.startsWith('blob:')) return;
+  URL.revokeObjectURL(uri);
+}
+
+/** Borra un intento de compresión que no cupo. */
+async function descartarArchivo(uri: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    liberarFoto(uri);
+    return;
+  }
+
+  try {
+    new File(uri).delete();
+  } catch {
+    // Ya no existe: no hay nada que limpiar.
   }
 }
