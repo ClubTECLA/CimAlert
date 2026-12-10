@@ -2,10 +2,15 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { actualizarZonasPeligro } from '@/lib/alertasCercanas';
 import { useEsInvitado } from '@/lib/session';
+import { useReportesSSE } from '@/features/reportes/useReportesSSE';
 
 /** Configura la navegación principal y las pantallas de búsqueda y creación de reportes. */
 export default function MainLayout() {
   const esInvitado = useEsInvitado();
+
+  // Tiempo real por SSE: al recibir un evento del backend se invalidan las consultas
+  // de reportes para que el mapa y las pantallas se actualicen sin recargar.
+  useReportesSSE();
 
   // Al entrar a la app se vuelven a tomar los incidentes cercanos como zonas de peligro.
   useEffect(() => {

@@ -15,6 +15,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/ClubTECLA/cimalert/backend/internal/riesgo"
 	"github.com/ClubTECLA/cimalert/backend/internal/usuario"
@@ -90,7 +91,8 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 	iniciarReintentosArchivosPendientes(ctx, auth)
 	rec := usuario.NewRecuperacion(usuarios, mailer, []byte(cfg.RecoverySecret))
 
-	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono)
+	hub := realtime.NewHub()
+	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono, hub)
 	centros := centro.NewService(centro.NewStore(pool))
 
 	return NewRouter(Handlers{
@@ -110,5 +112,9 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		Centros: centro.NewHandler(centros),
 		Areas:   area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(pool), cfg.ReportePoligono)),
-	}, cfg.JWTSecret, usuarios.GetAuthState, WithMaxMultimediaBytes(cfg.MaxMultimediaBytes), WithDocs(cfg.DocsEnabled)), nil
+	}, cfg.JWTSecret, usuarios.GetAuthState,
+		WithMaxMultimediaBytes(cfg.MaxMultimediaBytes),
+		WithDocs(cfg.DocsEnabled),
+		WithRealtime(hub),
+	), nil
 }

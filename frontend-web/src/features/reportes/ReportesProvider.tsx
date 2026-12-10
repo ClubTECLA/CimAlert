@@ -12,6 +12,7 @@ import { publicarReporte, subirFoto, type NuevoReporte } from "./publicarReporte
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
 import { DEFAULT_FILTERS, filterReportes, type ReportFilters } from "./reportFilters";
 import { ReportesContext, type ReportesContextType } from "./ReportesContext.ts";
+import { useReportesSSE } from "./useReportesSSE";
 
 // Datos de incidentes compartidos por el panel "Incidentes", "Nuevo incidente" y la capa del mapa, para que haya
 // una sola descarga y todos se actualicen a la vez (p. ej. al publicar un incidente nuevo).
@@ -128,6 +129,10 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
         void refresh();
         return publicacion;
     }, [refresh]);
+
+    // Tiempo real por SSE: al llegar un evento del backend (reporte creado, eliminado,
+    // actualizado o cambio de estado) se recarga la lista y el mapa.
+    useReportesSSE(() => void refresh());
 
     // Carga al iniciar sesión, consulta periódica solo con la pestaña visible, y recarga al volver a ella.
     useEffect(() => {

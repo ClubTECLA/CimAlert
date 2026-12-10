@@ -15,6 +15,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/ClubTECLA/cimalert/backend/internal/riesgo"
 	"github.com/ClubTECLA/cimalert/backend/internal/usuario"
@@ -44,6 +45,7 @@ type routerConfig struct {
 	sesionRafaga       int
 	sesionIntervalo    time.Duration
 	docs               bool
+	realtime           *realtime.Hub
 }
 
 // RouterOption ajusta NewRouter.
@@ -77,6 +79,12 @@ func WithRateLimitSesion(rafaga int, intervalo time.Duration) RouterOption {
 // exponga la API completa.
 func WithDocs(habilitar bool) RouterOption {
 	return func(c *routerConfig) { c.docs = habilitar }
+}
+
+// WithRealtime activa el endpoint SSE /v1/reportes/stream para empujar
+// eventos de reportes en tiempo real a los frontends conectados.
+func WithRealtime(hub *realtime.Hub) RouterOption {
+	return func(c *routerConfig) { c.realtime = hub }
 }
 
 // Handlers son los handlers de cada funcionalidad que sirve el router.
@@ -263,6 +271,14 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 
 		// Documentación interactiva del contrato; carga /v1/openapi.json.
 		r.GET("/v1/docs", httpapi.ServeDocs)
+	}
+
+	// Endpoint SSE para eventos de reportes en tiempo real.
+	// EventSource no soporta headers Authorization, así que el JWT viaja por
+	// query param ?token=<jwt>. nginx no necesita configuración especial
+	// (no es WebSocket), solo respetar X-Accel-Buffering: no del handler.
+	if cfg.realtime != nil {
+		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, jwtSecret))
 	}
 
 	return r

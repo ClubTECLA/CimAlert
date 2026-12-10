@@ -11,6 +11,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 )
 
@@ -46,15 +47,24 @@ type Archivos interface {
 const tiempoLimpieza = 10 * time.Second
 
 type Service struct {
-	store    store
-	archivos Archivos
-	zona     geo.Poligono
+	store      store
+	archivos   Archivos
+	zona       geo.Poligono
+	publicador realtime.Publicador
 }
 
 // NewService crea un servicio de reportes con la store, el cliente de
-// archivos y la zona donde se permite crear reportes.
-func NewService(store store, archivos Archivos, zona geo.Poligono) *Service {
-	return &Service{store: store, archivos: archivos, zona: zona}
+// archivos, la zona donde se permite crear reportes y un publicador de
+// eventos SSE (puede ser nil para no publicar nada).
+func NewService(store store, archivos Archivos, zona geo.Poligono, publicador realtime.Publicador) *Service {
+	return &Service{store: store, archivos: archivos, zona: zona, publicador: publicador}
+}
+
+// publicar envía un evento por SSE si hay un publicador configurado.
+func (s *Service) publicar(evt realtime.Evento) {
+	if s.publicador != nil {
+		s.publicador.Publicar(evt)
+	}
 }
 
 // Crear crea un reporte del incidente dado, con la ubicación inicial del
@@ -95,6 +105,14 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	if err != nil {
 		return Detalle{}, err
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteCreado,
+		ReporteID: r.ID.String(),
+		UserID:    nuevo.UserID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return s.Obtener(ctx, r.ID)
 }
 
@@ -276,6 +294,13 @@ func (s *Service) AgregarAvistamiento(ctx context.Context, id uuid.UUID) (Detall
 	if err != nil {
 		return Detalle{}, err
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteActualizado,
+		ReporteID: id.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return s.Obtener(ctx, id)
 }
 
@@ -302,6 +327,14 @@ func (s *Service) CambiarEstado(ctx context.Context, rol string, userID, id uuid
 	if err != nil {
 		return Detalle{}, err
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteEstado,
+		ReporteID: id.String(),
+		UserID:    userID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return s.Obtener(ctx, id)
 }
 
@@ -322,6 +355,14 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 	if err != nil {
 		return Detalle{}, err
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteActualizado,
+		ReporteID: id.String(),
+		UserID:    userID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return s.Obtener(ctx, id)
 }
 
@@ -355,6 +396,14 @@ func (s *Service) ActualizarTags(ctx context.Context, userID, id uuid.UUID, tagI
 	if err != nil {
 		return Detalle{}, err
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteActualizado,
+		ReporteID: id.String(),
+		UserID:    userID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return s.Obtener(ctx, id)
 }
 
@@ -386,6 +435,14 @@ func (s *Service) Eliminar(ctx context.Context, rol string, userID, id uuid.UUID
 	for _, m := range multimedia {
 		s.borrarArchivo(ctx, m.Path)
 	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteEliminado,
+		ReporteID: id.String(),
+		UserID:    userID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
 	return nil
 }
 
