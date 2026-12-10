@@ -10,10 +10,28 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// fakePublicador captura los eventos publicados por el servicio para
+// verificar en los tests que se disparan solo en mutaciones exitosas.
+type fakePublicador struct {
+	ultimo    realtime.Evento
+	publicado bool
+}
+
+func (f *fakePublicador) Publicar(evt realtime.Evento) {
+	f.publicado = true
+	f.ultimo = evt
+}
+
+func (f *fakePublicador) reset() {
+	f.publicado = false
+	f.ultimo = realtime.Evento{}
+}
 
 // fakeReporteStore implementa store en memoria.
 // CreateReporte imita a la transacción real (reporte + location) y al
@@ -194,7 +212,8 @@ func (f *fakeReporteStore) ListReportesEnArea(_ context.Context, poligono string
 
 func TestReporteService_Crear(t *testing.T) {
 	store := newFakeReporteStore()
-	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+	publicador := &fakePublicador{}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
 	userID := uuid.New()
 
 	fakeNuevoReporte := Nuevo{
@@ -226,11 +245,26 @@ func TestReporteService_Crear(t *testing.T) {
 	if arg.UserID != userID || arg.Latitude != 32.5027 || arg.Longitude != -117.00371 {
 		t.Fatalf("CreateReporte() arg = %+v, want userID=%v lat=%v lng=%v", arg, userID, 32.5027, -117.00371)
 	}
+
+	// Debe haberse publicado un evento de reporte creado con el id y usuario.
+	if !publicador.publicado {
+		t.Fatal("Crear() no publicó ningún evento SSE")
+	}
+	if publicador.ultimo.Tipo != realtime.EventoReporteCreado {
+		t.Fatalf("evento publicado = %v, want %v", publicador.ultimo.Tipo, realtime.EventoReporteCreado)
+	}
+	if publicador.ultimo.ReporteID != r.Reporte.ID.String() {
+		t.Fatalf("evento reporte_id = %v, want %v", publicador.ultimo.ReporteID, r.Reporte.ID)
+	}
+	if publicador.ultimo.UserID != userID.String() {
+		t.Fatalf("evento user_id = %v, want %v", publicador.ultimo.UserID, userID)
+	}
 }
 
 func TestReporteService_Crear_FueraDeZona(t *testing.T) {
 	store := newFakeReporteStore()
-	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+	publicador := &fakePublicador{}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
 
 	// Centro de San Diego.
 	_, err := svc.Crear(context.Background(), Nuevo{
@@ -245,6 +279,10 @@ func TestReporteService_Crear_FueraDeZona(t *testing.T) {
 	}
 	if store.lastArg != (CreateTxParams{}) || len(store.byID) != 0 {
 		t.Fatalf("Crear() guardó un reporte fuera de la zona: %+v", store.lastArg)
+	}
+	// Fallo de mutación: no debe publicarse ningún evento.
+	if publicador.publicado {
+		t.Fatal("Crear() fallido publicó un evento SSE inesperado")
 	}
 }
 

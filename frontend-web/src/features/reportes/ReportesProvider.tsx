@@ -132,7 +132,19 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
 
     // Tiempo real por SSE: al llegar un evento del backend (reporte creado, eliminado,
     // actualizado o cambio de estado) se recarga la lista y el mapa.
-    useReportesSSE(() => void refresh(), isAuthenticated);
+    // Coalescing: varios eventos cercanos se colapsan en un solo refresh final.
+    // Se omite en pestañas ocultas para no recargar sin que el usuario lo vea.
+    const sseRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const manejarEventoSSE = useCallback(() => {
+        if (document.visibilityState === "hidden") return;
+        if (sseRefreshTimer.current) clearTimeout(sseRefreshTimer.current);
+        sseRefreshTimer.current = setTimeout(() => {
+            sseRefreshTimer.current = null;
+            void refresh();
+        }, 200);
+    }, [refresh]);
+
+    useReportesSSE(manejarEventoSSE, isAuthenticated);
 
     // Carga al iniciar sesión, consulta periódica solo con la pestaña visible, y recarga al volver a ella.
     useEffect(() => {

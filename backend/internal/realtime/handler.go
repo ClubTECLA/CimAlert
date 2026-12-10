@@ -46,15 +46,18 @@ func SSEHandler(h *Hub, tickets *TicketManager) gin.HandlerFunc {
 		c.Writer.Header().Set("X-Accel-Buffering", "no")
 		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 
+		// Registra al cliente y establece la limpieza diferida antes de escribir
+		// la respuesta exitosa. Así ningún evento publicado entre el encabezado
+		// y el registro se pierde.
+		ch := h.Registrar()
+		defer h.Desregistrar(ch)
+
 		c.Writer.WriteHeader(http.StatusOK)
 
 		flusher, ok := c.Writer.(http.Flusher)
 		if ok {
 			flusher.Flush()
 		}
-
-		ch := h.Registrar()
-		defer h.Desregistrar(ch)
 
 		heartbeat := time.NewTicker(25 * time.Second)
 		defer heartbeat.Stop()

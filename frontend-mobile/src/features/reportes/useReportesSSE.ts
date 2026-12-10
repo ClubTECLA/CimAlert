@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionStore } from "@/lib/session";
 import { env } from "@/lib/env";
@@ -14,27 +14,43 @@ export function useReportesSSE() {
   const token = useSessionStore((s) => s.token);
   const modo = useSessionStore((s) => s.modo);
   const idSesion = useSessionStore((s) => s.idSesion);
+  // Coalescing: varios eventos cercanos se colapsan en una sola invalidación.
+  const invalidarTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const conectar = useCallback(() => {
     if (env.useMocks || !token || modo !== "usuario") return;
 
+    // Limpia cualquier invalidación diferida de una conexión anterior.
+    if (invalidarTimer.current) clearTimeout(invalidarTimer.current);
+    invalidarTimer.current = null;
+
     const apiBase = env.apiUrl.replace(/\/+$/, "");
 
+    const programarInvalidacion = (reporteId: string) => {
+      // Cancela cualquier invalidación pendiente para colapsar eventos cercanos.
+      if (invalidarTimer.current) clearTimeout(invalidarTimer.current);
+
+      invalidarTimer.current = setTimeout(() => {
+        invalidarTimer.current = null;
+        // Cancela consultas en vuelo iniciadas antes del evento para evitar
+        // que lecturas obsoletas se solapen con la invalidación.
+        queryClient.cancelQueries({ queryKey: reportesKeys.all });
+        if (reporteId) {
+          queryClient.cancelQueries({ queryKey: detalleKeys.reporte(reporteId) });
+          queryClient.cancelQueries({ queryKey: detalleApiKey(reporteId) });
+        }
+        // Invalidación única al final del ráfaga. React Query refetcha
+        // automáticamente las queries activas (incluida una que esté en vuelo).
+        void queryClient.invalidateQueries({ queryKey: reportesKeys.all });
+        if (reporteId) {
+          void queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(reporteId) });
+          void queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
+        }
+      }, 200);
+    };
+
     const onMessage = (evt: ReporteEventoSSE) => {
-      // Actualiza todas las listas de reportes.
-      void queryClient.invalidateQueries({
-        queryKey: reportesKeys.all,
-      });
-
-      // Actualiza el detalle procesado del reporte afectado.
-      void queryClient.invalidateQueries({
-        queryKey: detalleKeys.reporte(evt.reporte_id),
-      });
-
-      // Actualiza el detalle crudo utilizado por la API.
-      void queryClient.invalidateQueries({
-        queryKey: detalleApiKey(evt.reporte_id),
-      });
+      programarInvalidacion(evt.reporte_id);
     };
 
     const cerrarSesionLocal = () => {
@@ -69,6 +85,9 @@ export function useReportesSSE() {
 
   useEffect(() => {
     const limpiar = conectar();
-    return () => limpiar?.();
+    return () => {
+      if (invalidarTimer.current) clearTimeout(invalidarTimer.current);
+      limpiar?.();
+    };
   }, [conectar]);
 }
