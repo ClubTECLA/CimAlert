@@ -12,15 +12,18 @@ import (
 
 var ErrTicketInvalido = errors.New("ticket inválido o expirado")
 
+const intervaloLimpieza = 30 * time.Second
+
 type ticketInfo struct {
 	userID   uuid.UUID
 	expiraEn time.Time
 }
 
 type TicketManager struct {
-	mu      sync.Mutex
-	tickets map[string]ticketInfo
-	ttl     time.Duration
+	mu             sync.Mutex
+	tickets        map[string]ticketInfo
+	ttl            time.Duration
+	ultimaLimpieza time.Time
 }
 
 func NewTicketManager() *TicketManager {
@@ -43,11 +46,17 @@ func (m *TicketManager) Crear(userID uuid.UUID) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// Limpiar tickets expirados.
-	for existente, info := range m.tickets {
-		if ahora.After(info.expiraEn) {
-			delete(m.tickets, existente)
+	// Limpiar tickets expirados únicamente cada cierto intervalo.
+	if m.ultimaLimpieza.IsZero() ||
+		ahora.Sub(m.ultimaLimpieza) >= intervaloLimpieza {
+
+		for existente, info := range m.tickets {
+			if ahora.After(info.expiraEn) {
+				delete(m.tickets, existente)
+			}
 		}
+
+		m.ultimaLimpieza = ahora
 	}
 
 	m.tickets[ticket] = ticketInfo{
@@ -73,6 +82,8 @@ func (m *TicketManager) Consumir(ticket string) (uuid.UUID, error) {
 
 	delete(m.tickets, ticket)
 
+	// La expiración siempre se comprueba, aunque la limpieza
+	// periódica todavía no haya eliminado este ticket.
 	if time.Now().After(info.expiraEn) {
 		return uuid.Nil, ErrTicketInvalido
 	}
