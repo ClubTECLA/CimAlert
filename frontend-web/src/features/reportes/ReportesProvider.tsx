@@ -151,6 +151,11 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
         if (!isAuthenticated) {
             // Sesión cerrada: las peticiones que sigan en curso pertenecen a la anterior y se descartan.
             sessionRef.current++;
+            // Cancela cualquier refresh diferido por SSE para no recargar con sesión cerrada.
+            if (sseRefreshTimer.current) {
+                clearTimeout(sseRefreshTimer.current);
+                sseRefreshTimer.current = null;
+            }
             return;
         }
 
@@ -177,6 +182,11 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
         return () => {
             clearTimeout(initialLoadId);
             clearInterval(intervalId);
+            // Cancela cualquier refresh diferido por SSE al desmontar.
+            if (sseRefreshTimer.current) {
+                clearTimeout(sseRefreshTimer.current);
+                sseRefreshTimer.current = null;
+            }
             document.removeEventListener("visibilitychange", handleVisibility);
             // Al cerrar sesión no deben quedar datos del usuario anterior, ni su total de reportes.
             areaFilterStore.setTotalReportes(null);
