@@ -1,3 +1,4 @@
+import EventSource from "react-native-sse";
 
 export type ReporteEventoSSE = {
   tipo:
@@ -13,149 +14,176 @@ export type ReporteEventoSSE = {
 
 export type SSEOnMessage = (evt: ReporteEventoSSE) => void;
 
-type ObtenerToken = () => string | null;
+/** Devuelve un access token. Con `renovar = true` debe renovar la sesión antes. */
+type ObtenerToken = (renovar?: boolean) => Promise<string | null>;
+
+const DEBUG_SSE = true; // ponlo en false cuando termines de depurar
+const ESPERA_MIN_MS = 2_000;
+const ESPERA_MAX_MS = 30_000;
+
+const log = (...args: unknown[]) => {
+  if (DEBUG_SSE) console.log("[SSE]", ...args);
+};
+
+class TicketError extends Error {
+  constructor(public status: number) {
+    super(`No se pudo obtener el ticket SSE (HTTP ${status}).`);
+  }
+}
+
+/** Resume un evento de error de react-native-sse: tipo, estado HTTP y mensaje. */
+function describirError(event: unknown) {
+  const e = event as { type?: string; xhrStatus?: number; message?: string };
+  return { tipo: e.type, status: e.xhrStatus, mensaje: e.message };
+}
 
 export class SSEClient {
+  private eventSource: EventSource | null = null;
   private controller: AbortController | null = null;
-  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  private buffer = "";
   private cerrando = true;
+  private conectando = false;
   private timeout: ReturnType<typeof setTimeout> | null = null;
+  private intentos = 0;
 
   constructor(
     private ticketUrl: string,
     private streamUrl: string,
     private obtenerToken: ObtenerToken,
     private onMessage: SSEOnMessage,
+    private onSesionInvalida?: () => void,
   ) {}
 
-  async conectar() {
-    if (this.controller || this.cerrando) return;
+  private async pedirTicket(signal: AbortSignal, renovar: boolean): Promise<string> {
+    const token = await this.obtenerToken(renovar);
+    if (!token) throw new TicketError(401);
 
-    if (this.timeout !== null) {
-      clearTimeout(this.timeout);
-      this.timeout = null;
+    const res = await fetch(this.ticketUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+    log("Ticket:", res.status);
+    if (!res.ok) throw new TicketError(res.status);
+
+    const { ticket } = (await res.json()) as { ticket?: string };
+    if (!ticket) throw new Error("El servidor no devolvió un ticket SSE.");
+    return ticket;
+  }
+
+  /** Un 401 se reintenta una sola vez, renovando antes la sesión. */
+  private async obtenerTicket(signal: AbortSignal): Promise<string> {
+    try {
+      return await this.pedirTicket(signal, false);
+    } catch (error) {
+      if (error instanceof TicketError && error.status === 401) {
+        log("Token rechazado; se intenta renovar la sesión");
+        return await this.pedirTicket(signal, true);
+      }
+      throw error;
     }
+  }
+
+  async conectar() {
+    if (this.cerrando || this.conectando || this.eventSource) return;
+    this.conectando = true;
 
     const controller = new AbortController();
     this.controller = controller;
 
     try {
-      const token = this.obtenerToken();
-
-      if (!token) {
-        throw new Error("No hay una sesión activa.");
-      }
-
-      // Solicitar un ticket temporal con el JWT en Authorization.
-      const ticketResponse = await fetch(this.ticketUrl, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        signal: controller.signal,
-      });
-
-      if (!ticketResponse.ok) {
-        throw new Error("No se pudo obtener el ticket SSE.");
-      }
-
-      const respuesta = await ticketResponse.json() as { ticket?: string };
-
-      if (!respuesta.ticket) {
-        throw new Error("El servidor no devolvió un ticket SSE.");
-      }
-
+      const ticket = await this.obtenerTicket(controller.signal);
       if (this.cerrando || controller.signal.aborted) return;
 
-      // El JWT no se envía en la URL: únicamente el ticket de un solo uso.
       const separador = this.streamUrl.includes("?") ? "&" : "?";
-      const url = `${this.streamUrl}${separador}ticket=${encodeURIComponent(respuesta.ticket)}`;
+      const url = `${this.streamUrl}${separador}ticket=${encodeURIComponent(ticket)}`;
 
-      const response = await fetch(url, {
-        headers: {
-          Accept: "text/event-stream",
-        },
-        signal: controller.signal,
+      const source = new EventSource(url, {
+        headers: { Accept: "text/event-stream" },
+        timeout: 0,
+        pollingInterval: 0,
+        debug: false,
+      });
+      this.eventSource = source;
+
+      source.addEventListener("open", () => {
+        if (this.eventSource !== source || this.cerrando) return;
+        this.intentos = 0;
+        log("Conexión establecida");
       });
 
-      if (!response.ok || !response.body) {
-        throw new Error("No se pudo establecer la conexión SSE.");
-      }
-
-      this.reader = response.body.getReader();
-      await this.leer(controller);
-    } catch (error) {
-      if (!this.cerrando && !controller.signal.aborted) {
-        console.warn("Conexión SSE interrumpida:", error);
-      }
-    } finally {
-      if (this.reader) {
+      source.addEventListener("message", (event) => {
+        if (this.eventSource !== source || this.cerrando) return;
+        if (!event.data) return;
         try {
-          this.reader.releaseLock();
-        } catch {
-          // El lector pudo haber sido cancelado.
+          const evt = JSON.parse(event.data) as ReporteEventoSSE;
+          log("Evento:", evt.tipo, evt.reporte_id);
+          this.onMessage(evt);
+        } catch (error) {
+          console.warn("[SSE] Error procesando evento:", error);
         }
+      });
+
+      source.addEventListener("error", (event) => {
+        if (this.eventSource !== source || this.cerrando) return;
+        console.warn("[SSE] Error en la conexión:", describirError(event));
+        this.reconectar(source);
+      });
+
+      source.addEventListener("close", () => {
+        if (this.eventSource !== source || this.cerrando) return;
+        console.warn("[SSE] El servidor cerró la conexión");
+        this.reconectar(source);
+      });
+    } catch (error) {
+      if (this.cerrando || controller.signal.aborted) return;
+
+      if (error instanceof TicketError && error.status === 401) {
+        console.warn("[SSE] La sesión ya no es válida; no se reintenta.");
+        this.cerrar();
+        this.onSesionInvalida?.();
+        return;
       }
 
-      this.reader = null;
+      console.warn("[SSE] Error obteniendo el ticket:", error);
+      this.programarReconexion();
+    } finally {
+      if (this.controller === controller) this.controller = null;
+      this.conectando = false;
 
-      if (this.controller === controller) {
-        this.controller = null;
-      }
-
-      if (!this.cerrando && !controller.signal.aborted) {
-        this.programarReconexion();
+      // Si se reinició el cliente mientras conectaba, este intento se abortó:
+      // se vuelve a intentar enseguida, sin penalización.
+      if (
+        controller.signal.aborted &&
+        !this.cerrando &&
+        !this.eventSource &&
+        this.timeout === null
+      ) {
+        void this.conectar();
       }
     }
   }
 
-  private async leer(controller: AbortController) {
-    const decoder = new TextDecoder();
-
-    while (!this.cerrando && !controller.signal.aborted && this.reader) {
-      const { value, done } = await this.reader.read();
-
-      if (done) break;
-
-      if (value) {
-        this.buffer += decoder.decode(value, { stream: true });
-        this.procesarBuffer();
-      }
-    }
-
-    if (!this.cerrando && !controller.signal.aborted) {
-      this.buffer += decoder.decode();
-      this.procesarBuffer();
-    }
-  }
-
-  private procesarBuffer() {
-    const partes = this.buffer.split(/\r?\n\r?\n/);
-    this.buffer = partes.pop() ?? "";
-
-    for (const parte of partes) {
-      const linea = parte.split(/\r?\n/).find((l) => l.startsWith("data:"));
-
-      if (!linea) continue;
-
-      const json = linea.slice(5).trim();
-
-      try {
-        this.onMessage(JSON.parse(json) as ReporteEventoSSE);
-      } catch {
-        // Evento no parseable: se ignora.
-      }
-    }
+  private reconectar(source: EventSource) {
+    if (this.eventSource !== source || this.cerrando) return;
+    this.eventSource = null;
+    source.close();
+    this.programarReconexion();
   }
 
   private programarReconexion() {
     if (this.cerrando || this.timeout !== null) return;
 
+    // Espera creciente (2, 4, 8… hasta 30 s) con algo de azar, para que los
+    // celulares no reconecten todos a la vez tras un reinicio del servidor.
+    const base = Math.min(ESPERA_MAX_MS, ESPERA_MIN_MS * 2 ** this.intentos);
+    const espera = base / 2 + Math.random() * (base / 2);
+    this.intentos += 1;
+    log(`Reintento ${this.intentos} en ${Math.round(espera)} ms`);
+
     this.timeout = setTimeout(() => {
       this.timeout = null;
       void this.conectar();
-    }, 5000);
+    }, espera);
   }
 
   cerrar() {
@@ -169,18 +197,14 @@ export class SSEClient {
     this.controller?.abort();
     this.controller = null;
 
-    if (this.reader) {
-      void this.reader.cancel().catch(() => {});
-      this.reader = null;
-    }
-
-    this.buffer = "";
+    this.eventSource?.close();
+    this.eventSource = null;
   }
 
   iniciar() {
     if (!this.cerrando) return;
-
     this.cerrando = false;
+    this.intentos = 0;
     void this.conectar();
   }
 }

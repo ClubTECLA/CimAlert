@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
-/* import * as ImageManipulator from 'expo-image-manipulator'; */
-/* import * as ImagePicker from 'expo-image-picker'; */
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
 import { archivoDeFoto } from './archivo';
 import { comprimirHastaCaber } from './comprimir';
 import { redimensionarA } from './dimensiones';
@@ -35,7 +35,7 @@ async function descartarArchivo(uri: string): Promise<void> {
 
 /** Reduce la foto a JPEG de lado largo acotado y menos de 2 MB, como pide el servidor. Re-codificar también
  * convierte HEIC/PNG a JPEG y deja la orientación aplicada (el servidor descarta el EXIF). */
-/* async function reducirFoto(foto: { uri: string; width: number; height: number }): Promise<string> {
+async function reducirFoto(foto: { uri: string; width: number; height: number }): Promise<string> {
   const tamano = redimensionarA(foto.width, foto.height);
   const acciones = tamano ? [{ resize: tamano }] : [];
   const comprimir = async (calidad: number) =>
@@ -46,11 +46,11 @@ async function descartarArchivo(uri: string): Promise<void> {
       })
     ).uri;
   return comprimirHastaCaber(comprimir, pesoDeArchivo, { descartar: descartarArchivo });
-} */
+}
 
 /** Abre la cámara o la galería y devuelve la uri de una foto ya lista para subir. La galería no pide
  * permiso (selector del sistema); la cámara sí. */
-/* export async function elegirFoto(origen: OrigenFoto): Promise<ResultadoSeleccionFoto> {
+export async function elegirFoto(origen: OrigenFoto): Promise<ResultadoSeleccionFoto> {
   try {
     if (origen === 'camara') {
       const permiso = await ImagePicker.requestCameraPermissionsAsync();
@@ -67,4 +67,4 @@ async function descartarArchivo(uri: string): Promise<void> {
   } catch (error) {
     return { tipo: 'error', mensaje: mensajePrepararFoto(error) };
   }
-} */
+}
