@@ -2,6 +2,7 @@
   "expo": {
     "name": "CimAlert",
     "slug": "frontend-mobile",
+    "owner": "cimalert",
     "version": "1.0.0",
     "scheme": "cimalert",
     "orientation": "portrait",
