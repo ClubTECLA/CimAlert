@@ -18,6 +18,7 @@ import { CapaReportes } from '@/features/mapa/CapaReportes';
 import { MapSearchBar } from '@/features/mapa/MapSearchBar';
 import { PuntoUsuario } from '@/features/mapa/PuntoUsuario';
 import { ReportarFab } from '@/features/mapa/ReportarFab';
+import { movimientoDeSeguimiento } from '@/features/mapa/seguimientoCamara';
 import { UbicacionFab } from '@/features/mapa/UbicacionFab';
 import { useMapaTargetStore } from '@/features/mapa/mapaTargetStore';
 import { avisoDeRefugios } from '@/features/refugios/avisos';
@@ -91,6 +92,9 @@ export default function MainMap() {
   // Con permiso de ubicación concedido, el punto azul sigue al dispositivo mientras el mapa está abierto.
   const [siguiendoUbicacion, setSiguiendoUbicacion] = useState(false);
   const [buscandoUbicacion, setBuscandoUbicacion] = useState(false);
+  // Como en Google Maps: tras tocar "Mi ubicación" la cámara sigue al usuario hasta que mueva el mapa.
+  const [siguiendoCamara, setSiguiendoCamara] = useState(false);
+  const vueloHasta = useRef(0);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const cameraRef = useRef<MapLibreGL.CameraRef>(null);
@@ -148,6 +152,12 @@ export default function MainMap() {
     }
   }, [refugiosQuery.data, selectedRefugioId]);
 
+  /** Algo más tomó el mapa (un gesto, una tarjeta o una búsqueda): la cámara deja de seguir al usuario. */
+  const soltarCamara = useCallback(() => {
+    huboGesto.current = true;
+    setSiguiendoCamara(false);
+  }, []);
+
   /** Pasa a las siguientes capas del mapa; cierra la tarjeta abierta, que podría ser de una capa que ya no se ve. */
   const alternarCapas = useCallback(() => {
     setSelectedReporte(null);
@@ -161,7 +171,7 @@ export default function MainMap() {
    */
   const seleccionar = useCallback(
     (reporte: Reporte) => {
-      huboGesto.current = true;
+      soltarCamara();
       setSelectedRefugioId(null);
       setSelectedReporte(reporte);
       cameraRef.current?.flyTo({
@@ -170,15 +180,15 @@ export default function MainMap() {
         padding: { ...SIN_PADDING, top: pantallaAlto - tarjetaBottom },
       });
     },
-    [pantallaAlto, tarjetaBottom],
+    [pantallaAlto, tarjetaBottom, soltarCamara],
   );
 
   /** Abre la tarjeta del refugio (anclada abajo); el efecto de abajo centra el mapa en su marcador. */
   const seleccionarRefugio = useCallback((refugio: Refugio) => {
-    huboGesto.current = true;
+    soltarCamara();
     setSelectedReporte(null);
     setSelectedRefugioId(refugio.id);
-  }, []);
+  }, [soltarCamara]);
 
   // Centra el marcador del refugio abierto en la franja que deja libre su tarjeta (alto medido + separación
   // inferior). Se repite si cambia el alto medido o el de la pantalla; depende de las coordenadas y no del
@@ -200,9 +210,9 @@ export default function MainMap() {
 
   /** Tocar un grupo de pins: acerca la cámara al zoom en que el grupo se separa. */
   const acercarAGrupo = useCallback((centro: [number, number], zoom: number) => {
-    huboGesto.current = true;
+    soltarCamara();
     cameraRef.current?.flyTo({ center: centro, zoom, duration: 500, padding: SIN_PADDING });
-  }, []);
+  }, [soltarCamara]);
 
   // Punto azul del usuario: solo si el permiso ya se concedió (no se pide al abrir el mapa). Con permiso
   // se ubica al abrir el mapa, sin mover la cámara, y el fix del GPS lo va afinando.
@@ -272,11 +282,11 @@ export default function MainMap() {
   const alMoverse = useCallback(
     (e: { nativeEvent: { userInteraction: boolean } }) => {
       if (!e.nativeEvent.userInteraction) return;
-      huboGesto.current = true;
+      soltarCamara();
       cancelarQuieto();
       setExpandido(false);
     },
-    [cancelarQuieto],
+    [cancelarQuieto, soltarCamara],
   );
 
   /** Programa la expansión de Reportar tras una pausa sin movimiento del mapa. */
@@ -306,6 +316,7 @@ export default function MainMap() {
           const previa = posicionMostrada.current;
           if (huboGesto.current || (previa && distanciaMetros(previa, fresca) < REFINAR_MIN_M)) return;
           posicionMostrada.current = { lat: fresca.lat, lng: fresca.lng };
+          vueloHasta.current = Date.now() + 600;
           cameraRef.current?.flyTo({
             center: [fresca.lng, fresca.lat],
             zoom: MI_UBICACION_ZOOM,
@@ -327,6 +338,8 @@ export default function MainMap() {
       // Si el permiso se acaba de conceder aquí, desde ahora el punto también sigue al dispositivo.
       setSiguiendoUbicacion(true);
       setExpandido(true);
+      vueloHasta.current = Date.now() + 800;
+      setSiguiendoCamara(true);
       cameraRef.current?.flyTo({
         center: [posicion.lng, posicion.lat],
         zoom: MI_UBICACION_ZOOM,
@@ -346,15 +359,30 @@ export default function MainMap() {
     }
   }, []);
 
+  // Cada fix nuevo arrastra la cámara mientras el seguimiento esté activo.
+  useEffect(() => {
+    const movimiento = movimientoDeSeguimiento({
+      siguiendo: siguiendoCamara,
+      posicion: miPosicion,
+      centrada: posicionMostrada.current,
+      ahora: Date.now(),
+      vueloHasta: vueloHasta.current,
+      zoomDelVuelo: MI_UBICACION_ZOOM,
+    });
+    if (!movimiento) return;
+    posicionMostrada.current = miPosicion;
+    cameraRef.current?.easeTo({ ...movimiento, duration: 600, padding: SIN_PADDING });
+  }, [miPosicion, siguiendoCamara]);
+
   // Al elegir un resultado en "Buscar dirección" (app/(main)/buscar.tsx), la cámara vuela hasta
   // ahí. No se marca el punto con ningún pin: es para explorar los reportes de esa zona.
   useEffect(() => {
     if (target && !target.reporteId) {
-      huboGesto.current = true;
+      soltarCamara();
       cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
       clearTarget();
     }
-  }, [target, clearTarget]);
+  }, [target, clearTarget, soltarCamara]);
 
   // "Ver reporte" desde la pantalla de éxito: abre la tarjeta del reporte recién creado/confirmado.
   useEffect(() => {
@@ -366,6 +394,7 @@ export default function MainMap() {
       // Recién creado, la lista puede estar refrescándose: se espera a que termine. Si ya terminó y
       // el reporte no está, se vuela a sus coordenadas y se libera el target para no dejarlo colgado.
       if (actualizandoReportes) return;
+      soltarCamara();
       cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
       clearTarget();
       return;
@@ -373,7 +402,7 @@ export default function MainMap() {
     seleccionar(reporte);
     // Se libera el target para que no reabra la tarjeta cada vez que se refresque la lista.
     clearTarget();
-  }, [target, reportes, actualizandoReportes, clearTarget, seleccionar]);
+  }, [target, reportes, actualizandoReportes, clearTarget, seleccionar, soltarCamara]);
 
   return (
     <View style={styles.container}>
@@ -483,7 +512,11 @@ export default function MainMap() {
             )}
             <BotonRefugios capas={capas} onPress={alternarCapas} />
             <CapasFab onPress={() => setHojaFiltrosAbierta(true)} />
-            <UbicacionFab onPress={() => void irAMiUbicacion()} cargando={buscandoUbicacion} />
+            <UbicacionFab
+              onPress={() => void irAMiUbicacion()}
+              cargando={buscandoUbicacion}
+              siguiendo={siguiendoCamara}
+            />
           </View>
           <View style={[styles.fabWrapper, { bottom: fabBottom }]} pointerEvents="box-none">
             <ReportarFab
