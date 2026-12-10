@@ -253,7 +253,10 @@ export default function MainMap() {
       .catch((err) => {
         console.warn('[MainMap] no se pudo seguir la ubicación:', err);
         // Se libera la bandera para que "Mi ubicación" pueda reintentar el seguimiento.
-        if (!limpiado) setSiguiendoUbicacion(false);
+        if (limpiado) return;
+        setSiguiendoUbicacion(false);
+        // Sin posiciones nuevas no hay nada que seguir: el botón no debe quedarse marcado.
+        setSiguiendoCamara(false);
       });
     return () => {
       limpiado = true;
@@ -333,19 +336,22 @@ export default function MainMap() {
         setAviso('No pudimos obtener tu ubicación. Revisa el permiso y el GPS.');
         return;
       }
-      posicionMostrada.current = { lat: posicion.lat, lng: posicion.lng };
       if (sinFixMasNuevo()) setMiPosicion({ lat: posicion.lat, lng: posicion.lng });
       // Si el permiso se acaba de conceder aquí, desde ahora el punto también sigue al dispositivo.
       setSiguiendoUbicacion(true);
-      setExpandido(true);
-      vueloHasta.current = Date.now() + 800;
-      setSiguiendoCamara(true);
-      cameraRef.current?.flyTo({
-        center: [posicion.lng, posicion.lat],
-        zoom: MI_UBICACION_ZOOM,
-        duration: 800,
-        padding: SIN_PADDING,
-      });
+      // Si el usuario movió el mapa mientras se buscaba la ubicación, la cámara se queda donde la dejó.
+      if (!huboGesto.current) {
+        posicionMostrada.current = { lat: posicion.lat, lng: posicion.lng };
+        setExpandido(true);
+        vueloHasta.current = Date.now() + 800;
+        setSiguiendoCamara(true);
+        cameraRef.current?.flyTo({
+          center: [posicion.lng, posicion.lat],
+          zoom: MI_UBICACION_ZOOM,
+          duration: 800,
+          padding: SIN_PADDING,
+        });
+      }
       // Sin red solo se ven los mosaicos ya descargados: si esa zona (o ese zoom) no se había
       // visto antes, el mapa queda en blanco y conviene decir por qué. Se lee al momento del toque.
       if (!onlineManager.isOnline()) {
