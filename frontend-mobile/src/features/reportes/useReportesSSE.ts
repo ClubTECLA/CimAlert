@@ -16,7 +16,7 @@ export function useReportesSSE() {
   const idSesion = useSessionStore((s) => s.idSesion);
 
   const conectar = useCallback(() => {
-    if (!token || modo !== "usuario") return;
+    if (env.useMocks || !token || modo !== "usuario") return;
 
     const apiBase = env.apiUrl.replace(/\/+$/, "");
 
