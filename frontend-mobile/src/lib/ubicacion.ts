@@ -73,10 +73,14 @@ const SEGUIMIENTO_TIEMPO_MS = 5000;
 
 /**
  * Sigue la posición del dispositivo mientras la app está abierta: llama a `alCambiar` con cada fix nuevo.
+ * Si el seguimiento falla después de arrancar (p. ej. se apaga el GPS), llama a `alFallar` con el motivo.
  * Devuelve la función que cancela el seguimiento (hay que llamarla al desmontar). No pide permisos: quien la
  * llama debe haber comprobado que ya están concedidos.
  */
-export async function seguirPosicion(alCambiar: (posicion: Coordenadas) => void): Promise<() => void> {
+export async function seguirPosicion(
+  alCambiar: (posicion: Coordenadas) => void,
+  alFallar?: (motivo: string) => void,
+): Promise<() => void> {
   const suscripcion = await Location.watchPositionAsync(
     {
       accuracy: Location.Accuracy.Balanced,
@@ -84,6 +88,7 @@ export async function seguirPosicion(alCambiar: (posicion: Coordenadas) => void)
       timeInterval: SEGUIMIENTO_TIEMPO_MS,
     },
     (posicion) => alCambiar(aCoordenadas(posicion)),
+    (motivo) => alFallar?.(motivo),
   );
   return () => suscripcion.remove();
 }

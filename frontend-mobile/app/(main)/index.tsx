@@ -242,22 +242,24 @@ export default function MainMap() {
     if (!siguiendoUbicacion) return;
     let cancelar: (() => void) | null = null;
     let limpiado = false;
+    // Falle al suscribirse o ya en marcha, se libera la bandera: la limpieza del efecto quita la suscripción
+    // y "Mi ubicación" puede reintentar.
+    const alFallar = (err: unknown) => {
+      console.warn('[MainMap] no se pudo seguir la ubicación:', err);
+      if (limpiado) return;
+      setSiguiendoUbicacion(false);
+      // Sin posiciones nuevas no hay nada que seguir: el botón no debe quedarse marcado.
+      setSiguiendoCamara(false);
+    };
     seguirPosicion((posicion) => {
       fixesSeguimiento.current += 1;
       setMiPosicion({ lat: posicion.lat, lng: posicion.lng });
-    })
+    }, alFallar)
       .then((quitar) => {
         if (limpiado) quitar();
         else cancelar = quitar;
       })
-      .catch((err) => {
-        console.warn('[MainMap] no se pudo seguir la ubicación:', err);
-        // Se libera la bandera para que "Mi ubicación" pueda reintentar el seguimiento.
-        if (limpiado) return;
-        setSiguiendoUbicacion(false);
-        // Sin posiciones nuevas no hay nada que seguir: el botón no debe quedarse marcado.
-        setSiguiendoCamara(false);
-      });
+      .catch(alFallar);
     return () => {
       limpiado = true;
       cancelar?.();

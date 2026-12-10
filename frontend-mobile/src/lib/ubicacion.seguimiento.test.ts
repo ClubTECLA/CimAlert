@@ -48,7 +48,21 @@ describe('seguirPosicion', () => {
     expect(observar).toHaveBeenCalledWith(
       expect.objectContaining({ accuracy: 3, distanceInterval: 10 }),
       expect.any(Function),
+      expect.any(Function),
     );
+  });
+
+  it('avisa si el seguimiento falla después de haber arrancado', async () => {
+    const motivos: string[] = [];
+    await seguirPosicion(
+      () => undefined,
+      (motivo) => motivos.push(motivo),
+    );
+    const alError = observar.mock.calls[0][2] as (motivo: string) => void;
+
+    alError('Location services are disabled');
+
+    expect(motivos).toEqual(['Location services are disabled']);
   });
 
   it('devuelve una función que cancela el seguimiento', async () => {
