@@ -12,6 +12,7 @@ import { publicarReporte, subirFoto, type NuevoReporte } from "./publicarReporte
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
 import { DEFAULT_FILTERS, filterReportes, type ReportFilters } from "./reportFilters";
 import { ReportesContext, type ReportesContextType } from "./ReportesContext.ts";
+import { useReportesSSE } from "./useReportesSSE";
 
 // Datos de incidentes compartidos por el panel "Incidentes", "Nuevo incidente" y la capa del mapa, para que haya
 // una sola descarga y todos se actualicen a la vez (p. ej. al publicar un incidente nuevo).
@@ -129,11 +130,32 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
         return publicacion;
     }, [refresh]);
 
+    // Tiempo real por SSE: al llegar un evento del backend (reporte creado, eliminado,
+    // actualizado o cambio de estado) se recarga la lista y el mapa.
+    // Coalescing: varios eventos cercanos se colapsan en un solo refresh final.
+    // Se omite en pestañas ocultas para no recargar sin que el usuario lo vea.
+    const sseRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const manejarEventoSSE = useCallback(() => {
+        if (document.visibilityState === "hidden") return;
+        if (sseRefreshTimer.current) clearTimeout(sseRefreshTimer.current);
+        sseRefreshTimer.current = setTimeout(() => {
+            sseRefreshTimer.current = null;
+            void refresh();
+        }, 200);
+    }, [refresh]);
+
+    useReportesSSE(manejarEventoSSE, isAuthenticated);
+
     // Carga al iniciar sesión, consulta periódica solo con la pestaña visible, y recarga al volver a ella.
     useEffect(() => {
         if (!isAuthenticated) {
             // Sesión cerrada: las peticiones que sigan en curso pertenecen a la anterior y se descartan.
             sessionRef.current++;
+            // Cancela cualquier refresh diferido por SSE para no recargar con sesión cerrada.
+            if (sseRefreshTimer.current) {
+                clearTimeout(sseRefreshTimer.current);
+                sseRefreshTimer.current = null;
+            }
             return;
         }
 
@@ -160,6 +182,11 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
         return () => {
             clearTimeout(initialLoadId);
             clearInterval(intervalId);
+            // Cancela cualquier refresh diferido por SSE al desmontar.
+            if (sseRefreshTimer.current) {
+                clearTimeout(sseRefreshTimer.current);
+                sseRefreshTimer.current = null;
+            }
             document.removeEventListener("visibilitychange", handleVisibility);
             // Al cerrar sesión no deben quedar datos del usuario anterior, ni su total de reportes.
             areaFilterStore.setTotalReportes(null);

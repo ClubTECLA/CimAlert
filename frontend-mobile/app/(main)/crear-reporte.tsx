@@ -24,8 +24,7 @@ import { CerrarButton } from '@/features/reportes/crear/CerrarButton';
 import { ReporteCreado } from '@/features/reportes/crear/ReporteCreado';
 import { ReporteDuplicado } from '@/features/reportes/crear/ReporteDuplicado';
 import { EtiquetaChip } from '@/features/reportes/crear/EtiquetaChip';
-// DESHABILITADO (fotos/comentarios): selector de foto del reporte.
-// import { FotoReporte } from '@/features/reportes/crear/FotoReporte';
+import { FotoReporte } from '@/features/reportes/crear/FotoReporte';
 import { UbicacionActual } from '@/features/reportes/crear/UbicacionActual';
 import {
   categoriasDelPicker,
@@ -249,7 +248,6 @@ export default function CrearReporte() {
             </View>
 
             {/* Foto */}
-            {/* DESHABILITADO (fotos/comentarios): sin selector, `form.fotoUri` queda en null y no se sube nada.
             <Text style={[styles.label, styles.seccionFoto]}>toma o sube una foto (opcional)</Text>
             <FotoReporte
               fotoUri={form.fotoUri}
@@ -260,7 +258,6 @@ export default function CrearReporte() {
               onElegir={elegirFoto}
               onQuitar={quitarFoto}
             />
-            */}
 
             {/* Información adicional (etiquetas por categoría) */}
             <View style={[styles.filaLabel, styles.seccionDescripcion]}>

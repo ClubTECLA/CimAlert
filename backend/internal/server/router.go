@@ -15,6 +15,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/ClubTECLA/cimalert/backend/internal/riesgo"
 	"github.com/ClubTECLA/cimalert/backend/internal/usuario"
@@ -44,6 +45,7 @@ type routerConfig struct {
 	sesionRafaga       int
 	sesionIntervalo    time.Duration
 	docs               bool
+	realtime           *realtime.Hub
 }
 
 // RouterOption ajusta NewRouter.
@@ -77,6 +79,12 @@ func WithRateLimitSesion(rafaga int, intervalo time.Duration) RouterOption {
 // exponga la API completa.
 func WithDocs(habilitar bool) RouterOption {
 	return func(c *routerConfig) { c.docs = habilitar }
+}
+
+// WithRealtime activa el endpoint SSE /v1/reportes/stream para empujar
+// eventos de reportes en tiempo real a los frontends conectados.
+func WithRealtime(hub *realtime.Hub) RouterOption {
+	return func(c *routerConfig) { c.realtime = hub }
 }
 
 // Handlers son los handlers de cada funcionalidad que sirve el router.
@@ -263,6 +271,54 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 
 		// Documentación interactiva del contrato; carga /v1/openapi.json.
 		r.GET("/v1/docs", httpapi.ServeDocs)
+	}
+
+	// Endpoint SSE para eventos de reportes en tiempo real.
+	// EventSource no soporta headers Authorization, así que el JWT viaja por
+	// query param ?token=<jwt>. nginx no necesita configuración especial
+	// (no es WebSocket), solo respetar X-Accel-Buffering: no del handler.
+
+	if cfg.realtime != nil {
+		tickets := realtime.NewTicketManager()
+
+		// Middleware para que Auth reconozca esta ruta como protegida.
+		// Las rutas generadas por OpenAPI normalmente reciben esta clave
+		// automáticamente; esta ruta está registrada directamente en Gin.
+		authScopes := string(httpapi.BearerAuthScopes)
+
+		r.POST("/v1/reportes/stream-ticket",
+			func(c *gin.Context) {
+				c.Set(authScopes, []string{})
+				c.Next()
+			},
+			middleware.Auth(jwtSecret, authScopes, estadoDe),
+			middleware.RequireRole(authScopes),
+			func(c *gin.Context) {
+				userID, ok := middleware.UserIDFromContext(c.Request.Context())
+				if !ok {
+					c.JSON(http.StatusUnauthorized, gin.H{
+						"message": "usuario no autenticado",
+					})
+					return
+				}
+
+				ticket, err := tickets.Crear(userID)
+				if err != nil {
+					slog.Error("error generando ticket SSE", "error", err)
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"message": "no se pudo generar el ticket",
+					})
+					return
+				}
+
+				c.JSON(http.StatusOK, gin.H{
+					"ticket": ticket,
+				})
+			},
+		)
+
+		// Endpoint SSE: autentica mediante un ticket temporal de un solo uso.
+		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, tickets))
 	}
 
 	return r

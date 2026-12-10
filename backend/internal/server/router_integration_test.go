@@ -153,7 +153,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 	}
 	routerOpts = append(routerOpts, cfg.router...)
 
-	reportes := reporte.NewService(reporte.NewStore(testPool(t)), almacen, geo.PoligonoBC)
+	reportes := reporte.NewService(reporte.NewStore(testPool(t)), almacen, geo.PoligonoBC, nil)
 	centros := centro.NewService(centro.NewStore(testPool(t)))
 
 	gin.SetMode(gin.TestMode)
