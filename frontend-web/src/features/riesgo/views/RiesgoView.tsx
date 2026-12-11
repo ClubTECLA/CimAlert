@@ -6,6 +6,7 @@ import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useRiesgo } from "../useRiesgo";
+import { useRiesgoGuideWelcome } from "../useRiesgoGuideWelcome";
 import { barrasCategorias, formatCount, subtituloModelo } from "../riesgo";
 import RiesgoRow from "../components/RiesgoRow";
 import ExportarMenu from "../components/ExportarMenu";
@@ -28,6 +29,9 @@ function Metric({ value, label, color }: { value: string; label: string; color: 
 // "Datasets" (sin diseño en el Figma) abre el panel para importar y borrar datasets históricos.
 // shortcut: sin filtros ni el detalle de zona del Figma; quedan para cuando existan en el backend.
 export default function RiesgoView() {
+    // Ofrece la Guía de Riesgo la primera vez que se abre el panel en el navegador.
+    useRiesgoGuideWelcome();
+
     const { resumen, error, enfocarZona, setPanelAbierto, verEnMapa } = useRiesgo();
     const { closePanel, openPanel } = useCommonPanel();
     const { categories } = useReportes();

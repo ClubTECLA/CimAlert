@@ -28,11 +28,20 @@ export type AreaFilterPreferencesType = {
 
 export const AREA_FILTER_STORAGE_KEY = 'Preferencias de filtrado por área';
 
+/** Guía de Riesgo: recuerda si el usuario ya vio la oferta de visitar la guía. */
+export const RIESGO_GUIDE_STORAGE_KEY = 'Guia de riesgo' as const;
+
+export type RiesgoGuidePreferencesType = {
+    /** Cuando es true, el modal de bienvenida del panel Riesgo no se vuelve a mostrar. */
+    noMostrarGuia: boolean;
+}
+
 export type localStorageRegistryType = {
     "Preferencias generales": GeneralPreferencesType;
     "Preferencias de seguridad": SecurityPreferencesType;
     "Almacenamiento de Busqueda": SearchStorageType;
     [AREA_FILTER_STORAGE_KEY]: AreaFilterPreferencesType;
+    [RIESGO_GUIDE_STORAGE_KEY]: RiesgoGuidePreferencesType;
 };
 
 export type localStorageKeys = keyof localStorageRegistryType;

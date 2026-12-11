@@ -4,7 +4,8 @@ import { ListTile, OptionList } from '@/components/ui/OptionsList';
 import { HiOutlineDocumentReport, HiOutlinePaperAirplane } from 'react-icons/hi';
 import { MdOutlineReportProblem } from 'react-icons/md';
 import { FiFlag } from 'react-icons/fi';
-import { LuUsersRound } from 'react-icons/lu';
+import { LuUsersRound, LuBookOpen } from 'react-icons/lu';
+import { useCommonPanel } from '@/panels/useCommonPanel';
 
 
 const GuiasItems = [
@@ -32,10 +33,17 @@ const GuiasItems = [
         tileName: "Roles y permisos del equipo",
         icon: <LuUsersRound/>,
         onClick: () => {}
+    },
+    {
+        tileName: "Guía de Riesgo",
+        icon: <LuBookOpen/>,
+        onClick: () => openPanel("Guia de riesgo"),
     }
 ]
 
 export default function HelpAndGuidesView() {
+    const { openPanel } = useCommonPanel();
+
     return (
         <ColSection
             arrangementSubsections="toDown"
