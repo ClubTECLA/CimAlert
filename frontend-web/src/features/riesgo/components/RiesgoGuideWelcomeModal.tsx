@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { LuBookOpen } from "react-icons/lu";
 import Button from "@/components/ui/Button";
 import SubSection from "@/components/layout/SubSection";
@@ -17,32 +17,67 @@ export default function RiesgoGuideWelcomeModal() {
     const [, setPrefs] = useLocalStorage(RIESGO_GUIDE_STORAGE_KEY);
     const [noVolverAMostrar, setNoVolverAMostrar] = useState(false);
     const [guardando, setGuardando] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [pendingAction, setPendingAction] = useState<"cerrar" | "visitar" | null>(null);
 
-    const guardarPreferenciaSiAplica = () => {
-        if (!noVolverAMostrar) return;
+    const guardarPreferenciaSiAplica = (): boolean => {
+        if (!noVolverAMostrar) return true;
         setGuardando(true);
         try {
-            setPrefs((actual) => ({ ...actual, noMostrarGuia: true }));
+            const ok = setPrefs((actual) => ({ ...actual, noMostrarGuia: true }));
+            if (!ok) {
+                setSaveError("No se pudo guardar la preferencia.");
+                showMessage("No se pudo guardar la preferencia. Puedes reintentar o continuar sin guardar.", {
+                    color: "red",
+                    showTime: 5000,
+                    title: "Guía de Riesgo",
+                    type: "float",
+                });
+            }
+            return ok;
         } finally {
             setGuardando(false);
         }
     };
 
-    const cerrar = () => {
-        guardarPreferenciaSiAplica();
+    const ejecutarAccion = (action: "cerrar" | "visitar") => {
+        if (action === "visitar") {
+            closeModal();
+            openPanel("Guia de riesgo");
+            showMessage("Guía de Riesgo abierta.", {
+                color: "green",
+                showTime: 3000,
+                title: "Guía de Riesgo",
+                type: "float",
+            });
+            return;
+        }
         closeModal();
     };
 
-    const visitarGuia = () => {
-        guardarPreferenciaSiAplica();
-        closeModal();
-        openPanel("Guia de riesgo");
-        showMessage("Guía de Riesgo abierta.", {
-            color: "green",
-            showTime: 3000,
-            title: "Guía de Riesgo",
-            type: "float",
-        });
+    const intentarAccion = (action: "cerrar" | "visitar") => {
+        setPendingAction(action);
+        if (!guardarPreferenciaSiAplica()) return;
+        setSaveError(null);
+        setPendingAction(null);
+        ejecutarAccion(action);
+    };
+
+    const continuarSinGuardar = () => {
+        const action = pendingAction ?? "cerrar";
+        setSaveError(null);
+        setPendingAction(null);
+        ejecutarAccion(action);
+    };
+
+    const cerrar = () => intentarAccion("cerrar");
+    const visitarGuia = () => intentarAccion("visitar");
+
+    const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === "Escape") {
+            e.preventDefault();
+            cerrar();
+        }
     };
 
     return (
@@ -52,6 +87,7 @@ export default function RiesgoGuideWelcomeModal() {
             aria-modal="true"
             aria-labelledby="riesgo-guide-title"
             className="w-[min(28rem,calc(100vw-2rem))] flex-col gap-4 p-5"
+            onKeyDown={handleKeyDown}
         >
             <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
@@ -73,11 +109,28 @@ export default function RiesgoGuideWelcomeModal() {
                 <input
                     type="checkbox"
                     checked={noVolverAMostrar}
-                    onChange={(e) => setNoVolverAMostrar(e.target.checked)}
+                    onChange={(e) => {
+                        setNoVolverAMostrar(e.target.checked);
+                        if (saveError) setSaveError(null);
+                    }}
                     className="size-4 rounded border-line accent-brand"
                 />
                 No volver a mostrar este mensaje
             </label>
+
+            {saveError && (
+                <div className="rounded-xl border border-danger/30 bg-danger-subtle px-3 py-2 text-sm text-danger" role="alert">
+                    <p>{saveError}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        <Button size="sm" variant="subtle" title="Reintentar" onClick={() => intentarAccion(pendingAction ?? "cerrar")} disabled={guardando}>
+                            Reintentar
+                        </Button>
+                        <Button size="sm" variant="subtle" title="Continuar sin guardar" onClick={continuarSinGuardar} disabled={guardando}>
+                            Continuar sin guardar
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end">
                 <Button

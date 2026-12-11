@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraIcon } from '@/components/icons/CameraIcon';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
@@ -35,12 +35,25 @@ export function FotoReporte({
   const bloqueado = deshabilitado || preparando;
   const [menuAbierto, setMenuAbierto] = useState(false);
 
+  const origenPendiente = useRef<OrigenFoto | null>(null);
+
   const abrirMenu = () => setMenuAbierto(true);
   // Cierra la hoja antes de abrir la cámara o la galería: si no, el selector nativo nace sobre el modal.
   const elegirDesdeMenu = (origen: OrigenFoto) => {
-    setMenuAbierto(false);
-    onElegir(origen);
+    if (Platform.OS === 'ios') {
+      origenPendiente.current = origen;
+      setMenuAbierto(false);
+    } else {
+      setMenuAbierto(false);
+      onElegir(origen);
+    }
   };
+
+  const alCerrarseElMenu = () => {
+    const origen = origenPendiente.current;
+    origenPendiente.current = null;
+    if (origen) onElegir(origen);
+  }
 
   return (
     <View>
@@ -98,6 +111,7 @@ export function FotoReporte({
         visible={menuAbierto}
         onElegir={elegirDesdeMenu}
         onCancelar={() => setMenuAbierto(false)}
+        onDismiss={alCerrarseElMenu}
       />
     </View>
   );

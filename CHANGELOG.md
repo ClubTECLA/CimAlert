@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.5] - 2026-12-
+
+### Agregado
+- Se añadió función de seguimiento en celular, para moverse junto con el usuario.
+- Se agregó un SSE para mantener los reportes en tiempo real actualizados.
+- Se agregó una guía de cómo funciona el apartado de riesgos. Se puede consultar en el perfil en Ayudas y guias.
+
+### Corregido
+- Ahora se pueden mandar fotos y videos, no se muestran a otros usuarios mas que las propias.
+- En iOS, elegir foto de la galería ya no queda bloqueado.
+- Al reportar un reporte ya existente, las fotos o videos ya se añaden al reporte existente y se ven desde webAdmin.
+
 ## [1.0.4] - 2026-12-09
 
 ### Agregado

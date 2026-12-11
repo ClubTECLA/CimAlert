@@ -19,7 +19,7 @@ const headerButtonStyle = "bg-subtle hover:bg-line-soft";
 // cuando el contenido es angosto.
 export default function PanelHeader({ title, subtitle, actions, onClose, onBack }: PanelHeaderProps) {
     return (
-        <div className="flex w-full min-w-max items-center gap-3 font-ui">
+        <div className="flex w-full sm:min-w-max items-center gap-3 font-ui">
             <PanelNavButton kind="back" className={headerButtonStyle} onNavigate={onBack} />
             <PanelNavButton kind="close" className={headerButtonStyle} onNavigate={onClose} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
