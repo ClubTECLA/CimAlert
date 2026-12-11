@@ -19,14 +19,14 @@ export default function GuiaRiesgoView() {
             footerElement="CimAlert · consola v1.0 · sep 2026"
             className="min-h-0"
         >
-            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(28rem,calc(30vw-2rem))]">
+            <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(28rem,calc(30vw-2rem))]">
                 <SegmentedTabs format="row" activeTab={tab} onChange={setTab}>
                     <TabItem tabTitle="Resumen" />
                     <TabItem tabTitle="Mapa" />
                     <TabItem tabTitle="Datasets" />
                 </SegmentedTabs>
 
-                <div className="-mr-3 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-0.5 pb-4 pr-3.5 sm:-mr-4 sm:pr-4.5">
+                <div className="-mr-3 flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-0.5 pb-4 pr-3.5 sm:-mr-4 sm:pr-4.5">
 
                 {tab === 0 && (
                     <div className="flex flex-col gap-5">
@@ -177,7 +177,7 @@ export default function GuiaRiesgoView() {
                             </div>
                         </SubSection>
 
-                        <SubSection format="col" className="gap-4 rounded-2xl border border-line bg-white p-4">
+                        <SubSection format="col" className="min-w-0 gap-4 rounded-2xl border border-line bg-white p-4">
                             <div className="flex items-center gap-2">
                                 <span className="flex size-7 items-center justify-center rounded-full bg-canvas text-ink font-bold text-xs">4</span>
                                 <h3 className="text-sm font-bold text-ink">Importar datasets</h3>
@@ -209,58 +209,58 @@ export default function GuiaRiesgoView() {
                                 La primera fila debe ser el encabezado. Usa estos nombres (las obligatorias deben estar presentes):
                             </p>
 
-                            <div className="overflow-x-auto rounded-xl border border-line">
-                                <table className="w-full min-w-[520px] text-left text-xs">
+                            <div className="w-full max-w-full overflow-x-auto rounded-xl border border-line">
+                                <table className="w-full min-w-[640px] text-left text-xs">
                                     <thead className="bg-subtle text-ink-muted">
                                         <tr>
-                                            <th className="px-3 py-2 font-semibold">Columna</th>
-                                            <th className="px-3 py-2 font-semibold">Obligatoria</th>
+                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Columna</th>
+                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Obligatoria</th>
                                             <th className="px-3 py-2 font-semibold">Qué poner</th>
-                                            <th className="px-3 py-2 font-semibold">Ejemplo</th>
+                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Ejemplo</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-line-soft text-ink">
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Latitud</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Coordenada latitud del reporte.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted">32.5149</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Latitud</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Coordenada latitud del reporte.</td>
+                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">32.5149</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Longitud</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Coordenada longitud del reporte.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted">-117.0382</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Longitud</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Coordenada longitud del reporte.</td>
+                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">-117.0382</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Mes/año del Incidente</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Fecha/mes del incidente. Formatos: <span className="font-mono">AAAA-MM</span>, <span className="font-mono">MM/AAAA</span> o <span className="font-mono">DD/MM/AAAA</span>.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted">2025-08</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Mes/año del Incidente</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Fecha/mes del incidente. Formatos: <span className="font-mono">AAAA-MM</span>, <span className="font-mono">MM/AAAA</span> o <span className="font-mono">DD/MM/AAAA</span>.</td>
+                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">2025-08</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Categoria</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Nombre de la categoría (debe coincidir con el catálogo).</td>
-                                            <td className="px-3 py-2 text-ink-muted">Inundación</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Categoria</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Nombre de la categoría (debe coincidir con el catálogo).</td>
+                                            <td className="px-3 py-2 text-ink-muted whitespace-nowrap">Inundación</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Colonia</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Colonia o zona del reporte.</td>
-                                            <td className="px-3 py-2 text-ink-muted">Centro</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Colonia</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Colonia o zona del reporte.</td>
+                                            <td className="px-3 py-2 text-ink-muted whitespace-nowrap">Centro</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Personas afectadas (total)</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Número de personas afectadas.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted">3</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Personas afectadas (total)</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Número de personas afectadas.</td>
+                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">3</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-3 py-2 font-mono">Fallecidos</td>
-                                            <td className="px-3 py-2"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted">Número de fallecidos.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted">0</td>
+                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Fallecidos</td>
+                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
+                                            <td className="px-3 py-2 text-ink-muted break-words">Número de fallecidos.</td>
+                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">0</td>
                                         </tr>
                                     </tbody>
                                 </table>
