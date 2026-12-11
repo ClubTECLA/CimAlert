@@ -3,8 +3,9 @@ subirMultimedia:
     operationId: subirMultimedia
     summary: Subir la foto o el video de un reporte
     description: >
-      Sube la foto o el video del reporte. Solo lo puede subir su creador, y un
-      solo archivo (foto o video, no los dos) por usuario por reporte. La foto
+      Sube la foto o el video del reporte. Lo puede subir su creador, o cualquier
+      rol oficial (no ciudadano), y un solo archivo (foto o video, no los dos)
+      por usuario por reporte. La foto
       debe ser un JPEG ya reducido por la app. El video debe ser un MP4 (H.264)
       ya comprimido por la app, de unos 5 segundos (por defecto el servidor acepta
       hasta 6; el despliegue puede cambiarlo con MAX_VIDEO_SEGUNDOS); los .mov de
@@ -45,7 +46,7 @@ subirMultimedia:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '404':
-        description: Reporte no encontrado, o el usuario no es su creador
+        description: Reporte no encontrado, o el usuario no tiene permiso (no es creador ni rol oficial)
         content:
           application/json:
             schema:
