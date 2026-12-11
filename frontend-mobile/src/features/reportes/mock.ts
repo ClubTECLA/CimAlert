@@ -309,7 +309,7 @@ export const reportesMock: ReportesApi = {
   },
 
   /** Suma un apoyo y devuelve el reporte; falla si no existe. */
-  async confirmarDuplicado(id) {
+  async confirmarAvistamiento(id) {
     await delay(600);
     reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
     const actualizado = reportes.find((r) => r.id === id);

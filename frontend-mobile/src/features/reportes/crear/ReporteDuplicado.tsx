@@ -14,8 +14,6 @@ interface ReporteDuplicadoProps {
   reporte: Reporte;
   distanciaM: number;
   confirmando: boolean;
-  /** El usuario ya había elegido una foto: al confirmar no se sube, porque el reporte es de otra persona. */
-  fotoDescartada?: boolean;
   /** Error al confirmar o al crear el reporte nuevo (p. ej. sin conexión); se muestra sobre los botones. */
   error?: string | null;
   onConfirmar: () => void;
@@ -26,15 +24,13 @@ interface ReporteDuplicadoProps {
 
 /**
  * Pantalla "¿Es el mismo incidente?" (Figma 19): aparece en vez de la hoja de
- * reporte cuando ya existe uno parecido cerca. "Sí" suma una confirmación al
- * reporte existente (useConfirmarDuplicado); "No" crea uno nuevo con los datos
- * que el usuario ya llenó; la X vuelve al formulario sin enviar nada.
+ * reporte cuando ya existe uno parecido cerca. "Sí" registra al usuario, suma
+ * un avistamiento y adjunta la foto si eligió una; "No" crea uno nuevo.
  */
 export function ReporteDuplicado({
   reporte,
   distanciaM,
   confirmando,
-  fotoDescartada = false,
   error,
   onConfirmar,
   onRechazar,
@@ -91,9 +87,7 @@ export function ReporteDuplicado({
             <InfoIcon size={18} color={colors.slate} />
             <Text style={styles.infoTexto}>
               Si es el mismo, confirmarlo ayuda a verificarlo más rápido y evita reportes repetidos.
-              {fotoDescartada
-                ? ' La foto que elegiste no se agrega: solo quien creó el reporte puede subirla. Si prefieres conservarla, crea uno nuevo.'
-                : ''}
+              Si elegiste una foto, también podrás agregarla al reporte existente.
             </Text>
           </View>
         </View>

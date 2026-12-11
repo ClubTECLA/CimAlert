@@ -86,7 +86,18 @@ export const reportesHttp: ReportesApi = {
   },
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),
-  confirmarDuplicado: async (id) => {
+  confirmarDuplicado: asyn (id) => {
+    await http<void>(
+      `/reportes/${id}/confirmar-duplicado`,
+      { method: 'POST' },
+    );
+
+    const incidentes = await catalogoParaLeer();
+    const reporte = await detalleApi(id);
+
+    return mapearDetalle(reporte, incidentes, env.apiUrl);
+  },
+  confirmarAvistamiento: async (id) => {
     const incidentes = await catalogoParaLeer();
 
     const reporte = await http<ReporteApi>(

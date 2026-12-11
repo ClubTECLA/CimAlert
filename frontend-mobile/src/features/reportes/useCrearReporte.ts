@@ -7,7 +7,7 @@ import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useConfirmarDuplicado, useCrearReporteMutation, useSubirFoto } from './hooks';
+import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto } from './hooks';
 import { reportesApi } from './api';
 import { mapearDetalle } from './mappers';
 
@@ -67,7 +67,7 @@ export interface UseCrearReporteReturn {
   /** "No, es otro": descarta el parecido y crea el reporte nuevo con los datos ya llenados. */
   seguirReportando: () => Promise<void>;
   /** Cierra "¿Es el mismo incidente?" y vuelve al formulario con lo ya llenado, sin enviar nada. */
-  cancelarDuplicado: () => void;
+  cancelarAvistamiento: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +102,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const [sinPermisoCamara, setSinPermisoCamara] = useState(false);
   const [errorFoto, setErrorFoto] = useState<ErrorFoto | null>(null);
   const crear = useCrearReporteMutation();
-  const confirmar = useConfirmarDuplicado();
+  const confirmarDuplicado = useConfirmarDuplicado();
+  const confirmarAvistamiento = useConfirmarAvistamiento();
   const subirFoto = useSubirFoto();
   const enviando = useRef(false);
   // Candado síncrono, como `enviando`: dos toques seguidos no deben abrir el selector dos veces.
@@ -271,7 +272,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
       setErrors({});
       // Un error viejo de la otra mutación no debe tapar el de este intento.
       crear.reset();
-      confirmar.reset();
+      useConfirmarDuplicado.reset();
+      confirmarAvistamiento.reset();
 
       // Antes de crear, se cruza contra los reportes vigentes por si ya existe
       // uno parecido cerca (misma categoría, mismo rumbo, todavía reciente).
@@ -303,16 +305,41 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const confirmarEsElMismo = async (): Promise<void> => {
     if (!duplicado || enviando.current) return;
     enviando.current = true;
+
     try {
       crear.reset();
-      confirmar.reset();
-      // Sin foto: el reporte existente es de otra persona y el backend solo deja subirla a su creador.
-      const actualizado = await confirmar.mutateAsync({ id: duplicado.reporte.id });
+      confirmarDuplicado.reset();
+      confirmarAvistamiento.reset();
+
+      // Se registra la relación usuario-reporte.
+      await confirmarDuplicado.mutateAsync({ id: duplicado.reporte.id });
+
+      // Se registra el avistamiento y obtiene el reporte actualizado.
+      const actualizado = await confirmarAvistamiento.mutateAsync({ id: duplicado.reporte.id, });
+
       setCreado(actualizado);
-      setErrorFoto(null);
       setCreadoViaDuplicado(true);
-      liberarFotoActual(form.fotoUri);
       setDuplicado(null);
+      setErrorFoto(null);
+
+      // Sube la foto despues de registrar la relación
+      if (form.fotoUri) {
+        try {
+          const imageUrl = await.subirFoto.mutateAsync({
+            id: actualizado.id,
+            uri: form.fotoUri,
+          });
+
+          setCreado((prev) => prev ? { ...prev, image_url: imageUrl } : prev,);
+          setErrorFoto(null);
+          liberarFotoActual(form.fotoUri);
+        } catch (err) {
+            setErrorFoto({
+              mensaje: mensajeSubidaFoto(err),
+              reintentable: esFotoReintentable(err),
+            });
+        }
+      }
     } catch (err) {
       console.error('[useCrearReporte] confirmarEsElMismo error:', err);
     } finally {
@@ -325,7 +352,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     if (!duplicado || enviando.current) return;
     enviando.current = true;
     try {
-      confirmar.reset();
+      confirmarDuplicado.reset();
+      confirmarAvistamiento.reset();
       setDuplicado(null);
       await crearNuevo();
     } catch (err) {
@@ -335,21 +363,24 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
   };
 
-  const cancelarDuplicado = (): void => {
+  const cancelarAvistamiento = (): void => {
     if (enviando.current) return;
-    confirmar.reset();
+    confirmarDuplicado.reset();
+    confirmarAvistamiento.reset();
     setDuplicado(null);
   };
 
   return {
     form,
     errors,
-    isSubmitting: buscandoDuplicado || crear.isPending || confirmar.isPending || preparandoFoto,
+    isSubmitting: buscandoDuplicado || crear.isPending || confirmarDuplicado.isPending || confirmarAvistamiento.isPending || preparandoFoto,
     submitError: crear.isError
       ? mensajeDeError(crear.error, 'No se pudo enviar el reporte. Intenta de nuevo.')
-      : confirmar.isError
-        ? mensajeDeError(confirmar.error, 'No se pudo confirmar el reporte. Intenta de nuevo.')
-        : null,
+      : confirmarDuplicado.isError
+        ? mensajeDeError(confirmarDuplicado.error, 'No se pudo registrar la confirmación. Intenta de nuevo.')
+        : confirmarAvistamiento.isError
+          ? mensajeDeError(confirmarAvistamiento.error, 'No se pudo registrar el avistamiento. Intenta de nuevo.')
+          : null,
     creado,
     creadoViaDuplicado,
     duplicado,
@@ -367,6 +398,6 @@ export function useCrearReporte(): UseCrearReporteReturn {
     submit,
     confirmarEsElMismo,
     seguirReportando,
-    cancelarDuplicado,
+    cancelarAvistamiento,
   };
 }

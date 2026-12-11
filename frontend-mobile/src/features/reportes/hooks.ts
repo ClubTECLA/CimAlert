@@ -82,11 +82,24 @@ export function useComentar(reporteId: string) {
   });
 }
 
-/** Confirma un reporte existente e invalida la lista al completarse. */
+/** Registra al usuario como participante de un reporte duplicado e invalida las consultas relacionadas. */
 export function useConfirmarDuplicado() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id }: { id: string }) => reportesApi.confirmarDuplicado(id),
+    onSuccess: async (_reporte, { id }) => {
+      await queryClient.invalidateQueries({ queryKey: detalleApiKey(id) });
+      await queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(id) });
+      await queryClient.invalidateQueries({ queryKey: reportesKeys.all });
+    },
+  });
+}
+
+/** Confirma un reporte existente e invalida la lista al completarse. */
+export function useConfirmarAvistamiento() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => reportesApi.confirmarAvistamiento(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: reportesKeys.all }),
   });
 }
