@@ -209,61 +209,30 @@ export default function GuiaRiesgoView() {
                                 La primera fila debe ser el encabezado. Usa estos nombres (las obligatorias deben estar presentes):
                             </p>
 
-                            <div className="w-full max-w-full overflow-x-auto rounded-xl border border-line">
-                                <table className="w-full min-w-[640px] text-left text-xs">
-                                    <thead className="bg-subtle text-ink-muted">
-                                        <tr>
-                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Columna</th>
-                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Obligatoria</th>
-                                            <th className="px-3 py-2 font-semibold">Qué poner</th>
-                                            <th className="px-3 py-2 font-semibold whitespace-nowrap">Ejemplo</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-line-soft text-ink">
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Latitud</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Coordenada latitud del reporte.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">32.5149</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Longitud</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Coordenada longitud del reporte.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">-117.0382</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Mes/año del Incidente</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Fecha/mes del incidente. Formatos: <span className="font-mono">AAAA-MM</span>, <span className="font-mono">MM/AAAA</span> o <span className="font-mono">DD/MM/AAAA</span>.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">2025-08</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Categoria</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[11px] font-semibold text-danger">Sí</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Nombre de la categoría (debe coincidir con el catálogo).</td>
-                                            <td className="px-3 py-2 text-ink-muted whitespace-nowrap">Inundación</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Colonia</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Colonia o zona del reporte.</td>
-                                            <td className="px-3 py-2 text-ink-muted whitespace-nowrap">Centro</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Personas afectadas (total)</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Número de personas afectadas.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">3</td>
-                                        </tr>
-                                        <tr>
-                                            <td className="px-3 py-2 font-mono whitespace-nowrap">Fallecidos</td>
-                                            <td className="px-3 py-2 whitespace-nowrap"><span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">No</span></td>
-                                            <td className="px-3 py-2 text-ink-muted break-words">Número de fallecidos.</td>
-                                            <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">0</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                            <div className="flex flex-col gap-3">
+                                {[
+                                    { nombre: "Latitud", obligatoria: true, desc: "Coordenada latitud del reporte.", ejemplo: "32.5149" },
+                                    { nombre: "Longitud", obligatoria: true, desc: "Coordenada longitud del reporte.", ejemplo: "-117.0382" },
+                                    { nombre: "Mes/año del Incidente", obligatoria: true, desc: "Fecha/mes del incidente. Formatos aceptados: AAAA-MM, MM/AAAA o DD/MM/AAAA.", ejemplo: "2025-08" },
+                                    { nombre: "Categoria", obligatoria: true, desc: "Nombre de la categoría (debe coincidir con el catálogo).", ejemplo: "Inundación" },
+                                    { nombre: "Colonia", obligatoria: false, desc: "Colonia o zona del reporte (ayuda a la vista por colonias).", ejemplo: "Centro" },
+                                    { nombre: "Personas afectadas (total)", obligatoria: false, desc: "Número de personas afectadas.", ejemplo: "3" },
+                                    { nombre: "Fallecidos", obligatoria: false, desc: "Número de fallecidos.", ejemplo: "0" },
+                                ].map((col) => (
+                                    <div key={col.nombre} className="rounded-xl border border-line-soft bg-subtle/40 px-3 py-3">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-mono text-xs font-semibold text-ink">{col.nombre}</span>
+                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${col.obligatoria ? "bg-danger-subtle text-danger" : "bg-white text-ink-muted border border-line"}`}>
+                                                {col.obligatoria ? "Obligatoria" : "Opcional"}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1.5 text-xs text-ink-muted leading-relaxed">{col.desc}</p>
+                                        <p className="mt-1 text-xs text-ink-muted">
+                                            <span className="font-medium text-ink">Ejemplo:</span>{" "}
+                                            <span className="font-mono">{col.ejemplo}</span>
+                                        </p>
+                                    </div>
+                                ))}
                             </div>
 
                             <div className="rounded-xl bg-subtle px-3 py-3">
