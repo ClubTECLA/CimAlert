@@ -10,17 +10,18 @@ interface MenuFotoModalProps {
   visible: boolean;
   onElegir: (origen: OrigenFoto) => void;
   onCancelar: () => void;
+  onDismiss?: () => void;
 }
 
 /**
  * Hoja "Agregar foto" con el lenguaje de las demás hojas de la app: cámara a la izquierda, galería a la
  * derecha, ambas como botones circulares de solo icono, y Cancelar en rojo al pie.
  */
-export function MenuFotoModal({ visible, onElegir, onCancelar }: MenuFotoModalProps) {
+export function MenuFotoModal({ visible, onElegir, onCancelar, onDismiss }: MenuFotoModalProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onCancelar}>
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onCancelar} onDismiss={onDismiss}>
       <View style={styles.fondo}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancelar} accessibilityLabel="Cerrar menú de foto" />
         <View style={[styles.hoja, { paddingBottom: Math.max(insets.bottom, 0) + 24 }]}>

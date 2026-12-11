@@ -41,6 +41,14 @@
           "isIosBackgroundLocationEnabled": true
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CimAlert necesita acceder a tus fotos para adjuntar imagenes a los reportes.",
+          "cameraPermission": "CimAlert necesita acceder a la camara para tomar fotos de los incidentes.",
+          "microphonePermission": false
+        }
+      ],
       "expo-secure-store"
     ],
     "extra": {

@@ -48,12 +48,15 @@ export async function elegirFoto(origen: OrigenFoto): Promise<ResultadoSeleccion
     }
     // `quality: 1`: aquí no se comprime; de eso se encarga `reducirFoto` una sola vez.
     const opciones = { mediaTypes: ['images' as const], quality: 1, exif: false };
+
     const resultado =
       origen === 'camara'
         ? await ImagePicker.launchCameraAsync(opciones)
         : await ImagePicker.launchImageLibraryAsync(opciones);
+
     if (resultado.canceled) return { tipo: 'cancelado' };
-    return { tipo: 'ok', uri: await reducirFoto(resultado.assets[0]) };
+    const uri = await reducirFoto(resultado.assets[0]);
+    return { tipo: 'ok', uri };
   } catch (error) {
     return { tipo: 'error', mensaje: mensajePrepararFoto(error) };
   }
