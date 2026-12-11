@@ -21,6 +21,7 @@ var (
 	ErrTagInvalido          = errors.New("tag no es del incidente del reporte")
 	ErrDemasiadosTags       = errors.New("demasiados tags")
 	ErrEliminarNoPermitido  = errors.New("usuario no puede eliminar el reporte")
+	ErrReporteYaConfirmado  = errors.New("el usuario ya confirmo este reporte")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -39,4 +40,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrTagInvalido, Status: http.StatusBadRequest, Message: "algun tag no pertenece al tipo de incidente del reporte"},
 	{Err: ErrDemasiadosTags, Status: http.StatusBadRequest, Message: "demasiados tags"},
 	{Err: ErrEliminarNoPermitido, Status: http.StatusForbidden, Message: "solo un rol distinto de ciudadano puede eliminar reportes"},
+	{Err: ErrReporteYaConfirmado, Status: http.StatusConflict, Message: "el usuario ya confirmo este reporte"},
 }

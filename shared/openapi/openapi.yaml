@@ -55,6 +55,8 @@ paths:
     $ref: './paths/reportes.yaml#/tagsReporte'
   /reportes/{reporteId}/historico:
     $ref: './paths/reportes.yaml#/historicoReporte'
+  /reportes/{reporteId}/confirmar-duplicado:
+    $ref: './paths/reportes.yaml#/confirmarDuplicado'
   /auth/register:
     $ref: './paths/auth.yaml#/register'
   /auth/login:
