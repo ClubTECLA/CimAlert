@@ -6,6 +6,7 @@ import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useRiesgo } from "../useRiesgo";
+import { useRiesgoGuideWelcome } from "../useRiesgoGuideWelcome";
 import { barrasCategorias, formatCount, subtituloModelo } from "../riesgo";
 import RiesgoRow from "../components/RiesgoRow";
 import ExportarMenu from "../components/ExportarMenu";
@@ -28,6 +29,9 @@ function Metric({ value, label, color }: { value: string; label: string; color: 
 // "Datasets" (sin diseño en el Figma) abre el panel para importar y borrar datasets históricos.
 // shortcut: sin filtros ni el detalle de zona del Figma; quedan para cuando existan en el backend.
 export default function RiesgoView() {
+    // Ofrece la Guía de Riesgo la primera vez que se abre el panel en el navegador.
+    useRiesgoGuideWelcome();
+
     const { resumen, error, enfocarZona, setPanelAbierto, verEnMapa } = useRiesgo();
     const { closePanel, openPanel } = useCommonPanel();
     const { categories } = useReportes();
@@ -63,10 +67,10 @@ export default function RiesgoView() {
                 <ExportarMenu />
             </>}
             arrangementSubsections="toDown"
-            className="min-h-0"
+            className="min-h-0 p-4"
         >
-            {/* Mismo ancho fijo que los demás paneles. */}
-            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
+            {/* Ocupa todo el ancho disponible del panel. */}
+            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui">
                 {/* En teléfono el panel tapa el mapa entero: se cierra y el riesgo sigue en el mapa (modo mapa). */}
                 <Button
                     size="md"

@@ -11,6 +11,7 @@ import SummaryView from "@/features/resumen/views/SummaryView";
 import UsersView from "@/features/usuarios/views/UsersView";
 import RiesgoView from "@/features/riesgo/views/RiesgoView";
 import DatasetsView from "@/features/riesgo/views/DatasetsView";
+import GuiaRiesgoView from "@/features/riesgo/views/GuiaRiesgoView";
 import type { PanelViewKey, PanelViewPropsMap } from "./panelTypes";
 import SearchView from "@/features/busqueda/views/SearchView";
 import CentrosView from "@/features/centros/views/CentrosView";
@@ -37,6 +38,7 @@ export const panelRegistry = {
     "Busqueda": SearchView,
     "Riesgo": RiesgoView,
     "Datasets históricos": DatasetsView,
+    "Guia de riesgo": GuiaRiesgoView,
     "Centros": CentrosView,
     "Detalle Centro": CentroDetailView,
     "Nuevo Centro": NewCentroView,
