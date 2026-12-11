@@ -308,6 +308,14 @@ export const reportesMock: ReportesApi = {
     reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
   },
 
+    /** Simula el registro de participación en un reporte existente. */
+  async confirmarDuplicado(id) {
+    await delay(300);
+    const reporte = reportes.find((r) => r.id === id);
+    if (!reporte) throw new Error(`Reporte ${id} no encontrado`);
+    return reporte;
+  },
+
   /** Suma un apoyo y devuelve el reporte; falla si no existe. */
   async confirmarAvistamiento(id) {
     await delay(600);
