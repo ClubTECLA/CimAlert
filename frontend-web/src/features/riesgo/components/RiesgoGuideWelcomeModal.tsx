@@ -76,7 +76,7 @@ export default function RiesgoGuideWelcomeModal() {
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key === "Escape") {
             e.preventDefault();
-            closeModal();
+            cerrar();
         }
     };
 
