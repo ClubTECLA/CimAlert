@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LuGuide, LuX } from "react-icons/lu";
+import { LuBookOpen, LuX } from "react-icons/lu";
 import Button from "@/components/ui/Button";
 import SubSection from "@/components/layout/SubSection";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
@@ -7,7 +7,6 @@ import useModals from "@/panels/useModals";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { RIESGO_GUIDE_STORAGE_KEY } from "@/types/localStorage-types";
-import { formatCount } from "../riesgo";
 
 // Modal de bienvenida que se ofrece la primera vez que se abre el panel "Riesgo".
 // Pregunta si el usuario quiere visitar la guía de uso y deja la opción de no
@@ -16,7 +15,7 @@ export default function RiesgoGuideWelcomeModal() {
     const { closeModal } = useModals();
     const { openPanel } = useCommonPanel();
     const { showMessage } = useSysMessage();
-    const [prefs, setPrefs] = useLocalStorage(RIESGO_GUIDE_STORAGE_KEY);
+    const [, setPrefs] = useLocalStorage(RIESGO_GUIDE_STORAGE_KEY);
     const [guardando, setGuardando] = useState(false);
 
     const marcarYCerrar = async (visitarGuia: boolean) => {
@@ -50,7 +49,7 @@ export default function RiesgoGuideWelcomeModal() {
         >
             <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                    <LuGuide className="size-5 text-brand-text" aria-hidden />
+                    <LuBookOpen className="size-5 text-brand-text" aria-hidden />
                     <h2 id="riesgo-guide-title" className="text-lg font-bold text-ink">
                         ¿Conoces el panel de Riesgo?
                     </h2>
@@ -86,7 +85,7 @@ export default function RiesgoGuideWelcomeModal() {
                 </Button>
                 <Button
                     title={guardando ? "Abriendo guía…" : "Visitar guía"}
-                    icon={<LuGuide />}
+                    icon={<LuBookOpen />}
                     variant="primary"
                     disabled={guardando}
                     onClick={() => void marcarYCerrar(true)}

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useModals } from "@/panels/useModals";
+import useModals from "@/panels/useModals";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { RIESGO_GUIDE_STORAGE_KEY } from "@/types/localStorage-types";
 
@@ -10,28 +10,17 @@ import { RIESGO_GUIDE_STORAGE_KEY } from "@/types/localStorage-types";
  * deja de aparecer al abrir el panel.
  */
 export function useRiesgoGuideWelcome() {
-    const [prefs, setPrefs] = useLocalStorage(RIESGO_GUIDE_STORAGE_KEY);
-    const { openModal } = useModals();
+    const [prefs] = useLocalStorage(RIESGO_GUIDE_STORAGE_KEY);
+    const openModal = useModals().openModal;
 
     // Solo al montar el panel Riesgo: si aún no se ha descartado, se ofrece la guía.
     useEffect(() => {
         if (!prefs.noMostrarGuia) {
             openModal("Bienvenida guia de riesgo");
         }
-    }, []);
-
-    const aceptarVisitarGuia = () => {
-        // Ya se le ofreció la guía y el usuario fue a verla: no molestar más.
-        setPrefs((actual) => ({ ...actual, noMostrarGuia: true }));
-    };
-
-    const noMostrarMas = () => {
-        setPrefs((actual) => ({ ...actual, noMostrarGuia: true }));
-    };
+    }, [prefs.noMostrarGuia, openModal]);
 
     return {
         noMostrarGuia: prefs.noMostrarGuia,
-        aceptarVisitarGuia,
-        noMostrarMas,
     };
 }

@@ -1,10 +1,9 @@
-import { LuAlertTriangle, LuBarChart2, LuMap, LuDownload, LuDatabase, LuInfo, LuShieldAlert } from "react-icons/lu";
+import { LuTriangle, LuChartPie, LuLayoutDashboard, LuBookOpen } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
 import SubSection from "@/components/layout/SubSection";
 import { formatCount } from "../riesgo";
 
 const sectionTitleStyle = "text-xs font-semibold tracking-[0.72px] text-ink-muted";
-const noteStyle = "py-4 text-center text-sm text-ink-muted";
 
 // Guía de uso del panel "Riesgo". Se abre desde "Mi perfil → Ayudas y guías → Guía de riesgo".
 export default function GuiaRiesgoView() {
@@ -56,7 +55,7 @@ export default function GuiaRiesgoView() {
                     Las cifras se actualizan cuando se agregan nuevos reportes históricos.
                 </p>
 
-                <h4 className={sectionTitleStyle}><LuBarChart2 className="mr-1.5 size-4" aria-hidden /> Pestañas</h4>
+                <h4 className={sectionTitleStyle}><LuLayoutDashboard className="mr-1.5 size-4" aria-hidden /> Pestañas</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                     <div className="flex gap-2 items-start">
                         <span className="shrink-0 text-ink-muted">Zonas</span>
@@ -68,7 +67,7 @@ export default function GuiaRiesgoView() {
                     </div>
                 </div>
 
-                <h4 className={`${sectionTitleStyle} mt-4`}><LuBarChart2 className="mr-1.5 size-4" aria-hidden /> Incidentes por categoría</h4>
+                <h4 className={`${sectionTitleStyle} mt-4`}><LuChartPie className="mr-1.5 size-4" aria-hidden /> Incidentes por categoría</h4>
                 <p className="text-sm text-ink leading-relaxed">
                     Barras horizontales ordenadas de mayor a menor. Cada barra muestra el nombre y color de la categoría,
                     su longitud proporcional a la más grande y el conteo (miles con espacio fino, ej.{" "}
@@ -184,7 +183,7 @@ export default function GuiaRiesgoView() {
                     Las columnas opcionales se pueden omitir. Si faltan columnas obligatorias, el archivo no se importa.
                 </p>
 
-                <h4 className={sectionTitleStyle} mt={4}>¿Qué pasa al importar?</h4>
+                <h4 className={`${sectionTitleStyle} mt-4`}>¿Qué pasa al importar?</h4>
                 <ul className="list-disc list-inside text-sm text-ink space-y-1">
                     <li>Cada fila válida se guarda como un reporte histórico.</li>
                     <li>Si alguna fila tiene un error, <span className="font-medium">no se guarda nada</span> y se muestra una lista con las filas y columnas afectadas para que corrijas el archivo y lo subas de nuevo.</li>
@@ -196,7 +195,7 @@ export default function GuiaRiesgoView() {
             {/* 8. Nota importante */}
             <SubSection format="col" className="gap-3 border-all border-line bg-brand-subtle p-4 rounded-2xl">
                 <div className="flex gap-2 items-start">
-                    <LuAlertTriangle className="mt-0.5 size-4 text-brand-text shrink-0" aria-hidden />
+                    <LuTriangle className="mt-0.5 size-4 text-brand-text shrink-0" aria-hidden />
                     <span className="text-sm text-brand-text leading-relaxed">
                         <span className="font-semibold">Importante:</span> el riesgo es una{" "}
                         <span className="font-medium">estimación del sistema</span>, no un incidente confirmado. Las zonas salen de los

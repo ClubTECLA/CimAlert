@@ -8,41 +8,41 @@ import { LuUsersRound, LuBookOpen } from 'react-icons/lu';
 import { useCommonPanel } from '@/panels/useCommonPanel';
 
 
-const GuiasItems = [
-    {
-        tileName: "Revisar reportes duplicados",
-        onClick: () => {},
-        icon: <HiOutlineDocumentReport/>
-    },
-    {
-        tileName: "Verificar y cerrar incidentes",
-        icon: <MdOutlineReportProblem/>,
-        onClick: () => {}
-    },
-    {
-        tileName: "Enviar avisos a la poblacion",
-        icon: <HiOutlinePaperAirplane/>,
-        onClick: () => {}
-    },
-    {
-        tileName: "Moderar contenido y cuentas",
-        icon: <FiFlag/>,
-        onClick: () => {}
-    },
-    {
-        tileName: "Roles y permisos del equipo",
-        icon: <LuUsersRound/>,
-        onClick: () => {}
-    },
-    {
-        tileName: "Guía de Riesgo",
-        icon: <LuBookOpen/>,
-        onClick: () => openPanel("Guia de riesgo"),
-    }
-]
-
 export default function HelpAndGuidesView() {
     const { openPanel } = useCommonPanel();
+
+    const GuiasItems = [
+        {
+            tileName: "Revisar reportes duplicados",
+            onClick: () => {},
+            icon: <HiOutlineDocumentReport/>
+        },
+        {
+            tileName: "Verificar y cerrar incidentes",
+            icon: <MdOutlineReportProblem/>,
+            onClick: () => {}
+        },
+        {
+            tileName: "Enviar avisos a la poblacion",
+            icon: <HiOutlinePaperAirplane/>,
+            onClick: () => {}
+        },
+        {
+            tileName: "Moderar contenido y cuentas",
+            icon: <FiFlag/>,
+            onClick: () => {}
+        },
+        {
+            tileName: "Roles y permisos del equipo",
+            icon: <LuUsersRound/>,
+            onClick: () => {}
+        },
+        {
+            tileName: "Guía de Riesgo",
+            icon: <LuBookOpen/>,
+            onClick: () => openPanel("Guia de riesgo"),
+        }
+    ]
 
     return (
         <ColSection
