@@ -16,7 +16,7 @@ export function useRiesgoGuideWelcome() {
     // Solo al montar el panel Riesgo: si aún no se ha descartado, se ofrece la guía.
     useEffect(() => {
         if (!prefs.noMostrarGuia) {
-            openModal("Bienvenida guia de riesgo");
+            openModal("Bienvenida guia de riesgo", {}, { fullFocus: true });
         }
     }, [prefs.noMostrarGuia, openModal]);
 
