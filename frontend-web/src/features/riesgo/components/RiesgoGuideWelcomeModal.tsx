@@ -125,7 +125,7 @@ export default function RiesgoGuideWelcomeModal() {
                         <Button size="sm" variant="subtle" title="Reintentar" onClick={() => intentarAccion(pendingAction ?? "cerrar")} disabled={guardando}>
                             Reintentar
                         </Button>
-                        <Button size="sm" variant="ghost" title="Continuar sin guardar" onClick={continuarSinGuardar} disabled={guardando}>
+                        <Button size="sm" variant="subtle" title="Continuar sin guardar" onClick={continuarSinGuardar} disabled={guardando}>
                             Continuar sin guardar
                         </Button>
                     </div>

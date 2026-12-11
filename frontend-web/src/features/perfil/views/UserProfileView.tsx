@@ -223,7 +223,7 @@ function ProfilePanel({ user }: ProfileViewProps) {
                     tileDescription="Respuestas rapidas para el equipo"
                     onClick={() => openPanel('Ayudas y guias')}
                     icon={<FiHelpCircle />}
-                    disabled={true}
+                    disabled={false}
                 />
             </OptionList>
             {/* 
