@@ -19,13 +19,14 @@ export default function GuiaRiesgoView() {
             footerElement="CimAlert · consola v1.0 · sep 2026"
             className="min-h-0"
         >
-            <div className="-mr-3 flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto p-0.5 pb-4 pr-3.5 font-ui sm:-mr-4 sm:w-[max(28rem,calc(30vw-2rem))] sm:pr-4.5">
-
+            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(28rem,calc(30vw-2rem))]">
                 <SegmentedTabs format="row" activeTab={tab} onChange={setTab}>
                     <TabItem tabTitle="Resumen" />
                     <TabItem tabTitle="Mapa" />
                     <TabItem tabTitle="Datasets" />
                 </SegmentedTabs>
+
+                <div className="-mr-3 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-0.5 pb-4 pr-3.5 sm:-mr-4 sm:pr-4.5">
 
                 {tab === 0 && (
                     <div className="flex flex-col gap-5">
@@ -277,6 +278,7 @@ export default function GuiaRiesgoView() {
                         </SubSection>
                     </div>
                 )}
+                </div>
             </div>
         </ColSection>
     );
