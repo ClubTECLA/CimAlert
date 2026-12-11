@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { crearColaSerial } from "./colaSerial";
-import { cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte } from "./reportes.services";
+import { cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte, subirMultimedia } from "./reportes.services";
 import { useReportes } from "./useReportes";
 import type { ApiEstadoReporte, ApiReporte } from "@/types/api-types";
 
@@ -61,5 +61,11 @@ export function useReporteDetalle(reporteId: string) {
         void refresh();
     }), [enCola, reporteId, refresh]);
 
-    return { reporte, error, comentar, cambiarEstado, cambiarHistorico };
+    /** Sube una foto (ya preparada) al reporte y la añade al detalle; si falla, lanza el error para que la vista lo muestre. */
+    const agregarFoto = useCallback((file: Blob) => enCola(async () => {
+        const creada = await subirMultimedia(reporteId, file);
+        setReporte((prev) => prev && { ...prev, multimedia: [...prev.multimedia, creada] });
+    }), [enCola, reporteId]);
+
+    return { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto };
 }
