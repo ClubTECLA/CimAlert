@@ -316,7 +316,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
         await confirmarDuplicado.mutateAsync({ id: duplicado.reporte.id });
       } catch (error) {
         // La participación ya existe: podemos continuar con el avistamiento.
-        if(!(error instanceof ApiError && error.status === 409)) {
+        if (error instanceof ApiError && error.status === 409) {
+          confirmarDuplicado.reset();
+        } else {
           throw error;
         }
       }
