@@ -272,7 +272,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       setErrors({});
       // Un error viejo de la otra mutación no debe tapar el de este intento.
       crear.reset();
-      useConfirmarDuplicado.reset();
+      confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
 
       // Antes de crear, se cruza contra los reportes vigentes por si ya existe
@@ -312,7 +312,14 @@ export function useCrearReporte(): UseCrearReporteReturn {
       confirmarAvistamiento.reset();
 
       // Se registra la relación usuario-reporte.
-      await confirmarDuplicado.mutateAsync({ id: duplicado.reporte.id });
+      try {
+        await confirmarDuplicado.mutateAsync({ id: duplicado.reporte.id });
+      } catch (error) {
+        // La participación ya existe: podemos continuar con el avistamiento.
+        if(!(error instanceof ApiError && error.status === 409)) {
+          throw error;
+        }
+      }
 
       // Se registra el avistamiento y obtiene el reporte actualizado.
       const actualizado = await confirmarAvistamiento.mutateAsync({ id: duplicado.reporte.id, });
@@ -325,7 +332,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       // Sube la foto despues de registrar la relación
       if (form.fotoUri) {
         try {
-          const imageUrl = await.subirFoto.mutateAsync({
+          const imageUrl = await subirFoto.mutateAsync({
             id: actualizado.id,
             uri: form.fotoUri,
           });

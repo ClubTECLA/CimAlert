@@ -66,7 +66,7 @@ export default function CrearReporte() {
     submit,
     confirmarEsElMismo,
     seguirReportando,
-    cancelarDuplicado,
+    cancelarAvistamiento,
   } = useCrearReporte();
   const setTarget = useMapaTargetStore((s) => s.setTarget);
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
@@ -193,7 +193,7 @@ export default function CrearReporte() {
             error={submitError}
             onConfirmar={() => void confirmarEsElMismo()}
             onRechazar={() => void seguirReportando()}
-            onCerrar={cancelarDuplicado}
+            onCerrar={cancelarAvistamiento}
           />
         </View>
       ) : (
