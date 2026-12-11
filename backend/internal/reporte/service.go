@@ -27,6 +27,7 @@ type store interface {
 	ListReportesResumen(ctx context.Context, arg sqlc.ListReportesResumenParams) ([]sqlc.ListReportesResumenRow, error)
 	ListTagsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]sqlc.ListTagsByReporteIdRow, error)
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (sqlc.AddAvistamientoByIdRow, error)
+	CreateUserReporte(ctx context.Context, arg sqlc.CreateUserReporteParams) (sqlc.UsersReport, error)
 	ListReportesPorUbicacion(ctx context.Context, arg sqlc.ListReportesPorUbicacionParams) ([]sqlc.ListReportesPorUbicacionRow, error)
 	ListReportesByUserId(ctx context.Context, arg sqlc.ListReportesByUserIdParams) ([]sqlc.ListReportesByUserIdRow, error)
 	ListReportesEnArea(ctx context.Context, poligono string) ([]sqlc.ListReportesEnAreaRow, error)
@@ -302,6 +303,26 @@ func (s *Service) AgregarAvistamiento(ctx context.Context, id uuid.UUID) (Detall
 	})
 
 	return s.Obtener(ctx, id)
+}
+
+// Confirma un reporte duplicado y lo añadre a users_report
+func (s *Service) ConfirmarReporteDuplicado(ctx context.Context, user_id uuid.UUID, reporte_id uuid.UUID) error {
+	_, err := s.store.CreateUserReporte(ctx,
+		sqlc.CreateUserReporteParams{
+			UserID:    user_id,
+			ReporteID: reporte_id,
+		},
+	)
+
+	if db.IsUniqueViolationOn(err, "users_reports_user_id_reporte_id_key") {
+		return ErrReporteYaConfirmado
+	}
+
+	if db.IsForeignKeyViolation(err, "users_reports_reporte_id_fkey") {
+		return ErrNotFound
+	}
+
+	return err
 }
 
 // CambiarEstado cambia el estado del reporte y lo registra en el historial a

@@ -40,16 +40,17 @@ func (f *fakePublicador) reset() {
 // Guarda los últimos parámetros de CreateReporte, ListReportesResumen,
 // ListReportesPorUbicacion y ListReportesByUserId para revisarlos.
 type fakeReporteStore struct {
-	byID        map[uuid.UUID]sqlc.Reporte
-	puntos      map[uuid.UUID]sqlc.GetPuntoOrigenByReporteIdRow
-	comentarios map[uuid.UUID][]sqlc.ListComentariosByReporteIdRow
-	multimedia  map[uuid.UUID][]sqlc.Multimedia
-	tags        map[uuid.UUID][]sqlc.ListTagsByReporteIdRow
-	locations   map[uuid.UUID][]sqlc.Location
-	resumen     []sqlc.ListReportesResumenRow
-	cercanos    []sqlc.ListReportesPorUbicacionRow
-	delUsuario  []sqlc.ListReportesByUserIdRow
-	enArea      []sqlc.ListReportesEnAreaRow
+	byID         map[uuid.UUID]sqlc.Reporte
+	puntos       map[uuid.UUID]sqlc.GetPuntoOrigenByReporteIdRow
+	comentarios  map[uuid.UUID][]sqlc.ListComentariosByReporteIdRow
+	multimedia   map[uuid.UUID][]sqlc.Multimedia
+	tags         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow
+	locations    map[uuid.UUID][]sqlc.Location
+	userReportes map[uuid.UUID]sqlc.UsersReport
+	resumen      []sqlc.ListReportesResumenRow
+	cercanos     []sqlc.ListReportesPorUbicacionRow
+	delUsuario   []sqlc.ListReportesByUserIdRow
+	enArea       []sqlc.ListReportesEnAreaRow
 
 	lastArg     CreateTxParams
 	lastListArg sqlc.ListReportesResumenParams
@@ -68,20 +69,25 @@ type fakeReporteStore struct {
 	lastActualizarTagsArg ActualizarTagsTxParams
 	actualizarTagsCalled  bool
 
+	lastCreateUserReporteArg sqlc.CreateUserReporteParams
+	createUserReporteCalled  bool
+
 	eliminarCalled bool
 
-	createErr error
-	listErr   error
+	createErr            error
+	listErr              error
+	createUserReporteErr error
 }
 
 func newFakeReporteStore() *fakeReporteStore {
 	return &fakeReporteStore{
-		byID:        map[uuid.UUID]sqlc.Reporte{},
-		puntos:      map[uuid.UUID]sqlc.GetPuntoOrigenByReporteIdRow{},
-		comentarios: map[uuid.UUID][]sqlc.ListComentariosByReporteIdRow{},
-		multimedia:  map[uuid.UUID][]sqlc.Multimedia{},
-		tags:        map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
-		locations:   map[uuid.UUID][]sqlc.Location{},
+		byID:         map[uuid.UUID]sqlc.Reporte{},
+		puntos:       map[uuid.UUID]sqlc.GetPuntoOrigenByReporteIdRow{},
+		comentarios:  map[uuid.UUID][]sqlc.ListComentariosByReporteIdRow{},
+		multimedia:   map[uuid.UUID][]sqlc.Multimedia{},
+		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
+		locations:    map[uuid.UUID][]sqlc.Location{},
+		userReportes: map[uuid.UUID]sqlc.UsersReport{},
 	}
 }
 
@@ -208,6 +214,44 @@ func (f *fakeReporteStore) ListReportesEnArea(_ context.Context, poligono string
 		return nil, f.listErr
 	}
 	return f.enArea, nil
+}
+
+func (f *fakeReporteStore) CreateUserReporte(
+	_ context.Context,
+	arg sqlc.CreateUserReporteParams,
+) (sqlc.UsersReport, error) {
+	f.createUserReporteCalled = true
+	f.lastCreateUserReporteArg = arg
+
+	if f.createUserReporteErr != nil {
+		return sqlc.UsersReport{}, f.createUserReporteErr
+	}
+
+	// Simula la restricción UNIQUE (user_id, reporte_id).
+	for _, ur := range f.userReportes {
+		if ur.UserID == arg.UserID && ur.ReporteID == arg.ReporteID {
+			return sqlc.UsersReport{}, &pgconn.PgError{
+				Code:           "23505",
+				ConstraintName: "users_reports_user_id_reporte_id_key",
+			}
+		}
+	}
+
+	// Simula la FK hacia reportes.
+	if _, ok := f.byID[arg.ReporteID]; !ok {
+		return sqlc.UsersReport{}, &pgconn.PgError{
+			Code:           "23503",
+			ConstraintName: "users_reports_reporte_id_fkey",
+		}
+	}
+
+	ur := sqlc.UsersReport{
+		UserID:    arg.UserID,
+		ReporteID: arg.ReporteID,
+	}
+
+	f.userReportes[arg.ReporteID] = ur
+	return ur, nil
 }
 
 func TestReporteService_Crear(t *testing.T) {

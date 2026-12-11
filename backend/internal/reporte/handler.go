@@ -228,6 +228,18 @@ func (h *Handler) AgregarAvistamiento(ctx context.Context, request httpapi.Agreg
 	return httpapi.AgregarAvistamiento200JSONResponse(toReporte(r)), nil
 }
 
+func (h *Handler) ConfirmarReporteDuplicado(ctx context.Context, request httpapi.ConfirmarReporteDuplicadoRequestObject) (httpapi.ConfirmarReporteDuplicadoResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	err := h.svc.ConfirmarReporteDuplicado(ctx, userID, request.ReporteId)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.ConfirmarReporteDuplicado201Response{}, nil
+}
+
 // CambiarEstadoReporte cambia el estado de un reporte. Qué rol puede y a qué
 // estados se puede pasar lo decide el servicio; aquí solo se traducen sus
 // errores. El router no valida el body contra el contrato, así que un estado
