@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { LuTriangleAlert, LuChartPie, LuLayoutDashboard, LuMap, LuDownload, LuDatabase, LuFileSpreadsheet, LuInfo, LuCircleCheck } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
-import SubSection from "@/components/layout/SubSection";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import FlipCard from "@/components/ui/FlipCard";
 import { formatCount } from "../riesgo";

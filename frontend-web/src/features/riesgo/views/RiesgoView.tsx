@@ -67,10 +67,10 @@ export default function RiesgoView() {
                 <ExportarMenu />
             </>}
             arrangementSubsections="toDown"
-            className="min-h-0"
+            className="min-h-0 p-4"
         >
-            {/* Mismo ancho fijo que los demás paneles. */}
-            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
+            {/* Ocupa todo el ancho disponible del panel. */}
+            <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui">
                 {/* En teléfono el panel tapa el mapa entero: se cierra y el riesgo sigue en el mapa (modo mapa). */}
                 <Button
                     size="md"

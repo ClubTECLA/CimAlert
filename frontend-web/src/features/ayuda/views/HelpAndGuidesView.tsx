@@ -1,42 +1,14 @@
 import SearchField from '@/components/ui/SearchField';
 import ColSection from '@/components/layout/ColSection';
 import { ListTile, OptionList } from '@/components/ui/OptionsList';
-import { HiOutlineDocumentReport, HiOutlinePaperAirplane } from 'react-icons/hi';
-import { MdOutlineReportProblem } from 'react-icons/md';
-import { FiFlag } from 'react-icons/fi';
-import { LuUsersRound, LuBookOpen } from 'react-icons/lu';
 import { useCommonPanel } from '@/panels/useCommonPanel';
+import { LuBookOpen } from 'react-icons/lu';
 
 
 export default function HelpAndGuidesView() {
     const { openPanel } = useCommonPanel();
 
     const GuiasItems = [
-        {
-            tileName: "Revisar reportes duplicados",
-            onClick: () => {},
-            icon: <HiOutlineDocumentReport/>
-        },
-        {
-            tileName: "Verificar y cerrar incidentes",
-            icon: <MdOutlineReportProblem/>,
-            onClick: () => {}
-        },
-        {
-            tileName: "Enviar avisos a la poblacion",
-            icon: <HiOutlinePaperAirplane/>,
-            onClick: () => {}
-        },
-        {
-            tileName: "Moderar contenido y cuentas",
-            icon: <FiFlag/>,
-            onClick: () => {}
-        },
-        {
-            tileName: "Roles y permisos del equipo",
-            icon: <LuUsersRound/>,
-            onClick: () => {}
-        },
         {
             tileName: "Guía de Riesgo",
             icon: <LuBookOpen/>,
