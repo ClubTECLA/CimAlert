@@ -190,7 +190,6 @@ export default function CrearReporte() {
             reporte={duplicado.reporte}
             distanciaM={duplicado.distanciaM}
             confirmando={isSubmitting}
-            fotoDescartada={form.fotoUri !== null}
             error={submitError}
             onConfirmar={() => void confirmarEsElMismo()}
             onRechazar={() => void seguirReportando()}
