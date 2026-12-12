@@ -8,6 +8,7 @@ import { useAuth } from "@/features/sesion/useAuth";
 import { canManageCentros } from "@/features/sesion/users";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useCentros } from "@/features/centros/useCentros";
+import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import { toggled } from "@/features/reportes/reportFilters";
 import { estaOcupado, filterCentros, type CentroFilters, type CentroTab } from "@/features/centros/centroFormat";
 import CentroRow from "@/features/centros/components/CentroRow";
@@ -24,6 +25,7 @@ export default function CentrosView() {
     const { user } = useAuth();
     const { openPanel } = useCommonPanel();
     const { centros, tipos, error, filteredCentros: filtered, filters, setFilters } = useCentros();
+    useGuideWelcome("centros", "Bienvenida guia de centros");
     // La primera tanda son las filas que caben enteras en el panel (fitCount); "Cargar más" suma tandas (extra).
     // fitCount 0: ni la primera cabe (panel muy bajo), así que se muestra igual y la lista pasa a tener scroll.
     const [fitCount, setFitCount] = useState(PAGE_SIZE);

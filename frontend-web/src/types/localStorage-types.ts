@@ -31,7 +31,7 @@ export const AREA_FILTER_STORAGE_KEY = 'Preferencias de filtrado por área';
 /** Preferencias de bienvenida a guías: por cada guía, si ya no debe mostrarse el modal. */
 export const GUIDE_WELCOME_STORAGE_KEY = 'Guias de bienvenida' as const;
 
-export type GuideWelcomeKey = 'riesgo' | 'areaSeleccionada';
+export type GuideWelcomeKey = 'riesgo' | 'areaSeleccionada' | 'incidentes' | 'centros';
 
 export type GuideWelcomePreferencesType = Record<GuideWelcomeKey, boolean>;
 

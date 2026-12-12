@@ -27,6 +27,8 @@ export const AreaFilterPreferencesBase: AreaFilterPreferencesType = {
 export const GuideWelcomePreferencesBase: GuideWelcomePreferencesType = {
     riesgo: false,
     areaSeleccionada: false,
+    incidentes: false,
+    centros: false,
 }
 
 export const localStorageBaseRegistry: localStorageRegistryType = {
