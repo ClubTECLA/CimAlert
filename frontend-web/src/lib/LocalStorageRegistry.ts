@@ -1,4 +1,4 @@
-import { AREA_FILTER_STORAGE_KEY, RIESGO_GUIDE_STORAGE_KEY, type AreaFilterPreferencesType, type GeneralPreferencesType, type localStorageRegistryType, type RiesgoGuidePreferencesType, type SearchStorageType, type SecurityPreferencesType } from "@/types/localStorage-types";
+import { AREA_FILTER_STORAGE_KEY, GUIDE_WELCOME_STORAGE_KEY, type AreaFilterPreferencesType, type GeneralPreferencesType, type GuideWelcomePreferencesType, type localStorageRegistryType, type SearchStorageType, type SecurityPreferencesType } from "@/types/localStorage-types";
 
 export const GeneralPreferencesBase: GeneralPreferencesType = {
     'dark_mode' : false,
@@ -24,8 +24,9 @@ export const AreaFilterPreferencesBase: AreaFilterPreferencesType = {
     threshold: 500,
 }
 
-export const RiesgoGuideBase: RiesgoGuidePreferencesType = {
-    noMostrarGuia: false,
+export const GuideWelcomePreferencesBase: GuideWelcomePreferencesType = {
+    riesgo: false,
+    areaSeleccionada: false,
 }
 
 export const localStorageBaseRegistry: localStorageRegistryType = {
@@ -33,6 +34,6 @@ export const localStorageBaseRegistry: localStorageRegistryType = {
     'Preferencias de seguridad': SecurityPreferencesBase,
     'Almacenamiento de Busqueda': SeachStorageBase,
     [AREA_FILTER_STORAGE_KEY]: AreaFilterPreferencesBase,
-    [RIESGO_GUIDE_STORAGE_KEY]: RiesgoGuideBase,
+    [GUIDE_WELCOME_STORAGE_KEY]: GuideWelcomePreferencesBase,
 };
 

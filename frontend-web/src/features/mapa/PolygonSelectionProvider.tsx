@@ -3,6 +3,9 @@ import type { Position } from "geojson";
 import { useCentros } from "@/features/centros/useCentros";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useCommonPanel } from "@/panels/useCommonPanel";
+import useModals from "@/panels/useModals";
+import { useLocalStorage } from "@/lib/useLocalStorage";
+import { GUIDE_WELCOME_STORAGE_KEY } from "@/types/localStorage-types";
 import { polygonFromPoints } from "@/lib/geo";
 import { PolygonSelectionContext, type PolygonSelectionContextValue } from "./PolygonContext.ts";
 import { polygonDrawingStore } from "./polygonDrawingStore";
@@ -16,6 +19,8 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
     const { filters, setFilters } = useReportes();
     const { setFilters: setCentroFilters } = useCentros();
     const { currentPanelView, closePanel, openPanel, requestLeave } = useCommonPanel();
+    const { openModal } = useModals();
+    const [guidePrefs] = useLocalStorage(GUIDE_WELCOME_STORAGE_KEY);
 
     const [draft, setDraft] = useState<Position[]>([]);
     const [isDrawing, setDrawing] = useState(false);
@@ -42,6 +47,11 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
     }, []);
 
     const start = useCallback(() => {
+        // Primera vez: ofrece la guía antes de iniciar el dibujo.
+        if (!guidePrefs.areaSeleccionada) {
+            openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
+            return;
+        }
         // Cerrar el panel desmonta el handler global de clic del selector de ubicación. Si hay un borrador pendiente,
         // requestLeave espera a que el usuario acepte descartarlo antes de cerrar el panel y empezar a dibujar.
         requestLeave(() => {
@@ -51,7 +61,7 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
             setDrawing(true);
             polygonDrawingStore.set(true);
         });
-    }, [closePanel, requestLeave]);
+    }, [closePanel, guidePrefs.areaSeleccionada, openModal, requestLeave]);
 
     const addPoint = useCallback((point: Position) => {
         const points = draftRef.current;

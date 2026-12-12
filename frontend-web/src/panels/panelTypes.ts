@@ -17,6 +17,7 @@ export type PanelViewPropsMap = {
     "Riesgo": object;
     "Datasets históricos": object;
     "Guia de riesgo": object;
+    "Guia de area seleccionada": object;
     "Centros": object;
     "Detalle Centro": { centroId: string };
     "Nuevo Centro": object;
