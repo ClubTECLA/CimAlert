@@ -10,10 +10,13 @@ import {
 import { CommonPanelContext } from "./CommonPanelContext.ts";
 import { createLeaveGuardCoordinator, type LeaveGuard } from "./leaveGuard";
 import type { OpenPanel, PanelEntry } from "./panelTypes";
+import { useAuth } from "@/features/sesion/useAuth";
+import { puedeAbrirPanel } from "@/lib/panel-roles";
 
 export function CommonPanelProvider({ children }: { children: ReactNode }) {
     validateChildren(children, "CommonPanelProvider");
 
+    const { user } = useAuth();
     const [routerState, setRouterState] = useState(createPanelRouterState);
     // Guard de salida que registra la vista con borrador. Todas las navegaciones pasan por él, vengan de openPanel,
     // de backView, de closePanel o de una acción como cerrar sesión que envuelva requestLeave.
@@ -32,10 +35,18 @@ export function CommonPanelProvider({ children }: { children: ReactNode }) {
     // provoca resuscripciones y, si el efecto cierra el panel, un bucle de actualizaciones. requestLeave también es
     // estable porque el coordinador se crea una sola vez con useMemo.
     const openPanel: OpenPanel = useCallback((view, ...args) => {
+        // Segunda defensa: si el usuario no tiene el rol autorizado para la vista,
+        // se abre el aviso de "Acceso Denegado" en lugar de la vista solicitada.
+        if (view !== "Acceso Denegado" && !puedeAbrirPanel(view, user)) {
+            const deniedEntry = { view: "Acceso Denegado", props: {} } as PanelEntry;
+            return requestLeave(() =>
+                setRouterState((state) => navigateToPanel(state, deniedEntry, { replace: true })),
+            );
+        }
         const [props, options] = args;
         const entry = { view, props: props ?? {} } as PanelEntry;
         requestLeave(() => setRouterState((state) => navigateToPanel(state, entry, options)));
-    }, [requestLeave]);
+    }, [requestLeave, user]);
 
     const backView = useCallback(() => requestLeave(() => setRouterState((state) => navigateBack(state))), [requestLeave]);
     const closePanel = useCallback(() => requestLeave(() => setRouterState((state) => resetPanel(state))), [requestLeave]);

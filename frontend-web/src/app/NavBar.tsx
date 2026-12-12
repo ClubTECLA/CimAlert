@@ -8,6 +8,7 @@ import type { NavItemsType } from "@/types/utils-types"
 import { useCommonPanel } from "@/panels/useCommonPanel"
 import { cn } from "@/lib/utils"
 import { useRiesgo } from "@/features/riesgo/useRiesgo"
+import { useAuth } from "@/features/sesion/useAuth"
 
 
 const navItemStyle = (isActive: boolean) => `
@@ -38,10 +39,13 @@ function NavItemContent({ icon, title, cantNoti }: { icon: ReactNode, title: str
 export default function NavBar({ className }: { className?: string }) {
     const { currentPanelView, openPanel } = useCommonPanel();
     const { puedeVer: puedeVerRiesgo } = useRiesgo();
-
+    const { user, isLoading } = useAuth();
     const router = useRouter();
     const currentPath = router.pathname;
-    
+
+    // Primera defensa: mientras no haya una sesión autenticada, no se muestran las opciones del nav.
+    if (isLoading || !user) return null;
+
     const navItems: NavItemsType = [
             {
                 icon: <LuMap/>,

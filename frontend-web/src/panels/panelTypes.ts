@@ -21,6 +21,7 @@ export type PanelViewPropsMap = {
     "Detalle Centro": { centroId: string };
     "Nuevo Centro": object;
     "Área seleccionada": object;
+    "Acceso Denegado": object;
 };
 
 export type PanelViewKey = keyof PanelViewPropsMap;

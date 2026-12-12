@@ -18,6 +18,7 @@ import CentrosView from "@/features/centros/views/CentrosView";
 import CentroDetailView from "@/features/centros/views/CentroDetailView";
 import NewCentroView from "@/features/centros/views/NewCentroView";
 import AreaSelectionView from "@/features/mapa/views/AreaSelectionView";
+import AccesoDenegadoView from "@/features/acceso-denegado/views/AccesoDenegadoView";
 
 // Punto de composición visual: los tipos y el router no importan este registro.
 type PanelRegistry = {
@@ -43,4 +44,5 @@ export const panelRegistry = {
     "Detalle Centro": CentroDetailView,
     "Nuevo Centro": NewCentroView,
     "Área seleccionada": AreaSelectionView,
+    "Acceso Denegado": AccesoDenegadoView,
 } satisfies PanelRegistry;
