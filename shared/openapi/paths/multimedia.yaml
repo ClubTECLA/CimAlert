@@ -45,8 +45,14 @@ subirMultimedia:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene permisos para subir multimedia.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
       '404':
-        description: Reporte no encontrado, o el usuario no tiene permiso (no es creador ni rol oficial)
+        description: Reporte no encontrado.
         content:
           application/json:
             schema:
