@@ -60,7 +60,7 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
             // Ofrece la guía mientras no se marque "No volver a mostrar". El dibujo se activa solo después de que el
             // usuario cierre el modal ("ahora no" o "no volver a mostrar"), para que no quede bloqueado.
             if (!guidePrefs.areaSeleccionada) {
-                openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: false });
+                openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
                 welcomeModalOpenedRef.current = true;
                 setPendingDrawing(true);
                 return;
