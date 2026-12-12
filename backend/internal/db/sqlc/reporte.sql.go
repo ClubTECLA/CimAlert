@@ -224,6 +224,17 @@ func (q *Queries) DeleteTagsUsuarioNotIn(ctx context.Context, arg DeleteTagsUsua
 	return items, nil
 }
 
+const existeReporte = `-- name: ExisteReporte :one
+SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1)
+`
+
+func (q *Queries) ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, existeReporte, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getEstadoReporteForUpdate = `-- name: GetEstadoReporteForUpdate :one
 SELECT estado_actual FROM reporte WHERE id = $1 FOR UPDATE
 `

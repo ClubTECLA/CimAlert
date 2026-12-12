@@ -12,6 +12,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia/procesamiento"
+	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/google/uuid"
 )
 
@@ -23,6 +24,7 @@ const tiempoLimpieza = 10 * time.Second
 type store interface {
 	EsCreadorDeReporte(ctx context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error)
 	CreateMultimedia(ctx context.Context, arg sqlc.CreateMultimediaParams) (sqlc.Multimedia, error)
+	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // Cliente es lo que este servicio necesita del servicio multimedia, que solo
@@ -60,7 +62,7 @@ func NewService(store store, multimedia Cliente, foto OpcionesFoto, video Opcion
 // creador de un reporte. Si el reporte no existe o el usuario no es su creador
 // devuelve ErrReporteNotFound, y si el usuario ya subió un archivo,
 // ErrMultimediaYaExiste.
-func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, archivo io.Reader) (sqlc.Multimedia, error) {
+func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol string, archivo io.Reader) (sqlc.Multimedia, error) {
 	esCreador, err := s.store.EsCreadorDeReporte(ctx, sqlc.EsCreadorDeReporteParams{
 		UserID:    userID,
 		ReporteID: reporteID,
@@ -69,7 +71,16 @@ func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, archiv
 		return sqlc.Multimedia{}, err
 	}
 	if !esCreador {
-		return sqlc.Multimedia{}, ErrReporteNotFound
+		if !reporte.PuedeGestionar(rol) {
+			return sqlc.Multimedia{}, ErrSinPermiso
+		}
+		existe, err := s.store.ExisteReporte(ctx, reporteID)
+		if err != nil {
+			return sqlc.Multimedia{}, err
+		}
+		if !existe {
+			return sqlc.Multimedia{}, ErrReporteNotFound
+		}
 	}
 
 	contenido, tipo, err := s.procesar(archivo)

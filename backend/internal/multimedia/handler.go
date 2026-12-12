@@ -54,6 +54,8 @@ func (h *Handler) SubirMultimedia(ctx context.Context, request httpapi.SubirMult
 		return nil, httperr.ErrNoAutenticado
 	}
 
+	rol, _ := middleware.RolFromContext(ctx)
+
 	archivo, err := archivoDelMultipart(request.Body)
 	if err != nil {
 		if errors.Is(err, errFaltaArchivo) {
@@ -63,7 +65,7 @@ func (h *Handler) SubirMultimedia(ctx context.Context, request httpapi.SubirMult
 	}
 	defer archivo.Close()
 
-	m, err := h.svc.Subir(ctx, request.ReporteId, userID, archivo)
+	m, err := h.svc.Subir(ctx, request.ReporteId, userID, rol, archivo)
 	if err != nil {
 		return nil, err
 	}

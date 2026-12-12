@@ -1,5 +1,5 @@
-import { createElement, useState, type SubmitEvent } from "react";
-import { LuArchive, LuArchiveRestore, LuBell, LuCheck, LuClock, LuDownload, LuImage, LuInfo, LuMapPin, LuPencil, LuSend, LuShare, LuTrash2, LuUser, LuUsers } from "react-icons/lu";
+import { createElement, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { LuArchive, LuArchiveRestore, LuBell, LuCheck, LuClock, LuDownload, LuImage, LuImagePlus, LuInfo, LuMapPin, LuPencil, LuSend, LuShare, LuTrash2, LuUser, LuUsers } from "react-icons/lu";
 import DetailHero from "@/features/reportes/components/DetailHero";
 import MediaViewer from "@/features/reportes/components/MediaViewer";
 import IncidentAction from "@/features/reportes/components/IncidentAction";
@@ -18,6 +18,7 @@ import { categoryIcon } from "@/features/categorias/categories";
 import { esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
 import { isOfficialRole, rolLabel } from "@/features/sesion/users";
 import { esEstadoFinal, estadosSiguientes } from "@/features/reportes/estadoTransiciones";
+import { prepararFoto } from "@/features/reportes/prepararFoto";
 
 // Mismo límite que el backend para un comentario (crear_comentario_request.yaml).
 const COMMENT_MAX_LENGTH = 500;
@@ -32,12 +33,14 @@ interface IncidentDetailViewProps {
     reporteId: string
 }
 
+const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.jpg,.jpeg,.png,.webp";
+
 // "Panel · Detalle de incidente" del Figma (pantallas 9, 11 y 12): resumen, comentarios e historial.
 // La cabecera usa el resumen que ya tiene ReportesContext, así se pinta al instante mientras llega el detalle.
 export default function IncidentDetailView({ reporteId }: IncidentDetailViewProps) {
     const { user } = useAuth();
     const { reportes, categories } = useReportes();
-    const { reporte, error, comentar, cambiarEstado, cambiarHistorico } = useReporteDetalle(reporteId);
+    const { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto } = useReporteDetalle(reporteId);
     const { showMessage } = useSysMessage();
 
     const [tab, setTab] = useState(0);
@@ -46,6 +49,8 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
     const [stateMenuOpen, setStateMenuOpen] = useState(false);
     const [changingState, setChangingState] = useState(false);
     const [changingHistorico, setChangingHistorico] = useState(false);
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const photoInputRef = useRef<HTMLInputElement>(null);
     // Un cambio a la vez: el de estado y el de histórico se bloquean entre sí (useReporteDetalle además los encola).
     const busy = changingState || changingHistorico;
     // Estado final (Resuelto o Descartado) pendiente de confirmar: después ya no se puede cambiar.
@@ -82,6 +87,36 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
         } finally {
             setChangingState(false);
             setConfirming(null);
+        }
+    };
+
+    const yaSubioFoto = !!reporte && !!user && reporte.multimedia.some((m) => m.user_id === user.id);
+    const puedeAgregarFoto = !!reporte && !yaSubioFoto;
+
+    const handlePickPhoto = () => {
+        if (!puedeAgregarFoto || uploadingPhoto) return;
+        photoInputRef.current?.click();
+    };
+
+    const handlePhotoSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        // Se vacía para poder volver a elegir el mismo archivo.
+        e.target.value = "";
+        if (!file || !reporte) return;
+
+        setUploadingPhoto(true);
+        try {
+            const preparada = await prepararFoto(file);
+            await agregarFoto(preparada.blob);
+            showMessage("La foto se agregó al reporte.", { color: "green", type: "float", title: "Foto" });
+        } catch (err) {
+            const status = (err as { status?: number } | null)?.status;
+            const message = status === 409
+                ? "Ya se subió una foto para este reporte."
+                : err instanceof Error ? err.message : "No se pudo subir la foto.";
+            showMessage(message, { color: "red", type: "float", title: "Foto" });
+        } finally {
+            setUploadingPhoto(false);
         }
     };
 
@@ -137,6 +172,15 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
     return (
         // Ancho fijo del Figma (440 px aprox.): con w-fit, un comentario largo ensancharía el panel.
         <div className="flex h-full min-h-0 w-full flex-col gap-2 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
+            <input
+                ref={photoInputRef}
+                type="file"
+                accept={PHOTO_ACCEPT}
+                className="hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+                onChange={(e) => { void handlePhotoSelected(e) }}
+            />
             <DetailHero
                 color={color}
                 icon={icon}
@@ -208,6 +252,14 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         className="sm:hidden"
                         actions={[
                             { id: "estado", title: "Cambiar estado", icon: <LuCheck />, onClick: toggleStateMenu, disabled: stateDisabled, tooltip: stateTooltip },
+                            {
+                                id: "agregar-foto",
+                                title: uploadingPhoto ? "Subiendo foto…" : "Añadir una foto",
+                                icon: <LuImagePlus />,
+                                onClick: handlePickPhoto,
+                                disabled: !puedeAgregarFoto || uploadingPhoto || busy,
+                                tooltip: yaSubioFoto ? "Ya agregaste una foto a este reporte" : undefined,
+                            },
                             { id: "editar", title: "Editar incidente", icon: <LuPencil />, disabled: true, tooltip: SOON },
                             { id: "compartir", title: "Compartir enlace", icon: <LuShare />, disabled: true, tooltip: SOON },
                             { id: "exportar", title: "Exportar ficha (PDF)", icon: <LuDownload />, disabled: true, tooltip: SOON },
@@ -255,6 +307,13 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         onClick={toggleStateMenu}
                         disabled={stateDisabled}
                         tooltip={stateTooltip}
+                    />
+                    <IncidentAction
+                        icon={<LuImagePlus />}
+                        label={uploadingPhoto ? "Subiendo" : "Añadir foto"}
+                        onClick={handlePickPhoto}
+                        disabled={!puedeAgregarFoto || uploadingPhoto || busy}
+                        tooltip={yaSubioFoto ? "Ya agregaste una foto a este reporte" : undefined}
                     />
                     <IncidentAction icon={<LuPencil />} label="Editar" disabled tooltip={SOON} />
                     <IncidentAction icon={<LuShare />} label="Compartir" disabled tooltip={SOON} />

@@ -90,6 +90,7 @@ type Querier interface {
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
+	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 	GetActiveResetByTokenHash(ctx context.Context, resetTokenHash []byte) (GetActiveResetByTokenHashRow, error)
 	GetActiveUserRol(ctx context.Context, id uuid.UUID) (int, error)
 	GetAuthStateByUserId(ctx context.Context, id uuid.UUID) (GetAuthStateByUserIdRow, error)

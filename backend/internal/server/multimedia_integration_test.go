@@ -183,8 +183,8 @@ func TestSubirMultimedia_SoloElCreador(t *testing.T) {
 	otro.login()
 	rec := otro.subir(reporte.Id.String(), "file", bytesDe(1000))
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusNotFound, rec.Body)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusForbidden, rec.Body)
 	}
 	if len(otro.multimedia.subidas) != 0 {
 		t.Errorf("multimedia recibió %d archivo(s), quería 0", len(otro.multimedia.subidas))
@@ -197,8 +197,8 @@ func TestSubirMultimedia_ReporteInexistente(t *testing.T) {
 
 	rec := c.subir("3f2f7d3e-1111-4222-8333-444455556666", "file", bytesDe(1000))
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusNotFound, rec.Body)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusForbidden, rec.Body)
 	}
 }
 

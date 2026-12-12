@@ -23,9 +23,11 @@ import (
 // los pares (usuario, reporte) que cuentan como creador.
 type fakeMultimediaStore struct {
 	creadores map[sqlc.EsCreadorDeReporteParams]bool
+	reportes  map[uuid.UUID]bool
 	creados   []sqlc.CreateMultimediaParams
 
 	esCreadorErr error
+	existeErr    error
 	createErr    error
 }
 
@@ -34,6 +36,13 @@ func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsC
 		return false, f.esCreadorErr
 	}
 	return f.creadores[arg], nil
+}
+
+func (f *fakeMultimediaStore) ExisteReporte(_ context.Context, id uuid.UUID) (bool, error) {
+	if f.existeErr != nil {
+		return false, f.existeErr
+	}
+	return f.reportes[id], nil
 }
 
 func (f *fakeMultimediaStore) CreateMultimedia(_ context.Context, arg sqlc.CreateMultimediaParams) (sqlc.Multimedia, error) {
@@ -102,18 +111,28 @@ func fotoPNG(t *testing.T, ancho, alto int) []byte {
 }
 
 func nuevoMultimediaService(reporteID, userID uuid.UUID) (*Service, *fakeMultimediaStore, *fakeMultimedia) {
-	store := &fakeMultimediaStore{creadores: map[sqlc.EsCreadorDeReporteParams]bool{
-		{UserID: userID, ReporteID: reporteID}: true,
-	}}
+	store := &fakeMultimediaStore{
+		creadores: map[sqlc.EsCreadorDeReporteParams]bool{
+			{UserID: userID, ReporteID: reporteID}: true,
+		},
+		reportes: map[uuid.UUID]bool{
+			reporteID: true,
+		},
+	}
 	multimedia := &fakeMultimedia{}
 	return NewService(store, multimedia, opcionesFotoTest, opcionesVideoTest), store, multimedia
+}
+
+func nuevoMultimediaServiceConRol(reporteID, userID uuid.UUID, rol string) (*Service, *fakeMultimediaStore, *fakeMultimedia) {
+	svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
+	return svc, store, multimedia
 }
 
 func TestMultimediaService_Subir(t *testing.T) {
 	reporteID, userID := uuid.New(), uuid.New()
 	svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 
-	m, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	m, err := svc.Subir(context.Background(), reporteID, userID, "admin", bytes.NewReader(fotoJPEG(t, 10, 10)))
 	if err != nil {
 		t.Fatalf("Subir() error = %v, want nil", err)
 	}
@@ -141,17 +160,20 @@ func TestMultimediaService_Subir_SoloElCreador(t *testing.T) {
 		name      string
 		reporteID uuid.UUID
 		userID    uuid.UUID
+		rol       string
+		wantErr   error
 	}{
-		{name: "otro usuario", reporteID: reporteID, userID: uuid.New()},
-		{name: "reporte que no existe", reporteID: uuid.New(), userID: creador},
+		{name: "otro usuario", reporteID: reporteID, userID: uuid.New(), rol: "ciudadano", wantErr: ErrSinPermiso},
+		{name: "usuario sin permiso", reporteID: uuid.New(), userID: creador, rol: "ciudadano", wantErr: ErrSinPermiso},
+		{name: "reporte que no existe", reporteID: uuid.New(), userID: creador, rol: "admin", wantErr: ErrReporteNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := svc.Subir(context.Background(), tt.reporteID, tt.userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+			_, err := svc.Subir(context.Background(), tt.reporteID, tt.userID, tt.rol, bytes.NewReader(fotoJPEG(t, 10, 10)))
 
-			if !errors.Is(err, ErrReporteNotFound) {
-				t.Errorf("Subir() error = %v, want %v", err, ErrReporteNotFound)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("Subir() error = %v, want %v", err, tt.wantErr)
 			}
 			if len(multimedia.subidas) != 0 || len(store.creados) != 0 {
 				t.Errorf("se subió %v y se registró %v, want nada si no es el creador", multimedia.subidas, store.creados)
@@ -160,12 +182,35 @@ func TestMultimediaService_Subir_SoloElCreador(t *testing.T) {
 	}
 }
 
+func TestMultimediaService_Subir_RolGestionPermiteSubirSinSerCreador(t *testing.T) {
+	reporteID, creador := uuid.New(), uuid.New()
+	svc, store, multimedia := nuevoMultimediaService(reporteID, creador)
+
+	// Un usuario con rol "admin" (no ciudadano) puede subir aunque no sea el creador
+	otroUsuario := uuid.New()
+	m, err := svc.Subir(context.Background(), reporteID, otroUsuario, "admin", bytes.NewReader(fotoJPEG(t, 10, 10)))
+	if err != nil {
+		t.Fatalf("Subir() error = %v, want nil", err)
+	}
+
+	wantPath := "reportes/" + reporteID.String() + "/abc.jpg"
+	if m.Path != wantPath || m.ReporteID != reporteID || m.UserID != otroUsuario {
+		t.Errorf("Subir() = %+v, want path=%q reporte=%v user=%v", m, wantPath, reporteID, otroUsuario)
+	}
+	if len(store.creados) != 1 || store.creados[0].Path != wantPath {
+		t.Errorf("CreateMultimedia recibió %+v, want una fila con path %q", store.creados, wantPath)
+	}
+	if len(multimedia.borrados) != 0 {
+		t.Errorf("se borró %v, want nada si todo salió bien", multimedia.borrados)
+	}
+}
+
 func TestMultimediaService_Subir_ErrorAlConsultarElCreador(t *testing.T) {
 	reporteID, userID := uuid.New(), uuid.New()
 	svc, _, multimedia := nuevoMultimediaService(reporteID, userID)
 	svc.store.(*fakeMultimediaStore).esCreadorErr = errors.New("base caída")
 
-	_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 	if err == nil || errors.Is(err, ErrReporteNotFound) {
 		t.Errorf("Subir() error = %v, want un error que no sea ErrReporteNotFound", err)
@@ -183,7 +228,7 @@ func TestMultimediaService_Subir_QuitaLosMetadatos(t *testing.T) {
 	exif := append([]byte{0xFF, 0xE1, 0x00, 0x13}, "Exif\x00\x00GPS-SECRETO"...)
 	conExif := append(append(append([]byte{}, foto[:2]...), exif...), foto[2:]...)
 
-	if _, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(conExif)); err != nil {
+	if _, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(conExif)); err != nil {
 		t.Fatalf("Subir() error = %v, want nil", err)
 	}
 
@@ -214,7 +259,7 @@ func TestMultimediaService_Subir_FotoRechazada(t *testing.T) {
 			reporteID, userID := uuid.New(), uuid.New()
 			svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 
-			_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(tt.archivo))
+			_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(tt.archivo))
 
 			if !errors.Is(err, tt.want) {
 				t.Errorf("Subir() error = %v, want %v", err, tt.want)
@@ -236,7 +281,7 @@ func TestMultimediaService_Subir_ErroresDeMultimedia(t *testing.T) {
 			svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 			multimedia.subirErr = errMultimedia
 
-			_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+			_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 			if !errors.Is(err, errMultimedia) {
 				t.Errorf("Subir() error = %v, want %v", err, errMultimedia)
@@ -256,7 +301,7 @@ func TestMultimediaService_Subir_YaSubioUnArchivo(t *testing.T) {
 	svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 	store.createErr = &pgconn.PgError{Code: "23505", ConstraintName: "multimedia_reporte_id_user_id_key"}
 
-	_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 	if !errors.Is(err, ErrYaExiste) {
 		t.Errorf("Subir() error = %v, want %v", err, ErrYaExiste)
@@ -273,7 +318,7 @@ func TestMultimediaService_Subir_ErrorAlRegistrarBorraElArchivo(t *testing.T) {
 	errBase := errors.New("base caída")
 	store.createErr = errBase
 
-	_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 	if !errors.Is(err, errBase) {
 		t.Errorf("Subir() error = %v, want %v", err, errBase)
@@ -291,7 +336,7 @@ func TestMultimediaService_Subir_FalloDeLimpiezaNoCambiaElError(t *testing.T) {
 	store.createErr = &pgconn.PgError{Code: "23505"}
 	multimedia.borrarErr = errors.New("multimedia caído")
 
-	_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 	if !errors.Is(err, ErrYaExiste) {
 		t.Errorf("Subir() error = %v, want %v", err, ErrYaExiste)
@@ -308,7 +353,7 @@ func TestMultimediaService_Subir_LimpiaConElContextoCancelado(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	svc.Subir(ctx, reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10)))
+	svc.Subir(ctx, reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10)))
 
 	if !multimedia.borrado {
 		t.Fatal("Borrar no se llamó")
@@ -357,7 +402,7 @@ func TestMultimediaService_Subir_Video(t *testing.T) {
 	reporteID, userID := uuid.New(), uuid.New()
 	svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 
-	m, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(mp4De(5)))
+	m, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(mp4De(5)))
 	if err != nil {
 		t.Fatalf("Subir() error = %v, want nil", err)
 	}
@@ -381,7 +426,7 @@ func TestMultimediaService_Subir_FotoPideExtensionJPG(t *testing.T) {
 	reporteID, userID := uuid.New(), uuid.New()
 	svc, _, multimedia := nuevoMultimediaService(reporteID, userID)
 
-	if _, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(fotoJPEG(t, 10, 10))); err != nil {
+	if _, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(fotoJPEG(t, 10, 10))); err != nil {
 		t.Fatalf("Subir() error = %v, want nil", err)
 	}
 	if len(multimedia.extensiones) != 1 || multimedia.extensiones[0] != "jpg" {
@@ -410,7 +455,7 @@ func TestMultimediaService_Subir_VideoRechazado(t *testing.T) {
 			reporteID, userID := uuid.New(), uuid.New()
 			svc, store, multimedia := nuevoMultimediaService(reporteID, userID)
 
-			_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(tt.archivo))
+			_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(tt.archivo))
 
 			if !errors.Is(err, tt.want) {
 				t.Errorf("Subir() error = %v, want %v", err, tt.want)
@@ -431,7 +476,7 @@ func TestMultimediaService_Subir_FotoNoUsaElLimiteDelVideo(t *testing.T) {
 		t.Fatal("el test necesita que el límite del video sea mayor que el de la foto")
 	}
 
-	_, err := svc.Subir(context.Background(), reporteID, userID, bytes.NewReader(foto))
+	_, err := svc.Subir(context.Background(), reporteID, userID, "ciudadano", bytes.NewReader(foto))
 
 	if !errors.Is(err, ErrArchivoMuyGrande) {
 		t.Errorf("Subir() error = %v, want %v", err, ErrArchivoMuyGrande)
