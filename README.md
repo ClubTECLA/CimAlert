@@ -354,6 +354,7 @@ app ──► nginx ──► backend ──► multimedia ──► volumen "up
 - El servicio **multimedia** solo guarda y borra el archivo en el volumen. Si se cae, el resto de la API sigue y la subida responde `503`.
 - La **app** debe reducir y comprimir la foto antes de subirla; el servidor no la reescala.
 - La foto se ve en `http://localhost/multimedia/<path>` (sin `/api`) y aparece en `GET /api/v1/reportes/{id}`, no en el listado del mapa.
+- Cualquier rol menos ciudadano puede borrar un archivo con `DELETE /api/v1/reportes/{id}/multimedia/{multimediaId}`; no se puede deshacer. Primero se borra el archivo y después la fila, y el borrado queda en el historial. Si el servicio multimedia no responde, la API contesta `503` y se puede reintentar.
 
 ### Probar rápido
 
