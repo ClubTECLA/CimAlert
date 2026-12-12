@@ -47,13 +47,13 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
     }, []);
 
     const start = useCallback(() => {
-        // Ofrece la guía mientras no se marque "No volver a mostrar", sin bloquear el dibujo.
-        if (!guidePrefs.areaSeleccionada) {
-            openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
-        }
         // Cerrar el panel desmonta el handler global de clic del selector de ubicación. Si hay un borrador pendiente,
         // requestLeave espera a que el usuario acepte descartarlo antes de cerrar el panel y empezar a dibujar.
         requestLeave(() => {
+            // Ofrece la guía mientras no se marque "No volver a mostrar", sin bloquear el dibujo.
+            if (!guidePrefs.areaSeleccionada) {
+                openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
+            }
             closePanel();
             draftRef.current = [];
             setDraft([]);

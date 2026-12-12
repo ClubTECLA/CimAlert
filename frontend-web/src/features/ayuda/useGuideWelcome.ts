@@ -50,10 +50,10 @@ export function useGuideWelcome(guideKey: GuideWelcomeKey, modal: ModalViewKey) 
     }, [dismissed, modal, openModal]);
 
     const showIfNeeded = useCallback(() => {
-        if (prefs[guideKey] === true) return false;
+        if (dismissed) return false;
         openModal(modal, undefined, { fullFocus: true });
         return true;
-    }, [guideKey, modal, openModal, prefs]);
+    }, [dismissed, modal, openModal]);
 
     return { dismissed, showIfNeeded };
 }
