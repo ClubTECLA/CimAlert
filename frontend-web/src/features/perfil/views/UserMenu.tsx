@@ -38,7 +38,7 @@ export default function UserMenu() {
 
             <OptionList format="col">
                 <ListTile
-                    tileName="Mi perfil y contraseña"
+                    tileName="Mi Perfil"
                     onClick={() => {
                         // El menú se cierra antes: si el perfil tiene borrador, openPanel abre la confirmación y
                         // cerrar el menú después la dejaría invisible.

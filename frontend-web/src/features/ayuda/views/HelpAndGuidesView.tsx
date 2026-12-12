@@ -2,7 +2,7 @@ import SearchField from '@/components/ui/SearchField';
 import ColSection from '@/components/layout/ColSection';
 import { ListTile, OptionList } from '@/components/ui/OptionsList';
 import { useCommonPanel } from '@/panels/useCommonPanel';
-import { LuBookOpen } from 'react-icons/lu';
+import { LuBookOpen, LuPentagon, LuTriangleAlert, LuTent } from 'react-icons/lu';
 
 
 export default function HelpAndGuidesView() {
@@ -13,6 +13,21 @@ export default function HelpAndGuidesView() {
             tileName: "Guía de Riesgo",
             icon: <LuBookOpen/>,
             onClick: () => openPanel("Guia de riesgo"),
+        },
+        {
+            tileName: "Guía de área seleccionada",
+            icon: <LuPentagon/>,
+            onClick: () => openPanel("Guia de area seleccionada"),
+        },
+        {
+            tileName: "Guía de Incidentes",
+            icon: <LuTriangleAlert/>,
+            onClick: () => openPanel("Guia de incidentes"),
+        },
+        {
+            tileName: "Guía de Centros",
+            icon: <LuTent/>,
+            onClick: () => openPanel("Guia de centros"),
         }
     ]
 

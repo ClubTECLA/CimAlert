@@ -3,6 +3,9 @@ import type { Position } from "geojson";
 import { useCentros } from "@/features/centros/useCentros";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useCommonPanel } from "@/panels/useCommonPanel";
+import useModals from "@/panels/useModals";
+import { useLocalStorage } from "@/lib/useLocalStorage";
+import { GUIDE_WELCOME_STORAGE_KEY } from "@/types/localStorage-types";
 import { polygonFromPoints } from "@/lib/geo";
 import { PolygonSelectionContext, type PolygonSelectionContextValue } from "./PolygonContext.ts";
 import { polygonDrawingStore } from "./polygonDrawingStore";
@@ -16,9 +19,14 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
     const { filters, setFilters } = useReportes();
     const { setFilters: setCentroFilters } = useCentros();
     const { currentPanelView, closePanel, openPanel, requestLeave } = useCommonPanel();
+    const { openModal, currentModal } = useModals();
+    const [guidePrefs] = useLocalStorage(GUIDE_WELCOME_STORAGE_KEY);
 
     const [draft, setDraft] = useState<Position[]>([]);
     const [isDrawing, setDrawing] = useState(false);
+    // Cuando se abre el modal de bienvenida, el dibujo se activa solo tras cerrarlo.
+    const [pendingDrawing, setPendingDrawing] = useState(false);
+    const welcomeModalOpenedRef = useRef(false);
     // finish() lo llama el mapa desde un listener registrado una sola vez: lee los vértices del ref, no del render.
     const draftRef = useRef<Position[]>([]);
 
@@ -48,10 +56,29 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
             closePanel();
             draftRef.current = [];
             setDraft([]);
+
+            // Ofrece la guía mientras no se marque "No volver a mostrar". El dibujo se activa solo después de que el
+            // usuario cierre el modal ("ahora no" o "no volver a mostrar"), para que no quede bloqueado.
+            if (!guidePrefs.areaSeleccionada) {
+                openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
+                welcomeModalOpenedRef.current = true;
+                setPendingDrawing(true);
+                return;
+            }
+
             setDrawing(true);
             polygonDrawingStore.set(true);
         });
-    }, [closePanel, requestLeave]);
+    }, [closePanel, guidePrefs.areaSeleccionada, openModal, requestLeave]);
+
+    // Activa el dibujo una vez que el modal de bienvenida se cierra.
+    useEffect(() => {
+        if (!welcomeModalOpenedRef.current || !pendingDrawing || currentModal !== null) return;
+        welcomeModalOpenedRef.current = false;
+        setPendingDrawing(false);
+        setDrawing(true);
+        polygonDrawingStore.set(true);
+    }, [pendingDrawing, currentModal]);
 
     const addPoint = useCallback((point: Position) => {
         const points = draftRef.current;
