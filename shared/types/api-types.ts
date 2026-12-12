@@ -152,6 +152,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/{reporteId}/multimedia/{multimediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar la foto o el video de un reporte
+         * @description Borra la foto o el video `multimediaId` del reporte `reporteId`; no se puede deshacer. Lo puede borrar cualquier rol menos ciudadano (un token sin rol cuenta como ciudadano). Primero se borra el archivo del servicio multimedia y después su fila, y el borrado queda en el historial: un 204 significa que el archivo ya no se sirve. Si el servicio multimedia no responde se contesta 503 y se puede reintentar; el archivo pudo haberse borrado o no. Un 404 para un archivo que ya se intentó borrar significa que ya estaba borrado.
+         */
+        delete: operations["borrarMultimedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reportes/{reporteId}/estado": {
         parameters: {
             query?: never;
@@ -1720,6 +1740,8 @@ export interface components {
         ReporteId: string;
         /** @description ID del tipo de incidente. */
         IncidenteId: number;
+        /** @description ID del archivo (foto o video). */
+        MultimediaId: number;
         /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
         RiesgoIncidenteId: number[];
         /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
@@ -2289,6 +2311,83 @@ export interface operations {
             };
             /** @description La imagen excede las dimensiones permitidas, o el video dura más de lo permitido */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El servicio de almacenamiento no está disponible; se puede reintentar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    borrarMultimedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+                /** @description ID del archivo (foto o video). */
+                multimediaId: components["parameters"]["MultimediaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description reporteId o multimediaId inválido o fuera de rango */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El rol del usuario no puede borrar multimedia */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El archivo no existe o no pertenece a ese reporte */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

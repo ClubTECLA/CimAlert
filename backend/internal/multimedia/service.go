@@ -16,7 +16,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// tiempoLimpieza es lo que se espera a borrar un archivo huérfano de multimedia.
+// tiempoLimpieza es lo que se espera al servicio multimedia o a la base para
+// terminar una limpieza o un borrado, aunque el cliente ya haya cancelado la
+// petición.
 const tiempoLimpieza = 10 * time.Second
 
 // store es lo que el servicio necesita de la base; *Store lo cumple y los
@@ -108,6 +110,66 @@ func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol st
 		return sqlc.Multimedia{}, err
 	}
 	return m, nil
+}
+
+// Borrar borra para siempre el archivo multimediaID del reporte reporteID:
+// primero lo borra del servicio multimedia y después borra su fila y registra
+// el borrado en el historial. Devuelve ErrBorrarNoPermitido si rol no gestiona
+// reportes, ErrNotFound si el archivo no existe o no es de ese reporte, y
+// almacen.ErrNoDisponible si el servicio multimedia no responde.
+func (s *Service) Borrar(ctx context.Context, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
+	if !reporte.PuedeGestionar(rol) {
+		return ErrBorrarNoPermitido
+	}
+
+	m, err := s.store.GetMultimediaDeReporte(ctx, sqlc.GetMultimediaDeReporteParams{
+		ID:        multimediaID,
+		ReporteID: reporteID,
+	})
+	if db.IsNotFound(err) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	// Si el servicio multimedia falla, la fila se queda para poder reintentar.
+	if err := s.borrarArchivo(ctx, m.Path); err != nil {
+		return err
+	}
+
+	err = s.eliminarFila(ctx, EliminarTxParams{
+		ID:        multimediaID,
+		ReporteID: reporteID,
+		ActorID:   userID,
+		Rol:       rol,
+	})
+	if db.IsNotFound(err) {
+		return ErrNotFound // otra petición la borró primero
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "multimedia file deleted but its row and historial event were not saved",
+			"multimedia_id", m.ID, "reporte_id", m.ReporteID, "path", m.Path,
+			"uploader_id", m.UserID, "deleted_by", userID, "rol", rol, "error", err)
+		return err
+	}
+	return nil
+}
+
+// borrarArchivo borra path del servicio multimedia con un contexto propio,
+// para que termine aunque el cliente haya cancelado la petición.
+func (s *Service) borrarArchivo(ctx context.Context, path string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tiempoLimpieza)
+	defer cancel()
+	return s.multimedia.Borrar(ctx, path)
+}
+
+// eliminarFila borra la fila del archivo y registra el borrado en el
+// historial con un contexto propio, por la misma razón que borrarArchivo.
+func (s *Service) eliminarFila(ctx context.Context, arg EliminarTxParams) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tiempoLimpieza)
+	defer cancel()
+	return s.store.EliminarMultimedia(ctx, arg)
 }
 
 // procesar lee el archivo, detecta si es una foto (JPEG) o un video (MP4), lo valida
