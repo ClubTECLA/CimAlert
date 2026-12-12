@@ -15,7 +15,7 @@ const PANEL_ROLES: Record<PanelViewKey, PanelRolePolicy> = {
     "Mi perfil": "authenticated",
     "Ayudas y guias": "public",
     "Notificaciones": "authenticated",
-    "Ajustes": "authenticated",
+    "Ajustes": "official",
     "Resumen": "authenticated",
     "Nuevo Incidente": "authenticated",
     "Incidentes": "authenticated",

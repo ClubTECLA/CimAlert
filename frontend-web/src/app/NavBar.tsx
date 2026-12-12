@@ -7,7 +7,6 @@ import { LuMap, LuSun, LuTent, LuTrendingUp, LuTriangleAlert, LuUsers } from "re
 import type { NavItemsType } from "@/types/utils-types"
 import { useCommonPanel } from "@/panels/useCommonPanel"
 import { cn } from "@/lib/utils"
-import { useRiesgo } from "@/features/riesgo/useRiesgo"
 import { useAuth } from "@/features/sesion/useAuth"
 
 
@@ -38,7 +37,6 @@ function NavItemContent({ icon, title, cantNoti }: { icon: ReactNode, title: str
 /** className: p. ej. la fila propia de teléfono y tablet, que la extiende a todo el ancho. */
 export default function NavBar({ className }: { className?: string }) {
     const { currentPanelView, openPanel } = useCommonPanel();
-    const { puedeVer: puedeVerRiesgo } = useRiesgo();
     const { user, isLoading } = useAuth();
     const router = useRouter();
     const currentPath = router.pathname;
@@ -64,12 +62,11 @@ export default function NavBar({ className }: { className?: string }) {
                 panelView: 'Centros',
                 activeOnPanelViews: ['Detalle Centro', 'Nuevo Centro']
             },
-            // Solo los roles oficiales ven el riesgo (el backend responde 403 a los ciudadanos).
-            ...(puedeVerRiesgo ? [{
+            {
                 icon: <LuTrendingUp />,
                 title: "Riesgo",
                 panelView: 'Riesgo' as const,
-            }] : []),
+            },
             {
                 icon: <LuUsers />,
                 title: "Usuarios",
