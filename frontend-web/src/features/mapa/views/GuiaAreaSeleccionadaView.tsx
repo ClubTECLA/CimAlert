@@ -200,11 +200,11 @@ export default function GuiaAreaSeleccionadaView() {
                             <FlipCard
                                 title="Notas importantes"
                                 icon={<LuTriangleAlert className="size-4" aria-hidden />}
-                                summary="El filtro se calcula sobre los datos cargados en la app."
+                                summary="El filtro de área se aplica junto con los filtros activos."
                             >
                                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-ink-muted leading-relaxed">
-                                    <p>El filtrado por área se hace en la aplicación con los datos de incidentes y centros que ya están cargados.</p>
-                                    <p className="mt-2">Si cambian los filtros o se actualizan los datos, el resultado del área se recalcula sobre la información disponible.</p>
+                                    <p>El área seleccionada se usa como filtro para incidentes y centros, junto con los demás filtros activos.</p>
+                                    <p className="mt-2">Si cambian los filtros o se actualizan los datos, los resultados dentro del área se recalculan automáticamente.</p>
                                 </div>
                             </FlipCard>
                         </div>

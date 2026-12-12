@@ -47,10 +47,9 @@ export function PolygonSelectionProvider({ children }: { children: ReactNode }) 
     }, []);
 
     const start = useCallback(() => {
-        // Primera vez: ofrece la guía antes de iniciar el dibujo.
+        // Ofrece la guía mientras no se marque "No volver a mostrar", sin bloquear el dibujo.
         if (!guidePrefs.areaSeleccionada) {
             openModal("Bienvenida guia de area seleccionada", {}, { fullFocus: true });
-            return;
         }
         // Cerrar el panel desmonta el handler global de clic del selector de ubicación. Si hay un borrador pendiente,
         // requestLeave espera a que el usuario acepte descartarlo antes de cerrar el panel y empezar a dibujar.
