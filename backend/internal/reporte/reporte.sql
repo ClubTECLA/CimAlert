@@ -182,3 +182,6 @@ JOIN incidentes i ON i.id = r.incidente_id
 WHERE NOT r.es_historico
 AND ST_Covers(ST_GeomFromGeoJSON(sqlc.arg(poligono)::text)::geography, p.geom)
 ORDER BY r.created_at;
+
+-- name: ExisteReporte :one
+SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1);

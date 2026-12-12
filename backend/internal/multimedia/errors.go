@@ -15,6 +15,7 @@ var (
 	ErrImagenMuyGrande  = errors.New("la imagen excede las dimensiones permitidas")
 	ErrVideoMuyLargo    = errors.New("el video dura más de lo permitido")
 	ErrYaExiste         = errors.New("el usuario ya subió un archivo a este reporte")
+	ErrSinPermiso       = errors.New("el usuario no tiene permisos para subir multimedia")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -28,4 +29,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrImagenMuyGrande, Status: http.StatusUnprocessableEntity, Message: "imagen muy grande"},
 	{Err: ErrVideoMuyLargo, Status: http.StatusUnprocessableEntity, Message: "video muy largo"},
 	{Err: almacen.ErrNoDisponible, Status: http.StatusServiceUnavailable, Message: "almacenamiento no disponible, intenta más tarde"},
+	{Err: ErrSinPermiso, Status: http.StatusForbidden, Message: "el usuario no tiene permisos para subir multimedia"},
 }

@@ -23,9 +23,11 @@ import (
 // los pares (usuario, reporte) que cuentan como creador.
 type fakeMultimediaStore struct {
 	creadores map[sqlc.EsCreadorDeReporteParams]bool
+	reportes  map[uuid.UUID]bool
 	creados   []sqlc.CreateMultimediaParams
 
 	esCreadorErr error
+	existeErr    error
 	createErr    error
 }
 
@@ -34,6 +36,13 @@ func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsC
 		return false, f.esCreadorErr
 	}
 	return f.creadores[arg], nil
+}
+
+func (f *fakeMultimediaStore) ExisteReporte(_ context.Context, id uuid.UUID) (bool, error) {
+	if f.existeErr != nil {
+		return false, f.existeErr
+	}
+	return f.reportes[id], nil
 }
 
 func (f *fakeMultimediaStore) CreateMultimedia(_ context.Context, arg sqlc.CreateMultimediaParams) (sqlc.Multimedia, error) {
@@ -102,9 +111,14 @@ func fotoPNG(t *testing.T, ancho, alto int) []byte {
 }
 
 func nuevoMultimediaService(reporteID, userID uuid.UUID) (*Service, *fakeMultimediaStore, *fakeMultimedia) {
-	store := &fakeMultimediaStore{creadores: map[sqlc.EsCreadorDeReporteParams]bool{
-		{UserID: userID, ReporteID: reporteID}: true,
-	}}
+	store := &fakeMultimediaStore{
+		creadores: map[sqlc.EsCreadorDeReporteParams]bool{
+			{UserID: userID, ReporteID: reporteID}: true,
+		},
+		reportes: map[uuid.UUID]bool{
+			reporteID: true,
+		},
+	}
 	multimedia := &fakeMultimedia{}
 	return NewService(store, multimedia, opcionesFotoTest, opcionesVideoTest), store, multimedia
 }

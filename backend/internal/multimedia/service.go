@@ -24,6 +24,7 @@ const tiempoLimpieza = 10 * time.Second
 type store interface {
 	EsCreadorDeReporte(ctx context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error)
 	CreateMultimedia(ctx context.Context, arg sqlc.CreateMultimediaParams) (sqlc.Multimedia, error)
+	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // Cliente es lo que este servicio necesita del servicio multimedia, que solo
@@ -69,8 +70,17 @@ func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol st
 	if err != nil {
 		return sqlc.Multimedia{}, err
 	}
-	if !esCreador && !reporte.PuedeGestionar(rol) {
-		return sqlc.Multimedia{}, ErrReporteNotFound
+	if !esCreador {
+		if !reporte.PuedeGestionar(rol) {
+			return sqlc.Multimedia{}, ErrSinPermiso
+		}
+		existe, err := s.store.ExisteReporte(ctx, reporteID)
+		if err != nil {
+			return sqlc.Multimedia{}, err
+		}
+		if !existe {
+			return sqlc.Multimedia{}, ErrReporteNotFound
+		}
 	}
 
 	contenido, tipo, err := s.procesar(archivo)
