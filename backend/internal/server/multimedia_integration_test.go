@@ -1,6 +1,7 @@
 package server_test
 
-// Tests de integración de POST /reportes/{id}/multimedia: el router real con su
+// Tests de integración de POST /reportes/{id}/multimedia y de
+// DELETE /reportes/{id}/multimedia/{multimediaId}: el router real con su
 // validación de OpenAPI y su límite de body, contra Postgres. El servicio multimedia
 // se sustituye por un falso, porque vive en otro módulo.
 
@@ -8,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -18,10 +20,14 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/almacen"
+	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
+	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/google/uuid"
 )
 
 // multimediaFalso hace de servicio multimedia: guarda lo que recibe y separa
@@ -439,5 +445,252 @@ func TestSubirMultimedia_VideoRechazado(t *testing.T) {
 				t.Errorf("multimedia recibió %d archivo(s), quería 0", len(c.multimedia.subidas))
 			}
 		})
+	}
+}
+
+// borrar manda el DELETE de un archivo de un reporte.
+func (c *testClient) borrar(reporteID, multimediaID string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	return c.do(http.MethodDelete, "/v1/reportes/"+reporteID+"/multimedia/"+multimediaID, nil)
+}
+
+// subidaParaBorrar es lo que arma prepararBorrado: un ciudadano que creó un
+// reporte y le subió una foto.
+type subidaParaBorrar struct {
+	ciudadano *testClient
+	reporte   httpapi.Reporte
+	archivo   httpapi.Multimedia
+}
+
+func (s subidaParaBorrar) reporteID() string { return s.reporte.Id.String() }
+func (s subidaParaBorrar) id() string        { return strconv.Itoa(s.archivo.Id) }
+
+// prepararBorrado hace que un ciudadano cree un reporte y le suba una foto.
+func prepararBorrado(t *testing.T) subidaParaBorrar {
+	t.Helper()
+
+	ciudadano := newTestClient(t)
+	ciudadano.login()
+	reporte := ciudadano.crearReporte()
+	rec := ciudadano.subir(reporte.Id.String(), "file", jpegRuidoso(t, 10, 10))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("subiendo la foto: status = %d, quería %d; body: %s", rec.Code, http.StatusCreated, rec.Body)
+	}
+	return subidaParaBorrar{ciudadano: ciudadano, reporte: reporte, archivo: decode[httpapi.Multimedia](t, rec)}
+}
+
+// listaArchivo dice si el detalle del reporte todavía lista el archivo.
+func (c *testClient) listaArchivo(reporteID string, archivoID int) bool {
+	c.t.Helper()
+
+	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporteID, nil)
+	for _, m := range decode[httpapi.Reporte](c.t, rec).Multimedia {
+		if m.Id == archivoID {
+			return true
+		}
+	}
+	return false
+}
+
+func TestBorrarMultimedia(t *testing.T) {
+	s := prepararBorrado(t)
+	moderador := newTestClient(t)
+	moderador.loginComo("moderador")
+
+	rec := moderador.borrar(s.reporteID(), s.id())
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, quería %d; body: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if len(moderador.multimedia.borrados) != 1 || moderador.multimedia.borrados[0] != s.archivo.Path {
+		t.Errorf("borrados = %v, quería [%s]", moderador.multimedia.borrados, s.archivo.Path)
+	}
+	if moderador.listaArchivo(s.reporteID(), s.archivo.Id) {
+		t.Error("el reporte todavía lista el archivo borrado")
+	}
+	if n := contarHistorial(t, "multimedia.eliminar", "multimedia", s.id()); n != 1 {
+		t.Fatalf("multimedia.eliminar: %d eventos, quería 1", n)
+	}
+
+	evento := ultimoHistorial(t, "multimedia", s.id())
+	if evento.ActorID == nil || *evento.ActorID != moderador.usuarioActual() {
+		t.Errorf("actor = %v, quería el moderador", evento.ActorID)
+	}
+	var datos struct {
+		ReporteID  uuid.UUID `json:"reporte_id"`
+		Path       string    `json:"path"`
+		UploaderID uuid.UUID `json:"uploader_id"`
+		Rol        string    `json:"rol"`
+	}
+	if err := json.Unmarshal(evento.Datos, &datos); err != nil {
+		t.Fatalf("deserializando datos del historial: %v; datos: %s", err, evento.Datos)
+	}
+	if datos.ReporteID != s.reporte.Id {
+		t.Errorf("datos.reporte_id = %s, quería %s", datos.ReporteID, s.reporte.Id)
+	}
+	if datos.Path != s.archivo.Path {
+		t.Errorf("datos.path = %q, quería %q", datos.Path, s.archivo.Path)
+	}
+	if want := s.ciudadano.usuarioActual(); datos.UploaderID != want {
+		t.Errorf("datos.uploader_id = %s, quería %s", datos.UploaderID, want)
+	}
+	if datos.Rol != "moderador" {
+		t.Errorf("datos.rol = %q, quería moderador", datos.Rol)
+	}
+}
+
+func TestBorrarMultimedia_Ciudadano(t *testing.T) {
+	s := prepararBorrado(t)
+
+	rec := s.ciudadano.borrar(s.reporteID(), s.id())
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, quería %d; body: %s", rec.Code, http.StatusForbidden, rec.Body)
+	}
+	if len(s.ciudadano.multimedia.intentosBorrar) != 0 {
+		t.Errorf("intentosBorrar = %v, quería ninguno", s.ciudadano.multimedia.intentosBorrar)
+	}
+	if n := contarHistorial(t, "multimedia.eliminar", "multimedia", s.id()); n != 0 {
+		t.Errorf("multimedia.eliminar: %d eventos, quería 0", n)
+	}
+	if !s.ciudadano.listaArchivo(s.reporteID(), s.archivo.Id) {
+		t.Error("el reporte ya no lista el archivo")
+	}
+}
+
+func TestBorrarMultimedia_SinToken(t *testing.T) {
+	s := prepararBorrado(t)
+
+	rec := newTestClient(t).borrar(s.reporteID(), s.id())
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, quería %d; body: %s", rec.Code, http.StatusUnauthorized, rec.Body)
+	}
+}
+
+func TestBorrarMultimedia_NoExiste(t *testing.T) {
+	s := prepararBorrado(t)
+	otroReporte := s.ciudadano.crearReporte()
+	moderador := newTestClient(t)
+	moderador.loginComo("moderador")
+
+	casos := []struct {
+		nombre, reporteID, multimediaID string
+	}{
+		{"id sin usar", s.reporteID(), "2147483647"},
+		{"archivo de otro reporte", otroReporte.Id.String(), s.id()},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			rec := moderador.borrar(c.reporteID, c.multimediaID)
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusNotFound, rec.Body)
+			}
+		})
+	}
+	if len(moderador.multimedia.intentosBorrar) != 0 {
+		t.Errorf("intentosBorrar = %v, quería ninguno", moderador.multimedia.intentosBorrar)
+	}
+	if !moderador.listaArchivo(s.reporteID(), s.archivo.Id) {
+		t.Error("el reporte ya no lista el archivo")
+	}
+}
+
+func TestBorrarMultimedia_IdsInvalidos(t *testing.T) {
+	reporteID := uuid.NewString()
+	sinToken := newTestClient(t)
+	moderador := newTestClient(t)
+	moderador.loginComo("moderador")
+
+	malFormados := []struct {
+		nombre, reporteID, multimediaID string
+	}{
+		{"reporteId no es UUID", "no-es-uuid", "1"},
+		{"multimediaId no es entero", reporteID, "abc"},
+	}
+	for _, c := range malFormados {
+		for nombre, cliente := range map[string]*testClient{"sin token": sinToken, "moderador": moderador} {
+			t.Run(c.nombre+"/"+nombre, func(t *testing.T) {
+				rec := cliente.borrar(c.reporteID, c.multimediaID)
+				if rec.Code != http.StatusBadRequest {
+					t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusBadRequest, rec.Body)
+				}
+			})
+		}
+	}
+
+	for _, id := range []string{"0", "2147483648"} {
+		t.Run("multimediaId fuera de rango "+id, func(t *testing.T) {
+			rec := moderador.borrar(reporteID, id)
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, quería %d; body: %s", rec.Code, http.StatusBadRequest, rec.Body)
+			}
+		})
+	}
+}
+
+func TestBorrarMultimedia_AlmacenCaido(t *testing.T) {
+	s := prepararBorrado(t)
+	moderador := newTestClient(t)
+	moderador.loginComo("moderador")
+	moderador.multimedia.errBorrar = almacen.ErrNoDisponible
+
+	rec := moderador.borrar(s.reporteID(), s.id())
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, quería %d; body: %s", rec.Code, http.StatusServiceUnavailable, rec.Body)
+	}
+	if !moderador.listaArchivo(s.reporteID(), s.archivo.Id) {
+		t.Error("el reporte ya no lista el archivo: la fila debía quedarse")
+	}
+	if n := contarHistorial(t, "multimedia.eliminar", "multimedia", s.id()); n != 0 {
+		t.Errorf("multimedia.eliminar: %d eventos, quería 0", n)
+	}
+
+	moderador.multimedia.errBorrar = nil
+	if rec := moderador.borrar(s.reporteID(), s.id()); rec.Code != http.StatusNoContent {
+		t.Fatalf("reintento: status = %d, quería %d; body: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if n := contarHistorial(t, "multimedia.eliminar", "multimedia", s.id()); n != 1 {
+		t.Errorf("multimedia.eliminar tras el reintento: %d eventos, quería 1", n)
+	}
+}
+
+func TestBorrarMultimedia_DosVeces(t *testing.T) {
+	s := prepararBorrado(t)
+	moderador := newTestClient(t)
+	moderador.loginComo("moderador")
+
+	if rec := moderador.borrar(s.reporteID(), s.id()); rec.Code != http.StatusNoContent {
+		t.Fatalf("primer borrado: status = %d, quería %d; body: %s", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	if rec := moderador.borrar(s.reporteID(), s.id()); rec.Code != http.StatusNotFound {
+		t.Fatalf("segundo borrado: status = %d, quería %d; body: %s", rec.Code, http.StatusNotFound, rec.Body)
+	}
+	if n := contarHistorial(t, "multimedia.eliminar", "multimedia", s.id()); n != 1 {
+		t.Errorf("multimedia.eliminar: %d eventos, quería 1", n)
+	}
+}
+
+// TestStoreEliminarMultimedia_SinHistorialNoBorraLaFila prueba la transacción
+// del store directamente: con un actor que no existe en users, el insert en
+// historial falla y el borrado de la fila tiene que deshacerse.
+func TestStoreEliminarMultimedia_SinHistorialNoBorraLaFila(t *testing.T) {
+	s := prepararBorrado(t)
+
+	err := multimedia.NewStore(testPool(t)).EliminarMultimedia(t.Context(), multimedia.EliminarTxParams{
+		ID:        s.archivo.Id,
+		ReporteID: s.reporte.Id,
+		ActorID:   uuid.New(),
+		Rol:       "moderador",
+	})
+	if err == nil {
+		t.Fatal("EliminarMultimedia() error = nil, quería un error por el actor que no existe")
+	}
+
+	if _, err := sqlc.New(testPool(t)).GetMultimediaDeReporte(t.Context(), sqlc.GetMultimediaDeReporteParams{
+		ID: s.archivo.Id, ReporteID: s.reporte.Id,
+	}); err != nil {
+		t.Errorf("la fila no está tras el rollback: %v", err)
 	}
 }

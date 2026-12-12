@@ -6,6 +6,7 @@
 - Se añadió función de seguimiento en celular, para moverse junto con el usuario.
 - Se agregó un SSE para mantener los reportes en tiempo real actualizados.
 - Se agregó una guía de cómo funciona el apartado de riesgos. Se puede consultar en el perfil en Ayudas y guias.
+- Cualquier rol menos ciudadano puede borrar una foto o video de un reporte; el borrado queda en el historial.
 
 ### Corregido
 - Ahora se pueden mandar fotos y videos, no se muestran a otros usuarios mas que las propias.

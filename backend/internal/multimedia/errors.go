@@ -9,13 +9,15 @@ import (
 )
 
 var (
-	ErrReporteNotFound  = errors.New("reporte not found")
-	ErrArchivoInvalido  = errors.New("archivo inválido")
-	ErrArchivoMuyGrande = errors.New("archivo demasiado grande")
-	ErrImagenMuyGrande  = errors.New("la imagen excede las dimensiones permitidas")
-	ErrVideoMuyLargo    = errors.New("el video dura más de lo permitido")
-	ErrYaExiste         = errors.New("el usuario ya subió un archivo a este reporte")
-	ErrSinPermiso       = errors.New("el usuario no tiene permisos para subir multimedia")
+	ErrReporteNotFound   = errors.New("reporte not found")
+	ErrArchivoInvalido   = errors.New("archivo inválido")
+	ErrArchivoMuyGrande  = errors.New("archivo demasiado grande")
+	ErrImagenMuyGrande   = errors.New("la imagen excede las dimensiones permitidas")
+	ErrVideoMuyLargo     = errors.New("el video dura más de lo permitido")
+	ErrYaExiste          = errors.New("el usuario ya subió un archivo a este reporte")
+	ErrSinPermiso        = errors.New("el usuario no tiene permisos para subir multimedia")
+	ErrNotFound          = errors.New("multimedia not found")
+	ErrBorrarNoPermitido = errors.New("usuario no puede borrar multimedia")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -30,4 +32,6 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrVideoMuyLargo, Status: http.StatusUnprocessableEntity, Message: "video muy largo"},
 	{Err: almacen.ErrNoDisponible, Status: http.StatusServiceUnavailable, Message: "almacenamiento no disponible, intenta más tarde"},
 	{Err: ErrSinPermiso, Status: http.StatusForbidden, Message: "el usuario no tiene permisos para subir multimedia"},
+	{Err: ErrNotFound, Status: http.StatusNotFound, Message: "multimedia no encontrada"},
+	{Err: ErrBorrarNoPermitido, Status: http.StatusForbidden, Message: "solo un rol distinto de ciudadano puede borrar multimedia"},
 }
