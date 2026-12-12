@@ -161,17 +161,19 @@ func TestMultimediaService_Subir_SoloElCreador(t *testing.T) {
 		reporteID uuid.UUID
 		userID    uuid.UUID
 		rol       string
+		wantErr   error
 	}{
-		{name: "otro usuario", reporteID: reporteID, userID: uuid.New(), rol: "ciudadano"},
-		{name: "reporte que no existe", reporteID: uuid.New(), userID: creador, rol: "ciudadano"},
+		{name: "otro usuario", reporteID: reporteID, userID: uuid.New(), rol: "ciudadano", wantErr: ErrSinPermiso},
+		{name: "usuario sin permiso", reporteID: uuid.New(), userID: creador, rol: "ciudadano", wantErr: ErrSinPermiso},
+		{name: "reporte que no existe", reporteID: uuid.New(), userID: creador, rol: "admin", wantErr: ErrReporteNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := svc.Subir(context.Background(), tt.reporteID, tt.userID, tt.rol, bytes.NewReader(fotoJPEG(t, 10, 10)))
 
-			if !errors.Is(err, ErrReporteNotFound) {
-				t.Errorf("Subir() error = %v, want %v", err, ErrReporteNotFound)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("Subir() error = %v, want %v", err, tt.wantErr)
 			}
 			if len(multimedia.subidas) != 0 || len(store.creados) != 0 {
 				t.Errorf("se subió %v y se registró %v, want nada si no es el creador", multimedia.subidas, store.creados)
