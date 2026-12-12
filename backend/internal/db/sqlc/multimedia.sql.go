@@ -36,6 +36,29 @@ func (q *Queries) CreateMultimedia(ctx context.Context, arg CreateMultimediaPara
 	return i, err
 }
 
+const deleteMultimediaDeReporte = `-- name: DeleteMultimediaDeReporte :one
+DELETE FROM multimedia WHERE id = $1 AND reporte_id = $2
+RETURNING id, reporte_id, path, user_id, created_at
+`
+
+type DeleteMultimediaDeReporteParams struct {
+	ID        int       `json:"id"`
+	ReporteID uuid.UUID `json:"reporte_id"`
+}
+
+func (q *Queries) DeleteMultimediaDeReporte(ctx context.Context, arg DeleteMultimediaDeReporteParams) (Multimedia, error) {
+	row := q.db.QueryRow(ctx, deleteMultimediaDeReporte, arg.ID, arg.ReporteID)
+	var i Multimedia
+	err := row.Scan(
+		&i.ID,
+		&i.ReporteID,
+		&i.Path,
+		&i.UserID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const esCreadorDeReporte = `-- name: EsCreadorDeReporte :one
 SELECT EXISTS (
     SELECT 1 FROM users_reports WHERE user_id = $1 AND reporte_id = $2
@@ -53,4 +76,26 @@ func (q *Queries) EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporte
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const getMultimediaDeReporte = `-- name: GetMultimediaDeReporte :one
+SELECT id, reporte_id, path, user_id, created_at FROM multimedia WHERE id = $1 AND reporte_id = $2
+`
+
+type GetMultimediaDeReporteParams struct {
+	ID        int       `json:"id"`
+	ReporteID uuid.UUID `json:"reporte_id"`
+}
+
+func (q *Queries) GetMultimediaDeReporte(ctx context.Context, arg GetMultimediaDeReporteParams) (Multimedia, error) {
+	row := q.db.QueryRow(ctx, getMultimediaDeReporte, arg.ID, arg.ReporteID)
+	var i Multimedia
+	err := row.Scan(
+		&i.ID,
+		&i.ReporteID,
+		&i.Path,
+		&i.UserID,
+		&i.CreatedAt,
+	)
+	return i, err
 }

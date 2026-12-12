@@ -16,6 +16,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/almacen"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -26,9 +27,19 @@ type fakeMultimediaStore struct {
 	reportes  map[uuid.UUID]bool
 	creados   []sqlc.CreateMultimediaParams
 
+	// filas son los archivos que GetMultimediaDeReporte encuentra, por ID.
+	filas      map[int]sqlc.Multimedia
+	lecturas   int
+	eliminados []EliminarTxParams
+
 	esCreadorErr error
 	existeErr    error
 	createErr    error
+	errEliminar  error
+
+	// errContextoEliminar es ctx.Err() en el momento en que se llamó a
+	// EliminarMultimedia.
+	errContextoEliminar error
 }
 
 func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error) {
@@ -51,6 +62,21 @@ func (f *fakeMultimediaStore) CreateMultimedia(_ context.Context, arg sqlc.Creat
 	}
 	f.creados = append(f.creados, arg)
 	return sqlc.Multimedia{ID: len(f.creados), ReporteID: arg.ReporteID, Path: arg.Path, UserID: arg.UserID, CreatedAt: time.Now()}, nil
+}
+
+func (f *fakeMultimediaStore) GetMultimediaDeReporte(_ context.Context, arg sqlc.GetMultimediaDeReporteParams) (sqlc.Multimedia, error) {
+	f.lecturas++
+	m, ok := f.filas[arg.ID]
+	if !ok || m.ReporteID != arg.ReporteID {
+		return sqlc.Multimedia{}, pgx.ErrNoRows
+	}
+	return m, nil
+}
+
+func (f *fakeMultimediaStore) EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error {
+	f.eliminados = append(f.eliminados, arg)
+	f.errContextoEliminar = ctx.Err()
+	return f.errEliminar
 }
 
 // fakeMultimedia implementa Cliente: guarda lo que recibe y lo que se borra.

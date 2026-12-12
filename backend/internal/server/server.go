@@ -11,7 +11,6 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/centro"
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
 	"github.com/ClubTECLA/cimalert/backend/internal/config"
-	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
@@ -100,9 +99,9 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(pool))),
 		Comentarios: comentario.NewHandler(comentario.NewService(comentario.NewStore(pool))),
 		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, cfg.AdminEmail), rec, usuario.CookieConfig{Path: cfg.CookiePath, Secure: cfg.CookieSecure}),
-		// multimedia no tiene operaciones de varias sentencias: le basta con
-		// las consultas que genera sqlc.
-		Multimedia: multimedia.NewHandler(multimedia.NewService(sqlc.New(pool), archivos, multimedia.OpcionesFoto{
+		// multimedia usa su Store: borrar un archivo borra la fila y escribe el
+		// historial en una transacción.
+		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(pool), archivos, multimedia.OpcionesFoto{
 			MaxBytes:   cfg.MaxFotoBytes,
 			MaxPixeles: cfg.MaxFotoPixeles,
 		}, multimedia.OpcionesVideo{

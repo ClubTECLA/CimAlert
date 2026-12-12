@@ -19,12 +19,14 @@ import (
 // tiempoLimpieza es lo que se espera a borrar un archivo huérfano de multimedia.
 const tiempoLimpieza = 10 * time.Second
 
-// store es lo que el servicio necesita de la base; *sqlc.Queries lo cumple
-// y los tests lo cumplen con un falso en memoria.
+// store es lo que el servicio necesita de la base; *Store lo cumple y los
+// tests lo cumplen con un falso en memoria.
 type store interface {
 	EsCreadorDeReporte(ctx context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error)
 	CreateMultimedia(ctx context.Context, arg sqlc.CreateMultimediaParams) (sqlc.Multimedia, error)
 	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
+	GetMultimediaDeReporte(ctx context.Context, arg sqlc.GetMultimediaDeReporteParams) (sqlc.Multimedia, error)
+	EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error
 }
 
 // Cliente es lo que este servicio necesita del servicio multimedia, que solo
