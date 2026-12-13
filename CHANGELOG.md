@@ -10,6 +10,7 @@
 
 ### Corregido
 - Ahora se pueden mandar fotos y videos, no se muestran a otros usuarios mas que las propias.
+- Ya se pueden enviar comentarios a los reportes, solo se ven los propios y los de administradores.
 - En iOS, elegir foto de la galería ya no queda bloqueado.
 - Al reportar un reporte ya existente, las fotos o videos ya se añaden al reporte existente y se ven desde webAdmin.
 - Ya se puede añadir una foto más en un reporte existente desde webAdmin (solo una por usuario).
