@@ -45,6 +45,8 @@ const ALTURA_FOTO_MIN = 56;
 /** Cuántos px de scroll en el hilo hacen falta para encoger la foto del todo. */
 const RECORRIDO_COLAPSO = ALTURA_FOTO - ALTURA_FOTO_MIN;
 
+const MAX_COMENTARIO = 500;
+
 /** Extrae la primera letra del autor en mayúscula, o una cadena vacía si no hay nombre. */
 const inicial = (autor: string) => autor.trim().charAt(0).toUpperCase();
 
@@ -86,6 +88,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
   const comentar = useComentar(reporte.id);
   const enLinea = useEnLinea();
   const [texto, setTexto] = useState('');
+  const revision = useRef(0);
   const hilo = useRef<ScrollView>(null);
   const [teclado, setTeclado] = useState(0);
   const [altoVisible, setAltoVisible] = useState(0);
@@ -118,13 +121,23 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
 
   const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
 
+  const cambiarTexto = (t: string) => {
+    revision.current += 1;
+    setTexto(t);
+  }
+
   /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
   const enviar = () => {
     if (!puedeEnviar) return;
+
+    const revisionEnviada = revision.current;
     comentar.mutate(texto.trim(), {
       onSuccess: () => {
-        setTexto('');
-        setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
+        if (revision.current === revisionEnviada) {
+          revision.current += 1;
+          setTexto('');
+          setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
+        }
       },
     });
   };
@@ -246,15 +259,12 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           <View style={styles.escribir}>
             <TextInput
               value={texto}
-              onChangeText={(nuevo) => {
-                // El aviso era de lo que se intentó enviar: al editar deja de aplicar.
-                if (comentar.isError) comentar.reset();
-                setTexto(nuevo);
-              }}
+              onChangeText={cambiarTexto}
               onSubmitEditing={enviar}
               placeholder="Escribe un comentario"
               placeholderTextColor={colors.textMuted}
               returnKeyType="send"
+              maxLength={MAX_COMENTARIO}
               style={styles.campo}
             />
             <Pressable
