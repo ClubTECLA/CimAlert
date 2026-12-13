@@ -8,6 +8,7 @@ import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useAuth } from "@/features/sesion/useAuth";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
+import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
     filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
@@ -26,6 +27,7 @@ export default function IncidentsView() {
     const { user } = useAuth();
     const { openPanel } = useCommonPanel();
     const { reportes, categories, error, filteredReportes: filtered, filters, setFilters } = useReportes();
+    useGuideWelcome("incidentes", "Bienvenida guia de incidentes");
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
     const all = reportes ?? [];

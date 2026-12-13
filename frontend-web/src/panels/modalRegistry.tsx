@@ -4,6 +4,9 @@ import DeleteIncidentConfirmation from "@/features/ajustes/components/DeleteInci
 import DiscardChangesConfirmation from "@/features/perfil/components/DiscardChangesConfirmation";
 import DeleteDatasetConfirmation from "@/features/riesgo/components/DeleteDatasetConfirmation";
 import RiesgoGuideWelcomeModal from "@/features/riesgo/components/RiesgoGuideWelcomeModal";
+import AreaSelectionGuideWelcomeModal from "@/features/mapa/components/AreaSelectionGuideWelcomeModal";
+import IncidentesGuideWelcomeModal from "@/features/reportes/components/IncidentesGuideWelcomeModal";
+import CentrosGuideWelcomeModal from "@/features/centros/components/CentrosGuideWelcomeModal";
 import InvitePersonnelModal from "@/features/usuarios/components/InvitePersonnelModal";
 
 // Se guardan componentes para que ModalChrome los monte con las props de cada apertura.
@@ -14,5 +17,8 @@ export const modalRegistry = {
     "Confirmar descarte de cambios": DiscardChangesConfirmation,
     "Confirmar eliminación de dataset": DeleteDatasetConfirmation,
     "Bienvenida guia de riesgo": RiesgoGuideWelcomeModal,
+    "Bienvenida guia de area seleccionada": AreaSelectionGuideWelcomeModal,
+    "Bienvenida guia de incidentes": IncidentesGuideWelcomeModal,
+    "Bienvenida guia de centros": CentrosGuideWelcomeModal,
     "Invitar personal autorizado": InvitePersonnelModal,
 } as const;

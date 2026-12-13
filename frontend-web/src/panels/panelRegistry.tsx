@@ -18,6 +18,9 @@ import CentrosView from "@/features/centros/views/CentrosView";
 import CentroDetailView from "@/features/centros/views/CentroDetailView";
 import NewCentroView from "@/features/centros/views/NewCentroView";
 import AreaSelectionView from "@/features/mapa/views/AreaSelectionView";
+import GuiaAreaSeleccionadaView from "@/features/mapa/views/GuiaAreaSeleccionadaView";
+import GuiaIncidentesView from "@/features/reportes/views/GuiaIncidentesView";
+import GuiaCentrosView from "@/features/centros/views/GuiaCentrosView";
 
 // Punto de composición visual: los tipos y el router no importan este registro.
 type PanelRegistry = {
@@ -39,6 +42,9 @@ export const panelRegistry = {
     "Riesgo": RiesgoView,
     "Datasets históricos": DatasetsView,
     "Guia de riesgo": GuiaRiesgoView,
+    "Guia de area seleccionada": GuiaAreaSeleccionadaView,
+    "Guia de incidentes": GuiaIncidentesView,
+    "Guia de centros": GuiaCentrosView,
     "Centros": CentrosView,
     "Detalle Centro": CentroDetailView,
     "Nuevo Centro": NewCentroView,
