@@ -443,7 +443,50 @@ resetPassword:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+porId:
+  delete:
+    operationId: eliminarUsuario
+    security:
+      - bearerAuth: [admin]
+    summary: Borrar la cuenta de otro usuario
+    description: >
+      Solo administradores. Borra la cuenta indicada y sus archivos. No sirve para la propia cuenta
+      (usa DELETE /auth/me) ni para la cuenta administradora protegida.
+    tags: [Autenticación]
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    responses:
+      '204':
+        description: Usuario borrado con éxito 
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: No eres administrador, es tu propia cuenta, la cuenta protegida o un rol que no se puede borrar
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Usuario no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 components:
+  parameters:
+    UserId:
+      $ref: '../openapi.yaml#/components/parameters/UserId'
   schemas:
     RegisterRequest:
       $ref: '../schemas/auth/register_request.yaml'
