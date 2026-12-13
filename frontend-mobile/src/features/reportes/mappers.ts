@@ -141,11 +141,12 @@ export function mapearComentario(c: ComentarioApi): ComentarioConAutor {
 /** Detalle -> `Reporte` con fecha real, tags y la primera foto. Un Descartado (solo se llega por
  * id directo; la lista lo excluye) se muestra como pendiente. */
 export function mapearDetalle(r: ReporteApi, catalogo: IncidenteApi[], apiUrl: string): Reporte {
-  const foto = r.multimedia[0];
+  const fotos = r.multimedia.map((m) => ({ url: urlMultimedia(m.path, apiUrl), user_id: m.user_id }));
   return {
     ...baseReporte(r, catalogo),
     tags: r.tags.map((t) => t.nombre),
-    image_url: foto ? urlMultimedia(foto.path, apiUrl) : undefined,
+    fotos,
+    image_url: fotos[0]?.url,
     status: mapearEstado(r.estado_actual) ?? 'pendiente',
     created_at: r.created_at,
   };

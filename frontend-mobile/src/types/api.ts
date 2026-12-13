@@ -10,6 +10,12 @@ export interface Usuario {
   telefono?: string;
 }
 
+/** Una foto del reporte y quién la subió (el detalle trae las de todos; la pantalla muestra solo la propia). */
+export interface FotoDeReporte {
+  url: string;
+  user_id: string;
+}
+
 export interface Reporte {
   id: string;
   titulo: string;
@@ -20,6 +26,7 @@ export interface Reporte {
   lng: number;
   direccion?: string;
   image_url?: string;
+  fotos?: FotoDeReporte[];
   status: StatusReporte;
   upvotes: number;
   user_id: string;

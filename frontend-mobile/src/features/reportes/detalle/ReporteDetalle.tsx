@@ -27,6 +27,8 @@ import { CerrarButton } from '../crear/CerrarButton';
 import { etiquetaLabel } from '../crear/categorias';
 import { resolverCategoria } from '@/features/categorias/categorias';
 import { useCategorias, useComentar, useComentarios, useReporteDetalle } from '../hooks';
+import { useMiPerfil } from '@/features/perfil/hooks';
+import { comentariosVisibles, fotoPropia } from './soloLoMio';
 
 interface ReporteDetalleProps {
   reporte: Reporte;
@@ -42,6 +44,8 @@ const ALTURA_FOTO = 151;
 const ALTURA_FOTO_MIN = 56;
 /** Cuántos px de scroll en el hilo hacen falta para encoger la foto del todo. */
 const RECORRIDO_COLAPSO = ALTURA_FOTO - ALTURA_FOTO_MIN;
+
+const MAX_COMENTARIO = 500;
 
 /** Extrae la primera letra del autor en mayúscula, o una cadena vacía si no hay nombre. */
 const inicial = (autor: string) => autor.trim().charAt(0).toUpperCase();
@@ -72,16 +76,19 @@ function Comentario({ comentario }: { comentario: ComentarioConAutor }) {
 export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, onPedirCuenta }: ReporteDetalleProps) {
   // La lista no trae foto ni fecha real: cuando llega el detalle reemplaza al reporte de la lista.
   const reporte = useReporteDetalle(reporteLista.id).data ?? reporteLista;
+  // Cada quien ve solo su foto y sus comentarios; los oficiales los ve todo el mundo. Un invitado no tiene id.
+  const miId = useMiPerfil().data?.id;
+  const fotoUrl = fotoPropia(reporte.fotos, miId)?.url;
   const [categoriaPrincipal, ...categoriasExtra] = reporte.categorias;
   const catalogo = useCategorias();
   const colorDe = (slug: string) => resolverCategoria(slug, catalogo).color;
-  // DESHABILITADO (fotos/comentarios): no se piden ni se publican comentarios.
-  // const comentariosQuery = useComentarios(reporte.id);
-  // const comentarios = comentariosQuery.data ?? [];
-  // const estadoHilo = estadoDeQuery(comentariosQuery, (lista) => lista.length === 0);
-  // const comentar = useComentar(reporte.id);
+  const comentariosQuery = useComentarios(reporte.id);
+  const comentarios = comentariosVisibles(comentariosQuery.data ?? [], miId);
+  const estadoHilo = estadoDeQuery(comentariosQuery, () => comentarios.length === 0);
+  const comentar = useComentar(reporte.id);
   const enLinea = useEnLinea();
   const [texto, setTexto] = useState('');
+  const revision = useRef(0);
   const hilo = useRef<ScrollView>(null);
   const [teclado, setTeclado] = useState(0);
   const [altoVisible, setAltoVisible] = useState(0);
@@ -112,19 +119,28 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
     };
   }, []);
 
-  // DESHABILITADO (fotos/comentarios): envío de comentarios.
-  // const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
+  const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
 
-  // /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
-  // const enviar = () => {
-    // if (!puedeEnviar) return;
-    // comentar.mutate(texto.trim(), {
-      // onSuccess: () => {
-        // setTexto('');
-        // setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
-      // },
-    // });
-  // };
+  const cambiarTexto = (t: string) => {
+    revision.current += 1;
+    setTexto(t);
+  }
+
+  /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
+  const enviar = () => {
+    if (!puedeEnviar) return;
+
+    const revisionEnviada = revision.current;
+    comentar.mutate(texto.trim(), {
+      onSuccess: () => {
+        if (revision.current === revisionEnviada) {
+          revision.current += 1;
+          setTexto('');
+          setTimeout(() => hilo.current?.scrollToEnd({ animated: true }), 100);
+        }
+      },
+    });
+  };
 
   return (
     <View style={[styles.tarjeta, { top, bottom: teclado > 0 ? teclado + insets.bottom + 8 : bottom }]}>
@@ -172,7 +188,6 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </View>
       )}
 
-      {/* DESHABILITADO (fotos/comentarios): hilo de comentarios.
       <View style={styles.hilo}>
         {estadoHilo === 'cargando' ? (
           <EstadoVista estado="cargando" mensaje="Cargando comentarios…" compacto />
@@ -195,15 +210,14 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           </View>
         )}
       </View>
-      */}
         </Animated.ScrollView>
 
         {/* La foto va encima del contenido: su altura sigue al scroll sin mover nada más. */}
         <Animated.View
           style={[styles.encabezado, { height: teclado > 0 ? ALTURA_FOTO_MIN : alturaFoto }]}
         >
-          {reporte.image_url ? (
-            <Image source={{ uri: reporte.image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          {fotoUrl ? (
+            <Image source={{ uri: fotoUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.fotoVacia]}>
               {teclado === 0 && (
@@ -225,7 +239,6 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </Animated.View>
       </View>
 
-      {/* DESHABILITADO (fotos/comentarios): campo para comentar (y botón "crea una cuenta" del invitado).
       {onPedirCuenta ? (
         // El invitado puede leer el hilo, pero para comentar necesita una cuenta.
         <View style={styles.escribir}>
@@ -246,15 +259,12 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           <View style={styles.escribir}>
             <TextInput
               value={texto}
-              onChangeText={(nuevo) => {
-                // El aviso era de lo que se intentó enviar: al editar deja de aplicar.
-                if (comentar.isError) comentar.reset();
-                setTexto(nuevo);
-              }}
+              onChangeText={cambiarTexto}
               onSubmitEditing={enviar}
               placeholder="Escribe un comentario"
               placeholderTextColor={colors.textMuted}
               returnKeyType="send"
+              maxLength={MAX_COMENTARIO}
               style={styles.campo}
             />
             <Pressable
@@ -269,7 +279,6 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           </View>
         </>
       )}
-      */}
     </View>
   );
 }
