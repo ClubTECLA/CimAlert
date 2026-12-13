@@ -88,10 +88,72 @@ subirMultimedia:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+borrarMultimedia:
+  delete:
+    operationId: borrarMultimedia
+    summary: Borrar la foto o el video de un reporte
+    description: >
+      Borra la foto o el video `multimediaId` del reporte `reporteId`;
+      no se puede deshacer. Lo puede borrar cualquier rol menos
+      ciudadano (un token sin rol cuenta como ciudadano). Primero se
+      borra el archivo del servicio multimedia y después su fila, y el
+      borrado queda en el historial: un 204 significa que el archivo ya
+      no se sirve. Si el servicio multimedia no responde se contesta 503
+      y se puede reintentar; el archivo pudo haberse borrado o no. Un
+      404 para un archivo que ya se intentó borrar significa que ya
+      estaba borrado.
+    tags: [Multimedia]
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+      - $ref: '#/components/parameters/MultimediaId'
+    responses:
+      '204':
+        description: Archivo borrado
+      '400':
+        description: reporteId o multimediaId inválido o fuera de rango
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El rol del usuario no puede borrar multimedia
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: El archivo no existe o no pertenece a ese reporte
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '503':
+        description: El servicio de almacenamiento no está disponible; se puede reintentar
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 components:
   parameters:
     ReporteId:
       $ref: '../openapi.yaml#/components/parameters/ReporteId'
+    MultimediaId:
+      $ref: '../openapi.yaml#/components/parameters/MultimediaId'
   schemas:
     Multimedia:
       $ref: '../schemas/multimedia/multimedia.yaml'

@@ -16,6 +16,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/almacen"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -26,9 +27,19 @@ type fakeMultimediaStore struct {
 	reportes  map[uuid.UUID]bool
 	creados   []sqlc.CreateMultimediaParams
 
+	// filas son los archivos que GetMultimediaDeReporte encuentra, por ID.
+	filas      map[int]sqlc.Multimedia
+	lecturas   int
+	eliminados []EliminarTxParams
+
 	esCreadorErr error
 	existeErr    error
 	createErr    error
+	errEliminar  error
+
+	// errContextoEliminar es ctx.Err() en el momento en que se llamó a
+	// EliminarMultimedia.
+	errContextoEliminar error
 }
 
 func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error) {
@@ -51,6 +62,21 @@ func (f *fakeMultimediaStore) CreateMultimedia(_ context.Context, arg sqlc.Creat
 	}
 	f.creados = append(f.creados, arg)
 	return sqlc.Multimedia{ID: len(f.creados), ReporteID: arg.ReporteID, Path: arg.Path, UserID: arg.UserID, CreatedAt: time.Now()}, nil
+}
+
+func (f *fakeMultimediaStore) GetMultimediaDeReporte(_ context.Context, arg sqlc.GetMultimediaDeReporteParams) (sqlc.Multimedia, error) {
+	f.lecturas++
+	m, ok := f.filas[arg.ID]
+	if !ok || m.ReporteID != arg.ReporteID {
+		return sqlc.Multimedia{}, pgx.ErrNoRows
+	}
+	return m, nil
+}
+
+func (f *fakeMultimediaStore) EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error {
+	f.eliminados = append(f.eliminados, arg)
+	f.errContextoEliminar = ctx.Err()
+	return f.errEliminar
 }
 
 // fakeMultimedia implementa Cliente: guarda lo que recibe y lo que se borra.
@@ -480,5 +506,170 @@ func TestMultimediaService_Subir_FotoNoUsaElLimiteDelVideo(t *testing.T) {
 
 	if !errors.Is(err, ErrArchivoMuyGrande) {
 		t.Errorf("Subir() error = %v, want %v", err, ErrArchivoMuyGrande)
+	}
+}
+
+// nuevoBorrarService arma un servicio cuya store tiene el archivo 1 del
+// reporte reporteID, subido por otro usuario.
+func nuevoBorrarService(t *testing.T, reporteID uuid.UUID) (*Service, *fakeMultimediaStore, *fakeMultimedia) {
+	t.Helper()
+	svc, store, multimedia := nuevoMultimediaService(reporteID, uuid.New())
+	otroUsuario := uuid.New()
+	store.filas = map[int]sqlc.Multimedia{
+		1: {ID: 1, ReporteID: reporteID, Path: "reportes/x/a.jpg", UserID: otroUsuario},
+	}
+	return svc, store, multimedia
+}
+
+func TestMultimediaService_Borrar_BorraArchivoYFila(t *testing.T) {
+	reporteID, moderador := uuid.New(), uuid.New()
+	svc, store, multimedia := nuevoBorrarService(t, reporteID)
+
+	if err := svc.Borrar(context.Background(), reporteID, 1, moderador, "moderador"); err != nil {
+		t.Fatalf("Borrar: %v", err)
+	}
+
+	if len(multimedia.borrados) != 1 || multimedia.borrados[0] != "reportes/x/a.jpg" {
+		t.Errorf("borrados = %v, want [reportes/x/a.jpg]", multimedia.borrados)
+	}
+	want := EliminarTxParams{ID: 1, ReporteID: reporteID, ActorID: moderador, Rol: "moderador"}
+	if len(store.eliminados) != 1 || store.eliminados[0] != want {
+		t.Errorf("eliminados = %+v, want [%+v]", store.eliminados, want)
+	}
+}
+
+func TestMultimediaService_Borrar_Ciudadano(t *testing.T) {
+	for _, rol := range []string{"ciudadano", ""} {
+		t.Run("rol "+rol, func(t *testing.T) {
+			reporteID := uuid.New()
+			svc, store, multimedia := nuevoBorrarService(t, reporteID)
+
+			err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), rol)
+
+			if !errors.Is(err, ErrBorrarNoPermitido) {
+				t.Errorf("err = %v, want ErrBorrarNoPermitido", err)
+			}
+			if store.lecturas != 0 {
+				t.Errorf("lecturas = %d, want 0", store.lecturas)
+			}
+			if len(multimedia.borrados) != 0 {
+				t.Errorf("borrados = %v, want ninguno", multimedia.borrados)
+			}
+		})
+	}
+}
+
+func TestMultimediaService_Borrar_NoExiste(t *testing.T) {
+	casos := []struct {
+		nombre       string
+		multimediaID int
+		otroReporte  bool
+	}{
+		{"no existe", 2, false},
+		{"es de otro reporte", 1, true},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			reporteID := uuid.New()
+			svc, store, multimedia := nuevoBorrarService(t, reporteID)
+			pedido := reporteID
+			if c.otroReporte {
+				pedido = uuid.New()
+			}
+
+			err := svc.Borrar(context.Background(), pedido, c.multimediaID, uuid.New(), "moderador")
+
+			if !errors.Is(err, ErrNotFound) {
+				t.Errorf("err = %v, want ErrNotFound", err)
+			}
+			if len(multimedia.borrados) != 0 {
+				t.Errorf("borrados = %v, want ninguno", multimedia.borrados)
+			}
+			if len(store.eliminados) != 0 {
+				t.Errorf("eliminados = %+v, want ninguno", store.eliminados)
+			}
+		})
+	}
+}
+
+func TestMultimediaService_Borrar_AlmacenCaido(t *testing.T) {
+	reporteID := uuid.New()
+	svc, store, multimedia := nuevoBorrarService(t, reporteID)
+	multimedia.borrarErr = almacen.ErrNoDisponible
+
+	err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), "moderador")
+
+	if !errors.Is(err, almacen.ErrNoDisponible) {
+		t.Errorf("err = %v, want almacen.ErrNoDisponible", err)
+	}
+	if len(store.eliminados) != 0 {
+		t.Errorf("eliminados = %+v, want ninguno: la fila se queda para reintentar", store.eliminados)
+	}
+}
+
+func TestMultimediaService_Borrar_RutaInvalida(t *testing.T) {
+	reporteID := uuid.New()
+	svc, store, multimedia := nuevoBorrarService(t, reporteID)
+	errRuta := errors.New("multimedia respondió 400")
+	multimedia.borrarErr = errRuta
+
+	err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), "moderador")
+
+	if !errors.Is(err, errRuta) {
+		t.Errorf("err = %v, want %v", err, errRuta)
+	}
+	if len(store.eliminados) != 0 {
+		t.Errorf("eliminados = %+v, want ninguno", store.eliminados)
+	}
+}
+
+func TestMultimediaService_Borrar_BorradoConcurrente(t *testing.T) {
+	reporteID := uuid.New()
+	svc, store, _ := nuevoBorrarService(t, reporteID)
+	store.errEliminar = pgx.ErrNoRows
+
+	err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), "moderador")
+
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestMultimediaService_Borrar_FallaLaTransaccion(t *testing.T) {
+	reporteID := uuid.New()
+	svc, store, _ := nuevoBorrarService(t, reporteID)
+	errTx := errors.New("falló el commit")
+	store.errEliminar = errTx
+
+	err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), "moderador")
+
+	if !errors.Is(err, errTx) {
+		t.Errorf("err = %v, want %v", err, errTx)
+	}
+}
+
+func TestMultimediaService_Borrar_TerminaConElContextoCancelado(t *testing.T) {
+	reporteID := uuid.New()
+	svc, store, _ := nuevoBorrarService(t, reporteID)
+	multimedia := &fakeMultimediaContexto{}
+	svc.multimedia = multimedia
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := svc.Borrar(ctx, reporteID, 1, uuid.New(), "moderador"); err != nil {
+		t.Fatalf("Borrar: %v", err)
+	}
+
+	if !multimedia.borrado {
+		t.Fatal("Borrar del servicio multimedia no se llamó")
+	}
+	if multimedia.errContexto != nil {
+		t.Errorf("el contexto de Borrar estaba cancelado (%v), want activo", multimedia.errContexto)
+	}
+	if len(store.eliminados) != 1 {
+		t.Fatalf("eliminados = %d, want 1", len(store.eliminados))
+	}
+	if store.errContextoEliminar != nil {
+		t.Errorf("el contexto de EliminarMultimedia estaba cancelado (%v), want activo", store.errContextoEliminar)
 	}
 }

@@ -69,6 +69,7 @@ type Querier interface {
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteMultimediaByUserID(ctx context.Context, userID uuid.UUID) error
+	DeleteMultimediaDeReporte(ctx context.Context, arg DeleteMultimediaDeReporteParams) (Multimedia, error)
 	DeleteMultimediaPorPaths(ctx context.Context, paths []string) (int64, error)
 	// Elimina el reporte; ON DELETE CASCADE borra comentarios, multimedia, tags,
 	// ubicaciones, puntos_origen, conteos, score y users_reports. Los archivos
@@ -105,6 +106,7 @@ type Querier interface {
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
 	GetLatestActivePINByUserID(ctx context.Context, userID uuid.UUID) (RecoveryPin, error)
+	GetMultimediaDeReporte(ctx context.Context, arg GetMultimediaDeReporteParams) (Multimedia, error)
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)

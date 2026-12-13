@@ -17,7 +17,7 @@ tags:
   - name: Comentarios
     description: Creación de comentarios asociados a reportes.
   - name: Multimedia
-    description: Carga de imágenes adjuntas a reportes.
+    description: Carga y borrado de fotos y videos adjuntos a reportes.
   - name: Usuarios
     description: Consulta administrativa de usuarios y sus resúmenes de reportes. El registro de cuentas está en Autenticación.
   - name: Roles
@@ -49,6 +49,8 @@ paths:
     $ref: './paths/comentarios.yaml#/crearComentario'
   /reportes/{reporteId}/multimedia:
     $ref: './paths/multimedia.yaml#/subirMultimedia'
+  /reportes/{reporteId}/multimedia/{multimediaId}:
+    $ref: './paths/multimedia.yaml#/borrarMultimedia'
   /reportes/{reporteId}/estado:
     $ref: './paths/reportes.yaml#/estadoReporte'
   /reportes/{reporteId}/tags:
@@ -127,6 +129,15 @@ components:
       description: ID del tipo de incidente.
       schema:
         type: integer
+    MultimediaId:
+      name: multimediaId
+      in: path
+      required: true
+      description: ID del archivo (foto o video).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
     RiesgoIncidenteId:
       name: incidente_id
       in: query

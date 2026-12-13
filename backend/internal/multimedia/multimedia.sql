@@ -8,3 +8,10 @@ RETURNING *;
 SELECT EXISTS (
     SELECT 1 FROM users_reports WHERE user_id = $1 AND reporte_id = $2
 );
+
+-- name: GetMultimediaDeReporte :one
+SELECT * FROM multimedia WHERE id = $1 AND reporte_id = $2;
+
+-- name: DeleteMultimediaDeReporte :one
+DELETE FROM multimedia WHERE id = $1 AND reporte_id = $2
+RETURNING *;

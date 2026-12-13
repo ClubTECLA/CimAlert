@@ -79,6 +79,11 @@ La URL pública es **`<origen>/multimedia/<path>`, sin `/api`**; por ejemplo
 El contrato completo del endpoint público está en `shared/openapi/paths/multimedia.yaml`
 y sus tipos TypeScript en `shared/types/api-types.ts` (`operations["subirMultimedia"]`).
 
+Para borrar un archivo (solo roles distintos de ciudadano):
+`DELETE /api/v1/reportes/{id}/multimedia/{multimediaId}`. `204`: borrado.
+`404` después de reintentar: ya estaba borrado. `503`: el servicio no
+respondió; se puede reintentar.
+
 ### Desde el backend (cliente de `multimedia`)
 
 `backend/internal/almacen/cliente.go` envuelve las dos llamadas de abajo y traduce

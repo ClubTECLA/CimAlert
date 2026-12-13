@@ -72,3 +72,19 @@ func (h *Handler) SubirMultimedia(ctx context.Context, request httpapi.SubirMult
 
 	return httpapi.SubirMultimedia201JSONResponse(toMultimedia(m)), nil
 }
+
+// BorrarMultimedia borra para siempre una foto o un video de un reporte; solo
+// lo puede hacer un rol distinto de ciudadano.
+func (h *Handler) BorrarMultimedia(ctx context.Context, request httpapi.BorrarMultimediaRequestObject) (httpapi.BorrarMultimediaResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	rol, _ := middleware.RolFromContext(ctx)
+
+	if err := h.svc.Borrar(ctx, request.ReporteId, request.MultimediaId, userID, rol); err != nil {
+		return nil, err
+	}
+	return httpapi.BorrarMultimedia204Response{}, nil
+}
