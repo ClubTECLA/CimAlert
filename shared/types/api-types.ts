@@ -598,11 +598,39 @@ export interface paths {
          */
         get: operations["listarRoles"];
         put?: never;
-        post?: never;
+        /**
+         * Crear un rol
+         * @description Crea un nuevo rol en el sistema. Solo los administradores pueden realizar esta operación.
+         */
+        post: operations["crearRol"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/roles/{rolId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar un rol
+         * @description Borra el rol del sistema.
+         */
+        delete: operations["borrarRol"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza un rol
+         * @description Actualiza el nombre de un rol existente. Solo los administradores pueden realizar esta operación.
+         */
+        patch: operations["actualizarRol"];
         trace?: never;
     };
     "/tipos-centro": {
@@ -861,6 +889,7 @@ export interface components {
         UsuarioRol: components["schemas"]["usuario_rol"];
         UsuarioCorreo: components["schemas"]["usuario_correo"];
         Rol: components["schemas"]["rol"];
+        CrearRolRequest: components["schemas"]["crear_rol_request"];
         TiposCentro: components["schemas"]["tipos_centro"];
         CrearTipoCentroRequest: components["schemas"]["crear_tipo_centro_request"];
         Centro: components["schemas"]["centro"];
@@ -1445,6 +1474,14 @@ export interface components {
             /** @description ID del rol. */
             id: number;
             /** @description Nombre del rol (ciudadano, admin, moderador, analista, proteccion_civil o rescatista). */
+            nombre: string;
+        };
+        /** @description Rol nuevo. */
+        crear_rol_request: {
+            /**
+             * @description Nombre del rol; no se puede repetir.
+             * @example Voluntario
+             */
             nombre: string;
         };
         /** @description Tipo de centro del catálogo (p. ej. Refugios o Salud). */
@@ -3983,6 +4020,213 @@ export interface operations {
             };
             /** @description El usuario no tiene rol de administrador */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    crearRol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_rol_request"];
+            };
+        };
+        responses: {
+            /** @description Rol creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["rol"];
+                };
+            };
+            /** @description Datos inválidos (nombre vacio) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Ya existe un rol con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    borrarRol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del rol. */
+                rolId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rol eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ID del rol inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Rol no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No se puede eliminar el rol porque está asignado a usuarios o esta protegido */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    actualizarRol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del rol. */
+                rolId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_rol_request"];
+            };
+        };
+        responses: {
+            /** @description Rol actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["rol"];
+                };
+            };
+            /** @description ID del rol inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Rol no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No se puede actualizar el rol porque está protegido */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -49,6 +49,7 @@ type Querier interface {
 	// enlazar después location y dataset_historico sin depender del orden de
 	// RETURNING. direccion '' = sin colonia (text[] no lleva NULL en sqlc).
 	CreateReportesHistoricos(ctx context.Context, arg CreateReportesHistoricosParams) error
+	CreateRole(ctx context.Context, nombre string) (Role, error)
 	// Las fechas vienen del reloj de la API, como password_changed_at.
 	CreateSesion(ctx context.Context, arg CreateSesionParams) error
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
@@ -75,6 +76,7 @@ type Querier interface {
 	// ubicaciones, puntos_origen, conteos, score y users_reports. Los archivos
 	// del servicio multimedia no: esos los borra el servicio después.
 	DeleteReporteById(ctx context.Context, id uuid.UUID) (DeleteReporteByIdRow, error)
+	DeleteRole(ctx context.Context, id int) (int64, error)
 	// Sesiones vencidas antes de @vencidas_antes o revocadas antes de @revocadas_antes.
 	DeleteSesionesViejas(ctx context.Context, arg DeleteSesionesViejasParams) (int64, error)
 	// Quita los tags que el usuario había confirmado en el reporte y ya no
@@ -110,6 +112,8 @@ type Querier interface {
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
+	GetRolByID(ctx context.Context, id int) (Role, error)
+	GetRolByIDForUpdate(ctx context.Context, id int) (Role, error)
 	GetRolByNombre(ctx context.Context, nombre string) (Role, error)
 	// Encuentra la sesión por su token actual o por el anterior (ya rotado).
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (RefreshToken, error)
@@ -212,6 +216,7 @@ type Querier interface {
 	RevocarSesionPorID(ctx context.Context, id uuid.UUID) error
 	RevocarSesionPorTokenHash(ctx context.Context, tokenHash string) error
 	RevocarSesionesPorUserID(ctx context.Context, userID uuid.UUID) error
+	RoleHasUsers(ctx context.Context, rolID int) (bool, error)
 	// Condicional: de dos refresh concurrentes con el mismo token solo uno rota;
 	// el otro ve 0 filas y entra por la ventana de gracia.
 	RotarSesion(ctx context.Context, arg RotarSesionParams) (int64, error)
@@ -227,6 +232,7 @@ type Querier interface {
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)
+	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
 	UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (UpdateUserRolRow, error)
 }
 

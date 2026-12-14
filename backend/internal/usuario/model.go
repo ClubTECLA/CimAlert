@@ -76,6 +76,17 @@ type CambiarRolTxParams struct {
 	ActorID    uuid.UUID
 }
 
+type RolParams struct {
+	Nombre  string
+	ActorID uuid.UUID
+}
+
+type UpdateRolTxParams struct {
+	ID      int
+	Nombre  string
+	ActorID uuid.UUID
+}
+
 type DeleteUserTxParams struct {
 	UserID         uuid.UUID
 	RolCiudadanoID int

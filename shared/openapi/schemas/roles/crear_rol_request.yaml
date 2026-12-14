@@ -1,0 +1,10 @@
+description: Rol nuevo.
+type: object
+required: [nombre]
+properties:
+  nombre:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: Nombre del rol; no se puede repetir.
+    example: Voluntario

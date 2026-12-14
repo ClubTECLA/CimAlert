@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
@@ -19,6 +20,10 @@ type store interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (sqlc.User, error)
 	GetRolByNombre(ctx context.Context, nombre string) (sqlc.Role, error)
 	CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error)
+	CreateRolTx(ctx context.Context, arg RolParams) (sqlc.Role, error)
+	UpdateRolTx(ctx context.Context, arg UpdateRolTxParams) (sqlc.Role, error)
+	DeleteRolTx(ctx context.Context, id int, actorId uuid.UUID) error
+	GetRolByID(ctx context.Context, id int) (sqlc.Role, error)
 }
 
 type Service struct {
@@ -95,7 +100,7 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 
 	rol, err := s.store.GetRolByNombre(ctx, strings.TrimSpace(rolNombre))
 	if db.IsNotFound(err) {
-		return UsuarioConRol{}, ErrRolInexistente
+		return UsuarioConRol{}, ErrRolIncorrecto
 	}
 	if err != nil {
 		return UsuarioConRol{}, err
@@ -122,4 +127,72 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 		ID: u.ID, Email: u.Email, Username: u.Username,
 		RolID: u.RolID, RolNombre: rol.Nombre,
 	}, nil
+}
+
+func (s *Service) CrearRol(ctx context.Context, actorID uuid.UUID, nombre string) (sqlc.Role, error) {
+	nuevo_nombre := strings.TrimSpace(nombre)
+	if nuevo_nombre == "" || utf8.RuneCountInString(nuevo_nombre) > 50 {
+		return sqlc.Role{}, ErrNombreRolInvalido
+	}
+
+	detalle, err := s.store.CreateRolTx(ctx, RolParams{
+		ActorID: actorID,
+		Nombre:  nuevo_nombre,
+	})
+	if err != nil {
+		if db.IsUniqueViolation(err) {
+			return sqlc.Role{}, ErrNombreRolDuplicado
+		}
+		return sqlc.Role{}, err
+	}
+
+	return detalle, nil
+}
+
+func (s *Service) ActualizarRol(ctx context.Context, actorID uuid.UUID, id int, nombre string) (sqlc.Role, error) {
+	nuevo_nombre := strings.TrimSpace(nombre)
+	if nuevo_nombre == "" || utf8.RuneCountInString(nuevo_nombre) > 50 {
+		return sqlc.Role{}, ErrNombreRolInvalido
+	}
+
+	rol, err := s.store.GetRolByID(ctx, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return sqlc.Role{}, ErrRolInexistente
+		}
+		return sqlc.Role{}, err
+	}
+
+	if rol.Nombre == "ciudadano" || rol.Nombre == "admin" {
+		return sqlc.Role{}, ErrRolProtegido
+	}
+
+	detalle, err := s.store.UpdateRolTx(ctx, UpdateRolTxParams{
+		ID:      id,
+		Nombre:  nuevo_nombre,
+		ActorID: actorID,
+	})
+	if err != nil {
+		if db.IsUniqueViolation(err) {
+			return sqlc.Role{}, ErrNombreRolDuplicado
+		}
+		return sqlc.Role{}, err
+	}
+
+	return detalle, nil
+}
+
+func (s *Service) EliminarRol(ctx context.Context, actorID uuid.UUID, id int) error {
+	rol, err := s.store.GetRolByID(ctx, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrRolInexistente
+		}
+		return err
+	}
+	if rol.Nombre == "ciudadano" || rol.Nombre == "admin" {
+		return ErrRolProtegido
+	}
+
+	return s.store.DeleteRolTx(ctx, id, actorID)
 }

@@ -101,6 +101,55 @@ func (h *Handler) ListarRoles(ctx context.Context, request httpapi.ListarRolesRe
 	return httpapi.ListarRoles200JSONResponse(respuesta), nil
 }
 
+func toRol(d sqlc.Role) httpapi.Rol {
+	return httpapi.Rol{
+		Id:     d.ID,
+		Nombre: d.Nombre,
+	}
+}
+
+func (h *Handler) CrearRol(ctx context.Context, request httpapi.CrearRolRequestObject) (httpapi.CrearRolResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	d, err := h.svc.CrearRol(ctx, userID, request.Body.Nombre)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.CrearRol201JSONResponse(toRol(d)), nil
+}
+
+func (h *Handler) ActualizarRol(ctx context.Context, request httpapi.ActualizarRolRequestObject) (httpapi.ActualizarRolResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	d, err := h.svc.ActualizarRol(ctx, userID, request.RolId, request.Body.Nombre)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.ActualizarRol200JSONResponse(toRol(d)), nil
+}
+
+func (h *Handler) BorrarRol(ctx context.Context, request httpapi.BorrarRolRequestObject) (httpapi.BorrarRolResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	err := h.svc.EliminarRol(ctx, userID, request.RolId)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.BorrarRol204Response{}, nil
+}
+
 // CambiarRolUsuario cambia el rol de un usuario. Que quien llama sea admin lo
 // exige el middleware (security: bearerAuth: [admin]); el servicio impide que
 // cambie su propio rol.

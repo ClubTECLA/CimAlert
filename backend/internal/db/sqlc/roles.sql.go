@@ -9,6 +9,32 @@ import (
 	"context"
 )
 
+const createRole = `-- name: CreateRole :one
+INSERT INTO roles (nombre)
+VALUES ($1)
+RETURNING id, nombre
+`
+
+func (q *Queries) CreateRole(ctx context.Context, nombre string) (Role, error) {
+	row := q.db.QueryRow(ctx, createRole, nombre)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
+}
+
+const deleteRole = `-- name: DeleteRole :execrows
+DELETE FROM roles
+WHERE id = $1
+`
+
+func (q *Queries) DeleteRole(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRole, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDefaultRole = `-- name: GetDefaultRole :one
 SELECT id, nombre FROM roles
 WHERE nombre = 'ciudadano'
@@ -16,6 +42,33 @@ WHERE nombre = 'ciudadano'
 
 func (q *Queries) GetDefaultRole(ctx context.Context) (Role, error) {
 	row := q.db.QueryRow(ctx, getDefaultRole)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
+}
+
+const getRolByID = `-- name: GetRolByID :one
+SELECT id, nombre
+FROM roles
+WHERE id = $1
+`
+
+func (q *Queries) GetRolByID(ctx context.Context, id int) (Role, error) {
+	row := q.db.QueryRow(ctx, getRolByID, id)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
+}
+
+const getRolByIDForUpdate = `-- name: GetRolByIDForUpdate :one
+SELECT id, nombre
+FROM roles
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetRolByIDForUpdate(ctx context.Context, id int) (Role, error) {
+	row := q.db.QueryRow(ctx, getRolByIDForUpdate, id)
 	var i Role
 	err := row.Scan(&i.ID, &i.Nombre)
 	return i, err
@@ -56,4 +109,38 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const roleHasUsers = `-- name: RoleHasUsers :one
+SELECT EXISTS (
+    SELECT 1
+    FROM users
+    WHERE rol_id = $1
+)
+`
+
+func (q *Queries) RoleHasUsers(ctx context.Context, rolID int) (bool, error) {
+	row := q.db.QueryRow(ctx, roleHasUsers, rolID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const updateRole = `-- name: UpdateRole :one
+UPDATE roles
+SET nombre = $2
+WHERE id = $1
+RETURNING id, nombre
+`
+
+type UpdateRoleParams struct {
+	ID     int    `json:"id"`
+	Nombre string `json:"nombre"`
+}
+
+func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error) {
+	row := q.db.QueryRow(ctx, updateRole, arg.ID, arg.Nombre)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
 }

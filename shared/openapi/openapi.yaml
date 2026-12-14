@@ -93,6 +93,8 @@ paths:
     $ref: './paths/usuarios.yaml#/rolDeUsuario'
   /roles:
     $ref: './paths/usuarios.yaml#/coleccionRoles'
+  /roles/{rolId}:
+    $ref: './paths/usuarios.yaml#/rolPorId'
   /tipos-centro:
     $ref: './paths/tipos_centro.yaml#/coleccionTiposCentro'
   /tipos-centro/{tipoCentroId}:
@@ -262,6 +264,8 @@ components:
       $ref: './schemas/users/usuario_correo.yaml'
     Rol:
       $ref: './schemas/roles/rol.yaml'
+    CrearRolRequest:
+      $ref: './schemas/roles/crear_rol_request.yaml'
     TiposCentro:
       $ref: './schemas/tipos_centro/tipos_centro.yaml'
     CrearTipoCentroRequest:
