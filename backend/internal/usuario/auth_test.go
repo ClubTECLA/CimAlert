@@ -56,6 +56,7 @@ type fakeAuthStore struct {
 	// deleteTxLlamadas cuenta las veces que se invoca la transacción. La
 	// validación del rol ocurre dentro de DeleteUserTx, como en el Store real.
 	deleteTxLlamadas int
+	ultimoDeleteTx   DeleteUserTxParams
 	// errDeleteTx, si no es nil, lo devuelve DeleteUserTx (transacción caída).
 	errDeleteTx error
 }
@@ -152,6 +153,7 @@ func (f *fakeAuthStore) DeleteArchivoPorBorrar(_ context.Context, path string) e
 // Devuelve las rutas encoladas y pgx.ErrNoRows si el usuario no existe.
 func (f *fakeAuthStore) DeleteUserTx(_ context.Context, arg DeleteUserTxParams) ([]string, error) {
 	f.deleteTxLlamadas++
+	f.ultimoDeleteTx = arg
 	if f.errDeleteTx != nil {
 		return nil, f.errDeleteTx
 	}
@@ -554,6 +556,9 @@ func TestAuth_DeleteUser_Ciudadano(t *testing.T) {
 	if _, ok := store.byEmail["a@b.mx"]; ok {
 		t.Error("el usuario sigue existiendo, want borrado")
 	}
+	if store.ultimoDeleteTx.ActorID != uuid.Nil {
+		t.Errorf("ActorID = %v, want uuid.Nil (autoborrado)", store.ultimoDeleteTx.ActorID)
+	}
 }
 
 func TestAuth_DeleteUser_AdminNoPermitido(t *testing.T) {
@@ -658,5 +663,116 @@ func TestAuth_DeleteUser_NoExiste(t *testing.T) {
 	err := authParaBorrar(t, store, &archivosFalso{}).DeleteUser(context.Background(), uuid.New())
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("DeleteUser() = %v, want ErrUserNotFound", err)
+	}
+}
+
+func TestAuth_DeleteUserAs_Ciudadano(t *testing.T) {
+	store, archivos := storeParaBorrar(), &archivosFalso{}
+	actor := uuid.New()
+	u := sembrarUsuario(store, "a@b.mx", store.defaultRoleID)
+	store.multimedia[u.ID] = []string{"reportes/r1/aa.jpg"}
+
+	if err := authParaBorrar(t, store, archivos).DeleteUserAs(context.Background(), actor, u.ID, "admin@b.mx"); err != nil {
+		t.Fatalf("DeleteUserAs() = %v, want nil", err)
+	}
+	if store.ultimoDeleteTx.ActorID != actor || store.ultimoDeleteTx.UserID != u.ID {
+		t.Errorf("DeleteUserTx recibió %+v, want actor %v y usuario %v", store.ultimoDeleteTx, actor, u.ID)
+	}
+	if !slices.Equal(archivos.borrados, []string{"reportes/r1/aa.jpg"}) {
+		t.Errorf("archivos borrados = %v, want la ruta del usuario", archivos.borrados)
+	}
+	if _, ok := store.byEmail["a@b.mx"]; ok {
+		t.Error("el usuario sigue existiendo, want borrado")
+	}
+}
+
+func TestAuth_DeleteUserAs_CuentaProtegida(t *testing.T) {
+	tests := []struct{ name, adminEmail string }{
+		{"mismo correo", "admin@b.mx"},
+		{"otra capitalización", "Admin@B.MX"},
+		{"con espacios", "  admin@b.mx "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, archivos := storeParaBorrar(), &archivosFalso{}
+			// Rol de ciudadano a propósito: solo la regla de la cuenta protegida puede rechazarla.
+			u := sembrarUsuario(store, "admin@b.mx", store.defaultRoleID)
+			store.multimedia[u.ID] = []string{"reportes/r1/aa.jpg"}
+
+			err := authParaBorrar(t, store, archivos).DeleteUserAs(context.Background(), uuid.New(), u.ID, tt.adminEmail)
+			if !errors.Is(err, ErrCuentaProtegida) {
+				t.Fatalf("DeleteUserAs() = %v, want ErrCuentaProtegida", err)
+			}
+			if store.deleteTxLlamadas != 0 {
+				t.Errorf("DeleteUserTx llamadas = %d, want 0 (se rechaza antes de la transacción)", store.deleteTxLlamadas)
+			}
+			if _, ok := store.byEmail["admin@b.mx"]; !ok || len(archivos.borrados) != 0 {
+				t.Error("la cuenta protegida se tocó, want intacta")
+			}
+		})
+	}
+}
+
+// Con ADMIN_EMAIL vacío nadie está protegido, ni siquiera quien no tiene correo.
+func TestAuth_DeleteUserAs_SinAdminConfigurado(t *testing.T) {
+	store := storeParaBorrar()
+	sinCorreo := sqlc.User{ID: uuid.New(), Username: "u", RolID: store.defaultRoleID}
+	store.byEmail["sin-correo"] = sinCorreo // el fake indexa por correo; la clave no importa
+
+	if err := authParaBorrar(t, store, &archivosFalso{}).DeleteUserAs(context.Background(), uuid.New(), sinCorreo.ID, ""); err != nil {
+		t.Fatalf("DeleteUserAs() = %v, want nil", err)
+	}
+	if len(store.byEmail) != 0 {
+		t.Error("el usuario sigue existiendo, want borrado")
+	}
+}
+
+func TestAuth_DeleteUserAs_RolNoPermitido(t *testing.T) {
+	store, archivos := storeParaBorrar(), &archivosFalso{}
+	mod := sembrarUsuario(store, "mod@b.mx", store.defaultRoleID+1)
+	store.multimedia[mod.ID] = []string{"reportes/r1/aa.jpg"}
+
+	err := authParaBorrar(t, store, archivos).DeleteUserAs(context.Background(), uuid.New(), mod.ID, "admin@b.mx")
+	if !errors.Is(err, ErrBorrarCuentaNoPermitido) {
+		t.Fatalf("DeleteUserAs() = %v, want ErrBorrarCuentaNoPermitido", err)
+	}
+	if _, ok := store.byEmail["mod@b.mx"]; !ok || len(archivos.borrados) != 0 {
+		t.Error("la cuenta de gestión se tocó, want intacta")
+	}
+}
+
+func TestAuth_DeleteUserAs_NoExiste(t *testing.T) {
+	store := storeParaBorrar()
+	err := authParaBorrar(t, store, &archivosFalso{}).DeleteUserAs(context.Background(), uuid.New(), uuid.New(), "admin@b.mx")
+	if !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("DeleteUserAs() = %v, want ErrUserNotFound", err)
+	}
+	if store.deleteTxLlamadas != 0 {
+		t.Errorf("DeleteUserTx llamadas = %d, want 0", store.deleteTxLlamadas)
+	}
+}
+
+// Prueba directa de la regla. Cambia el nombre si tu función se llama distinto.
+func TestEsCuentaProtegida(t *testing.T) {
+	correo := func(s string) *string { return &s }
+	tests := []struct {
+		name  string
+		email *string
+		admin string
+		want  bool
+	}{
+		{"mismo correo", correo("admin@b.mx"), "admin@b.mx", true},
+		{"mayúsculas y espacios", correo(" Admin@B.mx "), "admin@b.mx", true},
+		{"otro correo", correo("otro@b.mx"), "admin@b.mx", false},
+		{"sin correo", nil, "admin@b.mx", false},
+		{"admin sin configurar, correo vacío", correo(""), "", false},
+		{"admin sin configurar, sin correo", nil, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := esCuentaProtegida(tt.email, tt.admin); got != tt.want {
+				t.Errorf("esCuentaProtegida() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
