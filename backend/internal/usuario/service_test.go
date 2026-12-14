@@ -243,8 +243,8 @@ func TestService_CambiarRol(t *testing.T) {
 		st := &fakeUserStore{roles: rolesDePrueba()}
 
 		_, err := NewService(st, "").CambiarRol(t.Context(), actor, objetivo, "superheroe")
-		if !errors.Is(err, ErrRolInexistente) {
-			t.Errorf("CambiarRol() error = %v, want ErrRolInexistente", err)
+		if !errors.Is(err, ErrRolIncorrecto) {
+			t.Errorf("CambiarRol() error = %v, want ErrRolIncorrecto", err)
 		}
 		if st.cambiarCall {
 			t.Error("no debía llamar a CambiarRolTx")

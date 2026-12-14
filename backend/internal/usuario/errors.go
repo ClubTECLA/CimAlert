@@ -35,6 +35,7 @@ var (
 	ErrEmailInvalido       = errors.New("invalid email")
 	ErrUsuarioNoEncontrado = errors.New("user not found by email")
 	ErrRolInexistente      = errors.New("rol inexistente")
+	ErrRolIncorrecto       = errors.New("rol incorrecto")
 	ErrNombreRolDuplicado  = errors.New("ya existe un rol con ese nombre")
 	ErrRolEnUso            = errors.New("no se puede eliminar un rol asignado a usuarios")
 	ErrNombreRolInvalido   = errors.New("nombre de rol inválido")
@@ -72,7 +73,8 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrSesionInvalida, Status: http.StatusUnauthorized, Message: "sesión inválida o expirada"},
 	{Err: ErrEmailInvalido, Status: http.StatusBadRequest, Message: "email inválido"},
 	{Err: ErrUsuarioNoEncontrado, Status: http.StatusNotFound, Message: "usuario no encontrado"},
-	{Err: ErrRolInexistente, Status: http.StatusBadRequest, Message: "el rol indicado no existe"},
+	{Err: ErrRolInexistente, Status: http.StatusNotFound, Message: "el rol indicado no existe"},
+	{Err: ErrRolIncorrecto, Status: http.StatusBadRequest, Message: "el rol indicado es incorrecto"},
 	{Err: ErrNombreRolDuplicado, Status: http.StatusConflict, Message: "ya existe un rol con ese nombre"},
 	{Err: ErrRolEnUso, Status: http.StatusConflict, Message: "no se puede eliminar un rol asignado a usuarios"},
 	{Err: ErrNombreRolInvalido, Status: http.StatusBadRequest, Message: "nombre de rol inválido"},

@@ -411,7 +411,7 @@ func (s *Store) UpdateRolTx(ctx context.Context, arg UpdateRolTxParams) (sqlc.Ro
 			return err
 		}
 
-		detalle, err := q.UpdateRole(ctx, sqlc.UpdateRoleParams{
+		detalle, err = q.UpdateRole(ctx, sqlc.UpdateRoleParams{
 			ID:     arg.ID,
 			Nombre: arg.Nombre,
 		})
