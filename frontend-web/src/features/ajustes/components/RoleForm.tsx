@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import SubSection from "@/components/layout/SubSection";
 import Input from "@/components/ui/Input";
@@ -26,7 +25,7 @@ export default function RoleForm({
   onClose,
   onSaveRole,
 }: RoleFormProps) {
-  const { showMessage } = useSysMessage();
+  const { showMessage, cleanMessage } = useSysMessage();
   const [nombre, setNombre] = useState(selectedRole?.nombre ?? "");
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,8 +46,8 @@ export default function RoleForm({
       return;
     }
 
-    if (trimmedName.length > 255) {
-      showMessage("El nombre del rol no puede superar los 255 caracteres.", {
+    if (trimmedName.length > 50) {
+      showMessage("El nombre del rol no puede superar los 50 caracteres.", {
         color: "red",
         showTime: 3000,
         type: "inline",
@@ -120,55 +119,63 @@ export default function RoleForm({
     <SubSection
       format={format}
       debug={debug}
-      className="flex-col items-stretch justify-start gap-3 bg-subtle rounded-xl p-4 w-full sm:w-80 sm:flex-none sm:self-start"
+      className="flex-col items-start justify-center bg-subtle rounded-xl px-2 py-4 max-w-100 min-w-70"
     >
-      <div className="flex flex-col">
-        <span className="text-lg font-bold text-ink">
-          {isEditing ? "Editar rol" : "Nuevo rol"}
-        </span>
-        <span className="font-medium text-ink-muted">
-          {isEditing
-            ? "Modifica el nombre del rol."
-            : "Agrega un rol al sistema."}
-        </span>
-      </div>
-
-      <SysMessage />
-
-      <Input
-        type="text"
-        name="nombre"
-        format="col"
-        label="Nombre del rol"
-        value={nombre}
-        onChange={(event) => setNombre(event.target.value)}
-      />
-
-      <SubSection
-        format={format}
-        className="flex-row gap-2 justify-end"
+      <form
+        className="flex w-full flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit();
+        }}
       >
-        <Button
-          title="Cancelar"
-          onClick={onClose}
-          disabled={submitting}
+        <div className="flex flex-col">
+          <span className="text-lg font-bold text-ink">
+            {isEditing ? "Editar rol" : "Nuevo rol"}
+          </span>
+          <span className="font-medium text-ink-muted">
+            {isEditing
+              ? "Modifica el nombre del rol."
+              : "Agrega un rol al sistema."}
+          </span>
+        </div>
+
+        <SysMessage />
+
+        <Input
+          type="text"
+          name="nombre"
+          format="col"
+          label="Nombre del rol"
+          value={nombre}
+          onChange={(event) => {
+            setNombre(event.target.value);
+            cleanMessage();
+          }}
         />
 
-        <Button
-          variant="primary"
-          title={
-            submitting
-              ? isEditing
-                ? "Guardando..."
-                : "Creando..."
-              : isEditing
-                ? "Guardar cambios"
-                : "Crear rol"
-          }
-          disabled={submitting}
-          onClick={handleSubmit}
-        />
-      </SubSection>
+        <SubSection
+          format={format}
+          className="flex-row gap-2 justify-end"
+        >
+          <Button
+            type="button"
+            title="Cancelar"
+            onClick={onClose}
+            disabled={submitting}
+          />
+
+          <Button
+            type="submit"
+            variant="primary"
+            title={
+              submitting
+                ? isEditing ? "Guardando..." : "Creando..."
+                : isEditing ? "Guardar cambios" : "Crear rol"
+            }
+            disabled={submitting}
+          />
+        </SubSection>
+      </form>
     </SubSection>
   );
 }

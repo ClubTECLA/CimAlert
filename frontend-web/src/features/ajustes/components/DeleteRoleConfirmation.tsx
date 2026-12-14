@@ -41,7 +41,9 @@ export default function DeleteRoleConfirmation({
             console.error("Error al eliminar rol:", error);
 
             showMessage(
-                "No se pudo eliminar el rol. Comprueba que no esté asignado a usuarios.",
+                error instanceof Error
+                    ? error.message
+                    : "No se pudo eliminar el rol. Comprueba que no esté asignado a usuarios.",
                 {
                     color: "red",
                     showTime: 3000,
