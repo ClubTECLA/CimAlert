@@ -32,9 +32,14 @@ var (
 
 	// Búsqueda de usuario por correo (admin). No se reusa ErrUserNotFound,
 	// que significa "no autenticado" (401).
-	ErrEmailInvalido         = errors.New("invalid email")
-	ErrUsuarioNoEncontrado   = errors.New("user not found by email")
-	ErrRolInexistente        = errors.New("rol inexistente")
+	ErrEmailInvalido       = errors.New("invalid email")
+	ErrUsuarioNoEncontrado = errors.New("user not found by email")
+	ErrRolInexistente      = errors.New("rol inexistente")
+	ErrNombreRolDuplicado  = errors.New("ya existe un rol con ese nombre")
+	ErrRolEnUso            = errors.New("no se puede eliminar un rol asignado a usuarios")
+	ErrNombreRolInvalido   = errors.New("nombre de rol inválido")
+	ErrRolProtegido        = errors.New("no se puede eliminar/actualizar un rol protegido")
+
 	ErrUltimoAdmin           = errors.New("no se puede dejar el sistema sin administradores")
 	ErrCambiarRolPropio      = errors.New("no puedes cambiar tu propio rol")
 	ErrCambiarRolNoPermitido = errors.New("solo un administrador puede cambiar roles")
@@ -68,6 +73,10 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrEmailInvalido, Status: http.StatusBadRequest, Message: "email inválido"},
 	{Err: ErrUsuarioNoEncontrado, Status: http.StatusNotFound, Message: "usuario no encontrado"},
 	{Err: ErrRolInexistente, Status: http.StatusBadRequest, Message: "el rol indicado no existe"},
+	{Err: ErrNombreRolDuplicado, Status: http.StatusConflict, Message: "ya existe un rol con ese nombre"},
+	{Err: ErrRolEnUso, Status: http.StatusConflict, Message: "no se puede eliminar un rol asignado a usuarios"},
+	{Err: ErrNombreRolInvalido, Status: http.StatusBadRequest, Message: "nombre de rol inválido"},
+	{Err: ErrRolProtegido, Status: http.StatusConflict, Message: "no se puede eliminar/actualizar un rol protegido"},
 	{Err: ErrUltimoAdmin, Status: http.StatusConflict, Message: "no se puede dejar el sistema sin administradores"},
 	{Err: ErrCambiarRolPropio, Status: http.StatusForbidden, Message: "no puedes cambiar tu propio rol"},
 	{Err: ErrCambiarRolNoPermitido, Status: http.StatusForbidden, Message: "solo un administrador puede cambiar roles"},
