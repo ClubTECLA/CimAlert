@@ -4,7 +4,7 @@ import RowSection from "@/components/layout/RowSection";
 import FilterSelected from "@/components/ui/FilterSelected";
 import type { OptionTileProps } from "@/components/ui/OptionsMenu";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { listarRoles, listarUsuarios } from "../usuarios.services";
+import { listarRoles, listarUsuarios, eliminarUsuario } from "../usuarios.services";
 import type {
   ApiListarRolesResponse,
   ApiListarUsuariosResponse,
@@ -14,18 +14,19 @@ import {
   Table,
   TRow,
   TCell,
+  TdButton,
   SimpleStatistics,
-} from "@/components/ui/Tables"; //Importar TdButton para codigo comentado
+} from "@/components/ui/Tables";
 import UserCard from "@/features/perfil/components/UserCard";
 import ColorBadge, { type ColorBadgeColor } from "@/components/ui/ColorBadge";
-/* import { IoIosMore } from "react-icons/io"; */
+import { IoIosMore } from "react-icons/io";
 import Button from "@/components/ui/Button";
 import { BiPlus } from "react-icons/bi";
 import FooterUsersView from "../components/FooterUsersView";
 import { roleLabel } from "@/lib/roles";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import SubSection from "@/components/layout/SubSection";
-/* import { FaUserEdit, FaUserMinus } from "react-icons/fa"; */
+import { FaUserMinus } from "react-icons/fa"; // Agregar FaUserEdit
 import useModals from "@/panels/useModals";
 
 const EXCLUDED_ROLE = "ciudadano";
@@ -55,14 +56,15 @@ function getUserKey(username: string, email?: string | null) {
 
 export default function UserView() {
   const [users, setUsers] = useState<ApiListarUsuariosResponse>([]);
-  const [, setUserOptionsOpen] = useState(""); // Cambiar a [userOptionsOpen, setUserOptionsOpen] para el codigo comentado
+  const [userOptionsOpen, setUserOptionsOpen] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [, setDeletingUser] = useState(false);
   const pageSize = 8;
   const usersFilter = users.filter(
     (user) =>
-      user.rol_name !== EXCLUDED_ROLE &&
+      (searchQuery.trim() !== "" || user.rol_name !== EXCLUDED_ROLE) &&
       (roleFilter === "all" || user.rol_name === roleFilter) &&
       (searchQuery === "" ||
         user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -175,6 +177,52 @@ export default function UserView() {
     setRoleFilter(roleId);
   };
 
+  const handleDeleteUser = async (
+    userId: string,
+    username: string,
+  ) => {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar la cuenta de ${username}? Esta acción no se puede deshacer.`,
+    );
+
+    if (!confirmed) return;
+
+    setDeletingUser(true);
+
+    try {
+      await eliminarUsuario(userId);
+
+      setUsers((currentUsers) =>
+        currentUsers.filter((user) => user.id !== userId),
+      );
+
+      setUserOptionsOpen("");
+
+      showMessage(`La cuenta de ${username} fue eliminada correctamente.`, {
+        color: "green",
+        showTime: 3000,
+        title: "Usuario eliminado",
+        type: "float",
+      });
+    } catch (error) {
+      console.log("Error al eliminar usuario:",error);
+
+      showMessage(
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar la cuenta.",
+        {
+          color: "red",
+          showTime: 4000,
+          title: "Error al eliminar",
+          type: "float",
+        },
+      );
+    } finally {
+      setDeletingUser(false);
+    }
+  };
+
   return (
     <ColSection
       title="Usuarios"
@@ -252,9 +300,9 @@ export default function UserView() {
               {
                 title: "Reportes",
               },
-/*               {
+              {
                 title: "",
-              }, */
+              }
             ]}
             format="col"
           >
@@ -276,8 +324,7 @@ export default function UserView() {
                       statistics={String(user.reportes_count)}
                     />
                   </TCell>
-                  {/**
-                   * 
+
                   {getUserKey(user.username, user.email) !== userOptionsOpen ? (
                     <TCell className="flex items-center justify-center w-full">
                       <TdButton
@@ -294,21 +341,24 @@ export default function UserView() {
                     </TCell>
                   ) : (
                     <TCell className="flex flex-row items-center justify-center w-full">
+                    {/**
+                     * 
                       <TdButton
                         ariaLabel={`Editar ${user.username}`}
                         content={{
                           icon: <FaUserEdit className="text-brand" />,
                         }}
                       />
+                     */}
                       <TdButton
                         ariaLabel={`Eliminar ${user.username}`}
                         content={{
                           icon: <FaUserMinus className="text-danger" />,
                         }}
+                        onClick={() => handleDeleteUser(user.id, user.username)}
                       />
                     </TCell>
                   )}
-                   */}
                 </TRow>
               ))}
           </Table>
