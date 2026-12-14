@@ -114,6 +114,21 @@ func (h *Handler) DeleteMe(ctx context.Context, request httpapi.DeleteMeRequestO
 	return httpapi.DeleteMe204Response{}, nil
 }
 
+// EliminarUsuario borra la cuenta de otro usuario. Solo administradores (lo exige el router).
+func (h *Handler) EliminarUsuario(ctx context.Context, request httpapi.EliminarUsuarioRequestObject) (httpapi.EliminarUsuarioResponseObject, error) {
+	actorID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	if request.UserId == actorID {
+		return nil, ErrBorrarPropiaCuenta
+	}
+	if err := h.auth.DeleteUserAs(ctx, actorID, request.UserId, h.svc.adminEmail); err != nil {
+		return nil, err
+	}
+	return httpapi.EliminarUsuario204Response{}, nil
+}
+
 // Refresh renueva la sesión con el refresh token del body (móvil) o de la
 // cookie (web) y lo devuelve rotado por el mismo camino.
 func (h *Handler) Refresh(ctx context.Context, request httpapi.RefreshRequestObject) (httpapi.RefreshResponseObject, error) {
