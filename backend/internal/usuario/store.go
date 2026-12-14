@@ -336,9 +336,17 @@ func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]str
 			return ErrBorrarCuentaNoPermitido
 		}
 
-		if err := historial.Registrar(ctx, q, arg.UserID, "usuario.borrar", "usuario", arg.UserID.String(), nil); err != nil {
+		// Una sola fila de historial. En el autoborrado el actor es la propia cuenta y todavía existe,
+		// así que la clave foránea se cumple; AnonymizeHistorialByActorID la deja con actor NULL
+		// más abajo. Si lo ordena un administrador, él queda como actor.
+		actor, accion := arg.UserID, "usuario.borrar"
+		if arg.ActorID != uuid.Nil {
+			actor, accion = arg.ActorID, "usuario.eliminar"
+		}
+		if err := historial.Registrar(ctx, q, actor, accion, "usuario", arg.UserID.String(), nil); err != nil {
 			return err
 		}
+
 		if paths, err = q.EnqueueArchivosPorBorrarByUserID(ctx, arg.UserID); err != nil {
 			return err
 		}
