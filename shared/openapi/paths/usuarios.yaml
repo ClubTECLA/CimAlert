@@ -212,7 +212,7 @@ rolPorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '409':
-        description: No se puede eliminar el rol porque está asignado a usuarios
+        description: No se puede eliminar el rol porque está asignado a usuarios o esta protegido
         content:
           application/json:
             schema:
@@ -238,6 +238,12 @@ rolPorId:
         schema:
           type: integer
           minimum: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CrearRolRequest'
     responses:
       '200':
         description: Rol actualizado
@@ -253,6 +259,12 @@ rolPorId:
               $ref: '#/components/schemas/ErrorResponse'
       '404':
         description: Rol no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: No se puede actualizar el rol porque está protegido
         content:
           application/json:
             schema:
