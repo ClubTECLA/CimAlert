@@ -44,6 +44,8 @@ var (
 	ErrTerminosRequeridos       = errors.New("no se aceptaron los términos y condiciones")
 
 	ErrBorrarCuentaNoPermitido = errors.New("no se puede eliminar una cuenta que no sea ciudadano")
+	ErrBorrarPropiaCuenta      = errors.New("no se puede eliminar la cuenta de uno mismo")
+	ErrCuentaProtegida         = errors.New("no se puede eliminar la cuenta del super administrador")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -73,4 +75,6 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrTerminosNoAceptados, Status: http.StatusBadRequest, Message: "no se aceptaron los términos y condiciones"},
 	{Err: ErrTerminosRequeridos, Status: http.StatusPreconditionRequired, Message: "no se aceptaron los términos y condiciones"},
 	{Err: ErrBorrarCuentaNoPermitido, Status: http.StatusForbidden, Message: "no se puede eliminar una cuenta que no es de ciudadano"},
+	{Err: ErrBorrarPropiaCuenta, Status: http.StatusForbidden, Message: "no se puede eliminar la cuenta de uno mismo"},
+	{Err: ErrCuentaProtegida, Status: http.StatusForbidden, Message: "no se puede eliminar la cuenta del super administrador"},
 }

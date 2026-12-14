@@ -77,6 +77,8 @@ paths:
     $ref: './paths/auth.yaml#/verifyRecovery'
   /auth/recovery/reset:
     $ref: './paths/auth.yaml#/resetPassword'
+  /auth/{userId}:
+    $ref: './paths/auth.yaml#/porId'
   /incidentes:
     $ref: './paths/incidentes.yaml#/coleccionIncidentes'
   /incidentes/{incidenteId}:
@@ -114,6 +116,14 @@ paths:
 
 components:
   parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: UUID del usuario.
+      schema:
+        type: string
+        format: uuid
     ReporteId:
       name: reporteId
       in: path

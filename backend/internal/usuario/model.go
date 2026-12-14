@@ -79,6 +79,7 @@ type CambiarRolTxParams struct {
 type DeleteUserTxParams struct {
 	UserID         uuid.UUID
 	RolCiudadanoID int
+	ActorID        uuid.UUID
 }
 
 // UsuarioConRol es el usuario ya actualizado, con el nombre de su rol.

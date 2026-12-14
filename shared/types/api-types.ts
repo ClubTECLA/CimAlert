@@ -440,6 +440,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar la cuenta de otro usuario
+         * @description Solo administradores. Borra la cuenta indicada y sus archivos. No sirve para la propia cuenta (usa DELETE /auth/me) ni para la cuenta administradora protegida.
+         */
+        delete: operations["eliminarUsuario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incidentes": {
         parameters: {
             query?: never;
@@ -1736,6 +1756,8 @@ export interface components {
     };
     responses: never;
     parameters: {
+        /** @description UUID del usuario. */
+        UserId: string;
         /** @description UUID del reporte. */
         ReporteId: string;
         /** @description ID del tipo de incidente. */
@@ -3322,6 +3344,63 @@ export interface operations {
             };
             /** @description Demasiadas solicitudes. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    eliminarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del usuario. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario borrado con éxito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No eres administrador, es tu propia cuenta, la cuenta protegida o un rol que no se puede borrar */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario no encontrado */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

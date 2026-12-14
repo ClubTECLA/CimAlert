@@ -88,6 +88,11 @@ func WithArchivos(a archivosBorrador) AuthOption {
 	return func(s *Auth) { s.archivos = a }
 }
 
+func esCuentaProtegida(email *string, adminEmail string) bool {
+	admin := strings.TrimSpace(adminEmail)
+	return admin != "" && email != nil && strings.EqualFold(strings.TrimSpace(*email), admin)
+}
+
 // NewAuth resuelve el id del rol "ciudadano" contra la base una sola
 // vez, en vez de asumir un id fijo.
 func NewAuth(ctx context.Context, store authStore, secret []byte, ttl time.Duration, opts ...AuthOption) (*Auth, error) {
@@ -181,17 +186,7 @@ func (s *Auth) Login(ctx context.Context, email, password string, rememberMe boo
 
 // DeleteUser borra la cuenta del usuario y sus archivos.
 func (s *Auth) DeleteUser(ctx context.Context, id uuid.UUID) error {
-	paths, err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{UserID: id, RolCiudadanoID: s.defaultRoleID})
-	if err != nil {
-		if db.IsNotFound(err) {
-			return ErrUserNotFound
-		}
-		return err
-	}
-	// La cuenta ya no existe y los archivos están en cola: lo que falle aquí
-	// lo reintenta LimpiarArchivosPendientes.
-	s.borrarArchivos(ctx, paths)
-	return nil
+	return s.borrarCuenta(ctx, id, uuid.Nil)
 }
 
 // borrarArchivos intenta borrar de multimedia cada ruta y la saca de la cola
@@ -221,6 +216,38 @@ func (s *Auth) LimpiarArchivosPendientes(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	s.borrarArchivos(ctx, paths)
+	return nil
+}
+
+func (s *Auth) DeleteUserAs(ctx context.Context, actorID, targetID uuid.UUID, adminEmail string) error {
+	target, err := s.store.GetUserByID(ctx, targetID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrUsuarioNoEncontrado
+		}
+		return err
+	}
+	if esCuentaProtegida(target.Email, adminEmail) {
+		return ErrCuentaProtegida
+	}
+	return s.borrarCuenta(ctx, targetID, actorID)
+}
+
+func (s *Auth) borrarCuenta(ctx context.Context, id, actorID uuid.UUID) error {
+	paths, err := s.store.DeleteUserTx(ctx, DeleteUserTxParams{
+		UserID:         id,
+		RolCiudadanoID: s.defaultRoleID,
+		ActorID:        actorID,
+	})
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrUserNotFound
+		}
+		return err
+	}
+	// La cuenta ya no existe y los archivos están en cola: lo que falle aquí
+	// lo reintenta LimpiarArchivosPendientes.
 	s.borrarArchivos(ctx, paths)
 	return nil
 }
