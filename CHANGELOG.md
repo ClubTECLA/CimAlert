@@ -7,6 +7,7 @@
 - Se agregó un SSE para mantener los reportes en tiempo real actualizados.
 - Se agregó una guía de cómo funcionan diferentes apartados del sistema. Se puede consultar en el perfil en Ayudas y guias.
 - Cualquier rol menos ciudadano puede borrar una foto o video de un reporte; el borrado queda en el historial.
+- El administrador puede borrar otros usuarios desde el panel de usuarios en webAdmin.
 
 ### Corregido
 - Ahora se pueden mandar fotos y videos, no se muestran a otros usuarios mas que las propias.
