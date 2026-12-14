@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { LuChevronLeft, LuChevronRight, LuPlay, LuTrash2, LuX } from "react-icons/lu";
 import type { ApiMultimedia } from "@/types/api-types";
 import { esVideoPath, fotoUrl, shortDate } from "@/features/reportes/reportFormat";
-import { useSysMessage } from "@/components/ui/SysMessageContext";
+import useModals from "@/panels/useModals";
 
 interface MediaViewerProps {
     items: ApiMultimedia[]
@@ -22,28 +22,17 @@ const roundButton = "flex items-center justify-center rounded-full bg-white/12 t
 // el navegador ya atrapa el foco, lo devuelve al cerrar, cierra con Esc y lo pone por encima de todo.
 export default function MediaViewer({ items, index, onIndexChange, onClose, onRemoveMultimedia, place }: MediaViewerProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const { showMessage } = useSysMessage();
+    const { openModal } = useModals();
     const current = items[index];
     const video = esVideoPath(current.path);
     const several = items.length > 1;
     const go = (step: number) => onIndexChange((index + step + items.length) % items.length);
-    const [removing, setRemoving] = useState(false);
 
-    const handleRemove = async () => {
+    const handleConfirmRemove = async () => {
         if (!onRemoveMultimedia) return;
-        setRemoving(true);
-        try {
-            await onRemoveMultimedia(current.id);
-            // Si se retira el archivo que está abierto, se cierra el visor.
-            onClose();
-        } catch (err) {
-            showMessage(
-                err instanceof Error ? err.message : "No se pudo retirar la foto.",
-                { color: "red", type: "float", title: video ? "Video" : "Foto" },
-            );
-        } finally {
-            setRemoving(false);
-        }
+        await onRemoveMultimedia(current.id);
+        // Si se retira el archivo que está abierto, se cierra el visor.
+        onClose();
     };
 
     // close() al desmontar devuelve el foco a la cabecera que abrió el visor. Layout: su limpieza corre antes de que
@@ -114,13 +103,14 @@ export default function MediaViewer({ items, index, onIndexChange, onClose, onRe
                     </div>
                     {onRemoveMultimedia &&
                         <button type="button"
-                            onClick={handleRemove}
-                            disabled={removing}
-                            className="flex shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/20 disabled:opacity-60 disabled:cursor-not-allowed">
-                            {removing ? "Retirando…" : <>
-                                <LuTrash2 className="size-4" aria-hidden />
-                                Retirar {video ? "video" : "foto"}
-                            </>}
+                            onClick={() => openModal("Confirmar retiro de foto", {
+                                multimediaId: current.id,
+                                video,
+                                onConfirmed: handleConfirmRemove,
+                            })}
+                            className="flex shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/20">
+                            <LuTrash2 className="size-4" aria-hidden />
+                            Retirar {video ? "video" : "foto"}
                         </button>
                     }
                 </div>
