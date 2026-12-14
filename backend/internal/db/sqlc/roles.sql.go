@@ -60,6 +60,20 @@ func (q *Queries) GetRolByID(ctx context.Context, id int) (Role, error) {
 	return i, err
 }
 
+const getRolByIDForUpdate = `-- name: GetRolByIDForUpdate :one
+SELECT id, nombre
+FROM roles
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetRolByIDForUpdate(ctx context.Context, id int) (Role, error) {
+	row := q.db.QueryRow(ctx, getRolByIDForUpdate, id)
+	var i Role
+	err := row.Scan(&i.ID, &i.Nombre)
+	return i, err
+}
+
 const getRolByNombre = `-- name: GetRolByNombre :one
 SELECT id, nombre FROM roles WHERE nombre = $1
 `
@@ -95,6 +109,21 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const roleHasUsers = `-- name: RoleHasUsers :one
+SELECT EXISTS (
+    SELECT 1
+    FROM users
+    WHERE rol_id = $1
+)
+`
+
+func (q *Queries) RoleHasUsers(ctx context.Context, rolID int) (bool, error) {
+	row := q.db.QueryRow(ctx, roleHasUsers, rolID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const updateRole = `-- name: UpdateRole :one

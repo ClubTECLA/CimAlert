@@ -113,6 +113,7 @@ type Querier interface {
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
 	GetRolByID(ctx context.Context, id int) (Role, error)
+	GetRolByIDForUpdate(ctx context.Context, id int) (Role, error)
 	GetRolByNombre(ctx context.Context, nombre string) (Role, error)
 	// Encuentra la sesión por su token actual o por el anterior (ya rotado).
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (RefreshToken, error)
@@ -215,6 +216,7 @@ type Querier interface {
 	RevocarSesionPorID(ctx context.Context, id uuid.UUID) error
 	RevocarSesionPorTokenHash(ctx context.Context, tokenHash string) error
 	RevocarSesionesPorUserID(ctx context.Context, userID uuid.UUID) error
+	RoleHasUsers(ctx context.Context, rolID int) (bool, error)
 	// Condicional: de dos refresh concurrentes con el mismo token solo uno rota;
 	// el otro ve 0 filas y entra por la ventana de gracia.
 	RotarSesion(ctx context.Context, arg RotarSesionParams) (int64, error)
