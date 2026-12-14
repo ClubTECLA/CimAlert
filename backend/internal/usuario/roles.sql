@@ -9,3 +9,23 @@ ORDER BY id;
 
 -- name: GetRolByNombre :one
 SELECT id, nombre FROM roles WHERE nombre = $1;
+
+-- name: GetRolByID :one
+SELECT id, nombre
+FROM roles
+WHERE id = $1;
+
+-- name: CreateRole :one
+INSERT INTO roles (nombre)
+VALUES ($1)
+RETURNING id, nombre;
+
+-- name: UpdateRole :one
+UPDATE roles
+SET nombre = $2
+WHERE id = $1
+RETURNING id, nombre;
+
+-- name: DeleteRole :execrows
+DELETE FROM roles
+WHERE id = $1;
