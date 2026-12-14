@@ -212,7 +212,7 @@ export default function ModalChrome({ fullFocus }: ModalChromeProps) {
       {shouldFullFocus && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-59 bg-black/20 backdrop-blur-sm"
+          className="fixed inset-0 z-59 bg-[rgb(5_8_15/0.92)]"
         />
       )}
       <section
