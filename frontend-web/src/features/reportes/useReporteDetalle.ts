@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { crearColaSerial } from "./colaSerial";
-import { cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte, subirMultimedia } from "./reportes.services";
+import { borrarMultimedia, cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte, subirMultimedia } from "./reportes.services";
 import { useReportes } from "./useReportes";
 import type { ApiEstadoReporte, ApiReporte } from "@/types/api-types";
 
@@ -67,5 +67,15 @@ export function useReporteDetalle(reporteId: string) {
         setReporte((prev) => prev && { ...prev, multimedia: [...prev.multimedia, creada] });
     }), [enCola, reporteId]);
 
-    return { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto };
+    /**
+     * Borra una foto o video del reporte (DELETE /reportes/{id}/multimedia/{multimediaId}) y la quita del detalle.
+     * Solo roles oficiales; si falla, lanza el error para que la vista lo muestre.
+     */
+    const retirarFoto = useCallback(async (multimediaId: number) => enCola(async () => {
+        await borrarMultimedia(reporteId, multimediaId);
+        setReporte((prev) => prev && { ...prev, multimedia: prev.multimedia.filter((m) => m.id !== multimediaId) });
+        void refresh();
+    }), [enCola, reporteId, refresh]);
+
+    return { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto, retirarFoto };
 }

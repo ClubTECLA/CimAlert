@@ -92,3 +92,14 @@ export async function subirMultimedia(
         signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     })
 }
+
+// DELETE /reportes/{reporteId}/multimedia/{multimediaId}: borra la foto o el video del reporte.
+// Lo puede borrar cualquier rol menos ciudadano. Responde 204 cuando el archivo ya no se sirve.
+export async function borrarMultimedia(
+    reporteId: string,
+    multimediaId: number,
+): Promise<void> {
+    return apiRequest(`${reportePath(reporteId)}/multimedia/${encodeURIComponent(String(multimediaId))}`, {
+        method: 'DELETE',
+    })
+}

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { LuChevronLeft, LuChevronRight, LuPlay, LuTrash2, LuX } from "react-icons/lu";
 import type { ApiMultimedia } from "@/types/api-types";
 import { esVideoPath, fotoUrl, shortDate } from "@/features/reportes/reportFormat";
+import { useSysMessage } from "@/components/ui/SysMessageContext";
 
 interface MediaViewerProps {
     items: ApiMultimedia[]
@@ -9,6 +10,8 @@ interface MediaViewerProps {
     index: number
     onIndexChange: (index: number) => void
     onClose: () => void
+    /** Borra el archivo abierto del reporte; si no se pasa, el botón se oculta. */
+    onRemoveMultimedia?: (multimediaId: number) => Promise<void>
     /** Lugar del incidente: el backend no guarda dónde se tomó cada foto. */
     place?: string
 }
@@ -17,12 +20,31 @@ const roundButton = "flex items-center justify-center rounded-full bg-white/12 t
 
 // "VisorFotos" del Figma: el archivo en grande, anterior y siguiente, sus datos y las miniaturas. Es un <dialog> modal:
 // el navegador ya atrapa el foco, lo devuelve al cerrar, cierra con Esc y lo pone por encima de todo.
-export default function MediaViewer({ items, index, onIndexChange, onClose, place }: MediaViewerProps) {
+export default function MediaViewer({ items, index, onIndexChange, onClose, onRemoveMultimedia, place }: MediaViewerProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
+    const { showMessage } = useSysMessage();
     const current = items[index];
     const video = esVideoPath(current.path);
     const several = items.length > 1;
     const go = (step: number) => onIndexChange((index + step + items.length) % items.length);
+    const [removing, setRemoving] = useState(false);
+
+    const handleRemove = async () => {
+        if (!onRemoveMultimedia) return;
+        setRemoving(true);
+        try {
+            await onRemoveMultimedia(current.id);
+            // Si se retira el archivo que está abierto, se cierra el visor.
+            onClose();
+        } catch (err) {
+            showMessage(
+                err instanceof Error ? err.message : "No se pudo retirar la foto.",
+                { color: "red", type: "float", title: video ? "Video" : "Foto" },
+            );
+        } finally {
+            setRemoving(false);
+        }
+    };
 
     // close() al desmontar devuelve el foco a la cabecera que abrió el visor. Layout: su limpieza corre antes de que
     // React quite el diálogo del DOM; con uno ya desconectado el navegador no restaura el foco.
@@ -90,12 +112,17 @@ export default function MediaViewer({ items, index, onIndexChange, onClose, plac
                             {[shortDate(current.created_at), place].filter(Boolean).join(" · ")}
                         </span>
                     </div>
-                    {/* Sin endpoint para retirar u ocultar un archivo: se muestra como en el Figma, pero desactivado. */}
-                    <button type="button" disabled title="Próximamente"
-                        className="flex shrink-0 cursor-not-allowed items-center gap-2 rounded-full bg-white/12 px-4 py-2.5 text-sm font-semibold opacity-60">
-                        <LuTrash2 className="size-4" aria-hidden />
-                        Retirar {video ? "video" : "foto"}
-                    </button>
+                    {onRemoveMultimedia &&
+                        <button type="button"
+                            onClick={handleRemove}
+                            disabled={removing}
+                            className="flex shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/20 disabled:opacity-60 disabled:cursor-not-allowed">
+                            {removing ? "Retirando…" : <>
+                                <LuTrash2 className="size-4" aria-hidden />
+                                Retirar {video ? "video" : "foto"}
+                            </>}
+                        </button>
+                    }
                 </div>
 
                 {several &&
