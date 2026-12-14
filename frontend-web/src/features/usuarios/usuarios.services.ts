@@ -32,3 +32,10 @@ export async function cambiarRolUsuario(
         json: request,
     })
 }
+
+// DELETE /auth/{userId} (administradores)
+export async function eliminarUsuario(userId: string): Promise<void> {
+    await apiRequest(`/auth/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+    })
+}
