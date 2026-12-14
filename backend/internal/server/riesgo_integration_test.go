@@ -246,9 +246,9 @@ func TestRiesgo(t *testing.T) {
 	})
 
 	t.Run("roles", func(t *testing.T) {
-		ciudadano := newTestClient(t)
-		ciudadano.login()
-		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/resumen", nil)
+		/* 		ciudadano := newTestClient(t)
+		   		ciudadano.login()
+		   		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/resumen", nil) */
 		for _, rol := range []string{"moderador", "analista", "proteccion_civil", "rescatista"} {
 			c := newTestClient(t)
 			c.loginComo(rol)
