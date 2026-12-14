@@ -29,3 +29,16 @@ RETURNING id, nombre;
 -- name: DeleteRole :execrows
 DELETE FROM roles
 WHERE id = $1;
+
+-- name: GetRolByIDForUpdate :one
+SELECT id, nombre
+FROM roles
+WHERE id = $1
+FOR UPDATE;
+
+-- name: RoleHasUsers :one
+SELECT EXISTS (
+    SELECT 1
+    FROM users
+    WHERE rol_id = $1
+);

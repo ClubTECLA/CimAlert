@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
@@ -377,4 +378,87 @@ func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]str
 	}
 
 	return paths, nil
+}
+
+func (s *Store) CreateRolTx(ctx context.Context, arg RolParams) (sqlc.Role, error) {
+	detalle := sqlc.Role{}
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		var err error
+		if detalle, err = q.CreateRole(ctx, arg.Nombre); err != nil {
+			return err
+		}
+
+		return historial.Registrar(ctx, q, arg.ActorID, "rol.crear", "rol", strconv.Itoa(detalle.ID),
+			map[string]any{"nombre": detalle.Nombre})
+	})
+	if err != nil {
+		return sqlc.Role{}, err
+	}
+
+	return detalle, nil
+}
+
+func (s *Store) UpdateRolTx(ctx context.Context, arg UpdateRolTxParams) (sqlc.Role, error) {
+	var detalle sqlc.Role
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		anterior, err := q.GetRolByIDForUpdate(ctx, arg.ID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrRolInexistente
+			}
+			return err
+		}
+
+		detalle, err := q.UpdateRole(ctx, sqlc.UpdateRoleParams{
+			ID:     arg.ID,
+			Nombre: arg.Nombre,
+		})
+		if err != nil {
+			return err
+		}
+
+		return historial.Registrar(ctx, q, arg.ActorID, "rol.actualizar", "rol", strconv.Itoa(arg.ID),
+			map[string]any{"antes": anterior.Nombre, "despues": detalle.Nombre})
+	})
+
+	if err != nil {
+		return sqlc.Role{}, err
+	}
+
+	return detalle, nil
+}
+
+func (s *Store) DeleteRolTx(ctx context.Context, id int, actorId uuid.UUID) error {
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		detalle, err := q.GetRolByIDForUpdate(ctx, id)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrRolInexistente
+			}
+			return err
+		}
+
+		rows, err := q.DeleteRole(ctx, id)
+		if err != nil {
+			if db.IsForeignKeyViolation(err, "users_rol_id_fkey") {
+				return ErrRolEnUso
+			}
+			return err
+		}
+
+		if rows == 0 {
+			return ErrRolInexistente
+		}
+
+		return historial.Registrar(ctx, q, actorId, "rol.eliminar", "rol", strconv.Itoa(id),
+			map[string]any{"nombre": detalle.Nombre})
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
