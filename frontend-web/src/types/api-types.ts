@@ -133,3 +133,7 @@ export type ApiDatasetHistorico = components['schemas']['dataset_historico']
 export type ApiErrorImportacion = components['schemas']['error_importacion']
 export type ApiErrorFilaImportacion = components['schemas']['error_fila_importacion']
 export type ApiExportarRiesgoQuery = NonNullable<operations['exportarRiesgo']['parameters']['query']>
+
+// Roles
+export type ApiRol = components['schemas']['rol']
+export type ApiCrearRolRequest = components['schemas']['crear_rol_request']
