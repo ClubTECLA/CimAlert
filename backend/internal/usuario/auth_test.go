@@ -744,8 +744,8 @@ func TestAuth_DeleteUserAs_RolNoPermitido(t *testing.T) {
 func TestAuth_DeleteUserAs_NoExiste(t *testing.T) {
 	store := storeParaBorrar()
 	err := authParaBorrar(t, store, &archivosFalso{}).DeleteUserAs(context.Background(), uuid.New(), uuid.New(), "admin@b.mx")
-	if !errors.Is(err, ErrUserNotFound) {
-		t.Fatalf("DeleteUserAs() = %v, want ErrUserNotFound", err)
+	if !errors.Is(err, ErrUsuarioNoEncontrado) {
+		t.Fatalf("DeleteUserAs() = %v, want ErrUsuarioNoEncontrado", err)
 	}
 	if store.deleteTxLlamadas != 0 {
 		t.Errorf("DeleteUserTx llamadas = %d, want 0", store.deleteTxLlamadas)
