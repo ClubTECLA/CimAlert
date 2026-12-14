@@ -31,8 +31,6 @@ export default function MediaViewer({ items, index, onIndexChange, onClose, onRe
     const handleConfirmRemove = async () => {
         if (!onRemoveMultimedia) return;
         await onRemoveMultimedia(current.id);
-        // Si se retira el archivo que está abierto, se cierra el visor.
-        onClose();
     };
 
     // close() al desmontar devuelve el foco a la cabecera que abrió el visor. Layout: su limpieza corre antes de que
@@ -103,11 +101,16 @@ export default function MediaViewer({ items, index, onIndexChange, onClose, onRe
                     </div>
                     {onRemoveMultimedia &&
                         <button type="button"
-                            onClick={() => openModal("Confirmar retiro de foto", {
-                                multimediaId: current.id,
-                                video,
-                                onConfirmed: handleConfirmRemove,
-                            })}
+                            onClick={() => {
+                                // Cerrar el visor (<dialog> en top layer) antes de abrir el
+                                // modal de confirmación, para que este quede por encima.
+                                onClose();
+                                openModal("Confirmar retiro de foto", {
+                                    multimediaId: current.id,
+                                    video,
+                                    onConfirmed: handleConfirmRemove,
+                                }, { fullFocus: true });
+                            }}
                             className="flex shrink-0 items-center gap-2 rounded-full bg-white/12 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/20">
                             <LuTrash2 className="size-4" aria-hidden />
                             Retirar {video ? "video" : "foto"}
