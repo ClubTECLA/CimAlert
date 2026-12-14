@@ -61,6 +61,7 @@ export default function UserView() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [, setDeletingUser] = useState(false);
+  const deletingUserRef = useRef(false);
   const pageSize = 8;
   const usersFilter = users.filter(
     (user) =>
@@ -181,16 +182,22 @@ export default function UserView() {
     userId: string,
     username: string,
   ) => {
+    if (deletingUserRef.current) return;
+
     const confirmed = window.confirm(
       `¿Estás seguro de que deseas eliminar la cuenta de ${username}? Esta acción no se puede deshacer.`,
     );
 
     if (!confirmed) return;
 
+    deletingUserRef.current = true;
     setDeletingUser(true);
 
     try {
       await eliminarUsuario(userId);
+
+      // Invalida cualqueir carga de usuarios que siga pendiente.
+      latestRequestRef.current += 1;
 
       setUsers((currentUsers) =>
         currentUsers.filter((user) => user.id !== userId),
@@ -219,6 +226,7 @@ export default function UserView() {
         },
       );
     } finally {
+      deletingUserRef.current = false;
       setDeletingUser(false);
     }
   };
@@ -350,13 +358,15 @@ export default function UserView() {
                         }}
                       />
                      */}
-                      <TdButton
-                        ariaLabel={`Eliminar ${user.username}`}
-                        content={{
-                          icon: <FaUserMinus className="text-danger" />,
-                        }}
-                        onClick={() => handleDeleteUser(user.id, user.username)}
-                      />
+                     {user.rol_name === EXCLUDED_ROLE && (
+                       <TdButton
+                         ariaLabel={`Eliminar ${user.username}`}
+                         content={{
+                           icon: <FaUserMinus className="text-danger" />,
+                         }}
+                         onClick={() => handleDeleteUser(user.id, user.username)}
+                       />
+                     )}
                     </TCell>
                   )}
                 </TRow>
