@@ -123,6 +123,152 @@ coleccionRoles:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+  post:
+    operationId: crearRol
+    summary: Crear un rol
+    description: Crea un nuevo rol en el sistema. Solo los administradores pueden realizar esta operación.
+    tags: [Roles]
+    security:
+      - bearerAuth: [admin]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CrearRolRequest'
+    responses:
+      '201':
+        description: Rol creado
+        content:
+          application/json:
+            schema:
+                $ref: '#/components/schemas/Rol'
+      '400':
+        description: Datos inválidos (nombre vacio)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: Ya existe un rol con ese nombre
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+rolPorId:
+  delete:
+    operationId: borrarRol
+    summary: Borrar un rol
+    description: Borra el rol del sistema.
+    tags: [Roles]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: rolId
+        in: path
+        required: true
+        description: ID del rol.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '204':
+        description: Rol eliminado
+      '400':
+        description: ID del rol inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Rol no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: No se puede eliminar el rol porque está asignado a usuarios
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+  patch:
+    operationId: actualizarRol
+    summary: Actualiza un rol
+    description: Actualiza el nombre de un rol existente. Solo los administradores pueden realizar esta operación.
+    tags: [Roles]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: rolId
+        in: path
+        required: true
+        description: ID del rol.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: Rol actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rol'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Rol no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '400':
+        description: ID del rol inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 rolDeUsuario:
   patch:
@@ -192,6 +338,8 @@ components:
   schemas:
     Rol:
       $ref: '../schemas/roles/rol.yaml'
+    CrearRolRequest:
+      $ref: '../schemas/roles/crear_rol_request.yaml'
     UsuarioResumen:
       $ref: '../schemas/users/usuario_resumen.yaml'
     UsuarioCorreo:
