@@ -4153,7 +4153,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description No se puede eliminar el rol porque está asignado a usuarios */
+            /** @description No se puede eliminar el rol porque está asignado a usuarios o esta protegido */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4183,7 +4183,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_rol_request"];
+            };
+        };
         responses: {
             /** @description Rol actualizado */
             200: {
@@ -4214,6 +4218,15 @@ export interface operations {
             };
             /** @description Rol no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No se puede actualizar el rol porque está protegido */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
