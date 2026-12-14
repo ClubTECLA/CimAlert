@@ -69,10 +69,17 @@ export function useReporteDetalle(reporteId: string) {
 
     /**
      * Borra una foto o video del reporte (DELETE /reportes/{id}/multimedia/{multimediaId}) y la quita del detalle.
-     * Solo roles oficiales; si falla, lanza el error para que la vista lo muestre.
+     * Solo roles oficiales; si falla, lanza el error para que la vista lo muestre. Un 404 significa que el archivo
+     * ya estaba borrado, así que se trata como borrado completado (filtra y refresca).
      */
     const retirarFoto = useCallback(async (multimediaId: number) => enCola(async () => {
-        await borrarMultimedia(reporteId, multimediaId);
+        try {
+            await borrarMultimedia(reporteId, multimediaId);
+        } catch (err) {
+            // 404: el archivo ya había sido borrado (p. ej. por otra persona o intento previo).
+            // Se trata como borrado completado y se reconcilia el estado local igual.
+            if ((err as { status?: number } | null)?.status !== 404) throw err;
+        }
         setReporte((prev) => prev && { ...prev, multimedia: prev.multimedia.filter((m) => m.id !== multimediaId) });
         void refresh();
     }), [enCola, reporteId, refresh]);

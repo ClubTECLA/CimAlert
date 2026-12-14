@@ -212,7 +212,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                     onIndexChange={setViewerIndex}
                     onClose={() => setViewerIndex(null)}
                     place={reporte.direccion}
-                    onRemoveMultimedia={retirarFoto}
+                    onRemoveMultimedia={canChangeState ? retirarFoto : undefined}
                 />
             }
 

@@ -11,7 +11,7 @@ interface RetirarFotoConfirmationProps {
     /** Si el archivo es un video, para ajustar el texto. */
     video: boolean;
     /** Se llama tras confirmar: ejecuta el borrado y cierra el visor. */
-    onConfirmed: (multimediaId: number) => void;
+    onConfirmed: (multimediaId: number) => Promise<void>;
 }
 
 // Confirmación antes de retirar una foto o video de un reporte: no se puede deshacer.
@@ -23,7 +23,7 @@ export default function RetirarFotoConfirmation({ multimediaId, video, onConfirm
     const handleRemove = async () => {
         setRemoving(true);
         try {
-            onConfirmed(multimediaId);
+            await onConfirmed(multimediaId);
             closeModal();
             showMessage("Foto retirada del reporte.", { color: "green", showTime: 3000, title: "Foto retirada", type: "float" });
         } catch (error) {
