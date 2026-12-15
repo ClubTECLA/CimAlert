@@ -260,7 +260,6 @@ function RolesSection({ debug }: subsectionProps) {
 
         console.error("Error al cargar los roles:", error);
 
-        setRoles(null);
         setRolesLoadError(true);
 
         showMessage("No se pudieron cargar los roles.", {
@@ -407,7 +406,7 @@ function RolesSection({ debug }: subsectionProps) {
         }
         </SubSection>
 
-        {openForm && roles !== null && !isLoadingRoles && !rolesLoadError && (
+        {openForm && roles !== null (
           <RoleForm
             key={`${selectedRole ? `edit-${selectedRole.id}` : "create"}-${editorSession}`}
             format="col"
