@@ -239,29 +239,46 @@ function RolesSection({ debug }: subsectionProps) {
   const [reloadGeneration, setReloadGeneration] = useState(0);
   const { openModal } = useModals();
   const [selectedRole, setSelectedRole] = useState<ApiRol | null>(null);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(true);
+  const [rolesLoadError, setRolesLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+
+    setIsLoadingRoles(true);
+    setRolesLoadError(false);
+    
     listarRoles()
       .then((res) => {
-        if (!cancelled) setRoles(res);
+        if (cancelled) return;
+        setRoles(res);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+
         console.error("Error al cargar los roles:", error);
-        setRoles([]);
+
+        setRoles(null);
+        setRolesLoadError(true);
+
         showMessage("No se pudieron cargar los roles.", {
           color: "red",
           showTime: 3000,
           title: "Error",
         });
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRoles(false);
       });
+
     return () => {
       cancelled = true;
     };
   }, [showMessage, reloadGeneration]);
 
   const openRolForm = (role: ApiRol | null) => {
+    if (roles === null || isLoadingRoles || rolesLoadError) return;
+
     setSelectedRole(role)
     setOpenForm(true);
   };
@@ -274,15 +291,21 @@ function RolesSection({ debug }: subsectionProps) {
           id: role.id,
           nombre: role.nombre,
         },
-        onDeleted: (roleId: number) => {
-          setRoles(current =>
-            current?.filter(item => item.id !== roleId) ?? []
-          );
-          setReloadGeneration(previous => previous + 1);
+        onDeleted: () => {
+          requestRolesReload();
         },
       },
       { fullFocus: true }
     );
+  };
+
+  const requestRolesReload = () => {
+    setOpenForm(false);
+    setSelectedRole(null);
+    setRoles(null);
+    setRolesLoadError(false);
+    setIsLoadingRoles(true);
+    setReloadGeneration((prev) => prev + 1);
   };
 
   return (
@@ -302,6 +325,7 @@ function RolesSection({ debug }: subsectionProps) {
           variant="primary"
           format="both-fit"
           icon=<BiPlus />
+          disabled={roles === null || isLoadingRoles || rolesLoadError}
           onClick={() => openRolForm(null)}
         />
       </SubSection>
@@ -309,8 +333,27 @@ function RolesSection({ debug }: subsectionProps) {
         <SubSection
           format={"nothing"}
           className="min-w-0 w-fit max-w-full overflow-x-hidden sm:flex-1"
-          aria-busy={roles === null}
+          aria-busy={isLoadingRoles}
         >
+          {rolesLoadError ? (
+            <div className="flex flex-col gap-3 p-3">
+              <p className="text-sm text-ink-muted">
+                No se pudieron cargar los roles. Es necesario cargar el catálogo
+                antes de crear o editar roles.
+              </p>
+
+              <Button
+                title="Reintentar"
+                variant="primary"
+                disabled={isLoadingRoles}
+                onClick={requestRolesReload}
+              />
+            </div>
+          ) : isLoadingRoles || roles === null ? (
+            <p className="p-3 text-sm text-ink-muted">
+              Cargando roles...
+            </p>
+          ) : (
           <Table format="col" headers={[{ title: "Rol" }, { title: "" }]}>
             {(roles ?? []).map((role) => {
               const isProtected = ROLES_PROTEGIDOS.includes(role.nombre);
@@ -346,9 +389,11 @@ function RolesSection({ debug }: subsectionProps) {
               );
             })}
           </Table>
+          )
+        }
         </SubSection>
 
-        {openForm && roles !== null && (
+        {openForm && roles !== null && !isLoadingRoles && !rolesLoadError && (
           <RoleForm
             key={selectedRole ? `edit-${selectedRole.id}` : "create"}
             format="col"
@@ -358,11 +403,7 @@ function RolesSection({ debug }: subsectionProps) {
               setOpenForm(false);
               setSelectedRole(null);
             }}
-            onSaveRole={() => {
-              setOpenForm(false);
-              setSelectedRole(null);
-              setReloadGeneration((prev) => prev + 1);
-            }}
+            onSaveRole={requestRolesReload}
           />
         )}
       </RowSection>
