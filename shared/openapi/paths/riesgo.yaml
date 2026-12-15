@@ -7,7 +7,7 @@ obtenerMapaCalor:
       Peso de los reportes históricos agrupado en una cuadrícula sobre el área visible; el tamaño de celda depende del zoom.
       Solo lectura: no registra nada en el historial.
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     # ?min_lat=..&max_lat=..&min_lng=..&max_lng=..&zoom=13&incidente_id=1&incidente_id=6&desde=..&hasta=..
     parameters:
       - { name: min_lat, in: query, required: true, description: Latitud sur del área visible., schema: { type: number, format: double, minimum: -90,  maximum: 90 } }
@@ -59,7 +59,7 @@ obtenerResumenRiesgo:
       Zonas de mayor riesgo, colonias con más riesgo (por la suma del peso de sus reportes) y conteo por tipo de incidente de toda la ciudad, a partir de los reportes históricos.
       Solo lectura: no registra nada en el historial.
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     # Sin área visible: el ranking es de toda la ciudad. ?incidente_id=1&incidente_id=6&desde=..&hasta=..
     parameters:
       - $ref: '#/components/parameters/RiesgoIncidenteId'
@@ -104,7 +104,7 @@ datasetsHistoricos:
     tags: [Riesgo]
     description: Datasets históricos importados, uno por archivo (sha256), con cuántos reportes quedan de cada uno.
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     responses:
       '200':
         description: Datasets importados
@@ -144,7 +144,7 @@ datasetsHistoricos:
       como deslave). El mismo archivo no se puede importar dos veces. Queda en el historial
       (riesgo.importar_dataset). El body es de máximo 1 MiB.
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     requestBody:
       required: true
       content:
@@ -209,7 +209,7 @@ datasetHistoricoPorId:
     description: >-
       Borra todos los reportes que se importaron de ese archivo. Queda en el historial (riesgo.eliminar_dataset).
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     parameters:
       - name: sha256
         in: path
@@ -268,7 +268,7 @@ exportarRiesgo:
       si los datasets originales siguen cargados, sus reportes quedan duplicados. Solo lectura: no registra nada en el
       historial.
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin, moderador, analista, proteccion_civil, rescatista]
     parameters:
       - { name: formato, in: query, required: false, description: Formato del archivo (csv por defecto).,
         schema: { type: string, enum: [csv, xlsx], default: csv } }

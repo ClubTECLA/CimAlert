@@ -267,14 +267,14 @@ func TestDatasetsHistoricos(t *testing.T) {
 	})
 
 	t.Run("roles", func(t *testing.T) {
-		/* 		ciudadano := newTestClient(t)
-		   		ciudadano.login()
-		   		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/datasets", nil)
-		   		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/exportar", nil)
-		   		ciudadano.expect(http.StatusForbidden, http.MethodDelete, "/v1/riesgo/datasets/"+d.Sha256, nil)
-		   		if rec := ciudadano.importar("a.csv", []byte(archivo)); rec.Code != http.StatusForbidden {
-		   			t.Errorf("ciudadano importando = %d, quería 403", rec.Code)
-		   		} */
+		ciudadano := newTestClient(t)
+		ciudadano.login()
+		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/datasets", nil)
+		ciudadano.expect(http.StatusForbidden, http.MethodGet, "/v1/riesgo/exportar", nil)
+		ciudadano.expect(http.StatusForbidden, http.MethodDelete, "/v1/riesgo/datasets/"+d.Sha256, nil)
+		if rec := ciudadano.importar("a.csv", []byte(archivo)); rec.Code != http.StatusForbidden {
+			t.Errorf("ciudadano importando = %d, quería 403", rec.Code)
+		}
 		for _, rol := range []string{"moderador", "analista", "proteccion_civil", "rescatista"} {
 			c := newTestClient(t)
 			c.loginComo(rol)
