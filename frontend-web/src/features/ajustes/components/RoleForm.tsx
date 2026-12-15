@@ -13,6 +13,7 @@ import type {
 interface RoleFormProps extends subsectionProps {
   roles: ApiListarRolesResponse;
   selectedRole?: Pick<ApiRol, "id" | "nombre">;
+  catalogReady: boolean;
   onClose?: () => void;
   onSaveRole?: () => void;
 }
@@ -22,6 +23,7 @@ export default function RoleForm({
   debug,
   roles,
   selectedRole,
+  catalogReady,
   onClose,
   onSaveRole,
 }: RoleFormProps) {
@@ -32,6 +34,16 @@ export default function RoleForm({
   const isEditing = Boolean(selectedRole);
 
   const handleSubmit = async () => {
+
+    if(!catalogReady) {
+      showMessage("Espera a que se actualice el catalogo de roles.", {
+        color: "red",
+        showTime: 3000,
+        type: "inline",
+      });
+      return;
+    }
+
     if (submitting) return;
 
     const trimmedName = nombre.trim();
@@ -173,7 +185,7 @@ export default function RoleForm({
                 ? isEditing ? "Guardando..." : "Creando..."
                 : isEditing ? "Guardar cambios" : "Crear rol"
             }
-            disabled={submitting}
+            disabled={submitting || !catalogReady}
           />
         </SubSection>
       </form>

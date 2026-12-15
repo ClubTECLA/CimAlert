@@ -241,6 +241,8 @@ function RolesSection({ debug }: subsectionProps) {
   const [selectedRole, setSelectedRole] = useState<ApiRol | null>(null);
   const [isLoadingRoles, setIsLoadingRoles] = useState(true);
   const [rolesLoadError, setRolesLoadError] = useState(false);
+  const editorSessionRef = useRef(0);
+  const [editorSession, setEditorSession] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -279,9 +281,24 @@ function RolesSection({ debug }: subsectionProps) {
   const openRolForm = (role: ApiRol | null) => {
     if (roles === null || isLoadingRoles || rolesLoadError) return;
 
+    const nextSession = editorSessionRef.current + 1;
+    editorSessionRef.current = nextSession;
+
+    setEditorSession(nextSession);
     setSelectedRole(role)
     setOpenForm(true);
   };
+
+  const closeRolForm = (session: number) => {
+    if (session !== editorSessionRef.current) return;
+
+    const nextSession = editorSessionRef.current + 1;
+    editorSessionRef.current = nextSession;
+
+    setEditorSession(nextSession);
+    setSelectedRole(null);
+    setOpenForm(false);
+  }
 
   const handleDeleteRole = (role: ApiRol) => {
     openModal(
@@ -300,9 +317,6 @@ function RolesSection({ debug }: subsectionProps) {
   };
 
   const requestRolesReload = () => {
-    setOpenForm(false);
-    setSelectedRole(null);
-    setRoles(null);
     setRolesLoadError(false);
     setIsLoadingRoles(true);
     setReloadGeneration((prev) => prev + 1);
@@ -395,15 +409,16 @@ function RolesSection({ debug }: subsectionProps) {
 
         {openForm && roles !== null && !isLoadingRoles && !rolesLoadError && (
           <RoleForm
-            key={selectedRole ? `edit-${selectedRole.id}` : "create"}
+            key={`${selectedRole ? `edit-${selectedRole.id}` : "create"}-${editorSession}`}
             format="col"
             roles={roles}
             selectedRole={selectedRole ?? undefined}
-            onClose={() => {
-              setOpenForm(false);
-              setSelectedRole(null);
+            catalogReady={!isLoadingRoles && !rolesLoadError}
+            onClose={() => closeRolForm(editorSession)}
+            onSaveRole={() => {
+              requestRolesReload();
+              closeRolForm(editorSession);
             }}
-            onSaveRole={requestRolesReload}
           />
         )}
       </RowSection>
