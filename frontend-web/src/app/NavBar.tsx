@@ -9,6 +9,9 @@ import { useCommonPanel } from "@/panels/useCommonPanel"
 import { cn } from "@/lib/utils"
 import { useRiesgo } from "@/features/riesgo/useRiesgo"
 
+import { useAuth } from "@/features/sesion/useAuth"
+import { canManage } from "@/features/sesion/users"
+
 
 const navItemStyle = (isActive: boolean) => `
     flex h-11 shrink-0 flex-row items-center gap-2
@@ -38,6 +41,9 @@ function NavItemContent({ icon, title, cantNoti }: { icon: ReactNode, title: str
 export default function NavBar({ className }: { className?: string }) {
     const { currentPanelView, openPanel } = useCommonPanel();
     const { puedeVer: puedeVerRiesgo } = useRiesgo();
+    const { user } = useAuth();
+
+    const puedeAdministrar = canManage(user?.rol_name);
 
     const router = useRouter();
     const currentPath = router.pathname;
@@ -66,16 +72,16 @@ export default function NavBar({ className }: { className?: string }) {
                 title: "Riesgo",
                 panelView: 'Riesgo' as const,
             }] : []),
-            {
+            ...(puedeAdministrar ? [{
                 icon: <LuUsers />,
                 title: "Usuarios",
-                panelView: 'Usuarios',
-            },
-            {
+                panelView: 'Usuarios' as const,
+            }] : []),
+            ...(puedeAdministrar ? [{
                 icon: <LuSun/>,
                 title: "Ajustes",
-                panelView: 'Ajustes'
-            }
+                panelView: 'Ajustes' as const,
+            }] : [])
         ]
 
     return(

@@ -3,7 +3,7 @@ import ColSection from "@/components/layout/ColSection";
 import RowSection from "@/components/layout/RowSection";
 import { SideNav, SideNavItem } from "@/components/ui/SideNav";
 import { useEffect, useRef, useState } from "react"; // Agregar type ChangeEvent para codigo comentado
-/* import { LuShieldCheck } from "react-icons/lu"; */
+import { LuShieldCheck } from "react-icons/lu";
 import SubsectionTitle from "@/components/ui/SubsectionTitle";
 import Button from "@/components/ui/Button";
 import { BiPlus } from "react-icons/bi";
@@ -16,17 +16,21 @@ import {
   TRow,
 } from "@/components/ui/Tables"; //Importar Checkbox para codigo comentado
 import { GoPencil } from "react-icons/go";
-import type { ApiIncidente } from "@/types/api-types";
+import type { ApiIncidente, ApiRol, ApiListarRolesResponse } from "@/types/api-types";
 import CategoryForm from "@/features/categorias/components/CategoryForm";
 import SubSection from "@/components/layout/SubSection";
 import type { subsectionProps } from "@/types/utils-types";
 import { listarIncidentes } from "@/features/categorias/incidentes.services";
+import { roleLabel } from "@/lib/roles";
+import { listarRoles } from "@/features/usuarios/usuarios.services";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import { MdDeleteForever } from "react-icons/md";
 import useModals from "@/panels/useModals";
+import RoleForm from '../components/RoleForm';
 
 // Cambiar a true cuando exista DELETE /incidentes/{id}
 const CAN_DELETE_INCIDENTS = false;
+const ROLES_PROTEGIDOS = ["admin", "ciudadano"];
 
 function CategoriesSection({ debug }: subsectionProps) {
   const { showMessage } = useSysMessage();
@@ -115,7 +119,7 @@ function CategoriesSection({ debug }: subsectionProps) {
             categories.filter((c) => c.esta_activo).length +
             " activas, " +
             categories.filter((c) => !c.esta_activo).length +
-            " inactiva"
+            " inactivas"
           }
         />
         <Button
@@ -228,15 +232,208 @@ function CategoriesSection({ debug }: subsectionProps) {
   );
 }
 
+function RolesSection({ debug }: subsectionProps) {
+  const { showMessage } = useSysMessage();
+  const [roles, setRoles] = useState<ApiListarRolesResponse | null>(null);
+  const [openForm, setOpenForm] = useState(false);
+  const [reloadGeneration, setReloadGeneration] = useState(0);
+  const { openModal } = useModals();
+  const [selectedRole, setSelectedRole] = useState<ApiRol | null>(null);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(true);
+  const [rolesLoadError, setRolesLoadError] = useState(false);
+  const editorSessionRef = useRef(0);
+  const [editorSession, setEditorSession] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setIsLoadingRoles(true);
+    setRolesLoadError(false);
+    
+    listarRoles()
+      .then((res) => {
+        if (cancelled) return;
+        setRoles(res);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+
+        console.error("Error al cargar los roles:", error);
+
+        setRolesLoadError(true);
+
+        showMessage("No se pudieron cargar los roles.", {
+          color: "red",
+          showTime: 3000,
+          title: "Error",
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRoles(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showMessage, reloadGeneration]);
+
+  const openRolForm = (role: ApiRol | null) => {
+    if (roles === null || isLoadingRoles || rolesLoadError) return;
+
+    const nextSession = editorSessionRef.current + 1;
+    editorSessionRef.current = nextSession;
+
+    setEditorSession(nextSession);
+    setSelectedRole(role)
+    setOpenForm(true);
+  };
+
+  const closeRolForm = (session: number) => {
+    if (session !== editorSessionRef.current) return;
+
+    const nextSession = editorSessionRef.current + 1;
+    editorSessionRef.current = nextSession;
+
+    setEditorSession(nextSession);
+    setSelectedRole(null);
+    setOpenForm(false);
+  }
+
+  const handleDeleteRole = (role: ApiRol) => {
+    openModal(
+      "Confirmar eliminación de rol",
+      {
+        role: {
+          id: role.id,
+          nombre: role.nombre,
+        },
+        onDeleted: () => {
+          requestRolesReload();
+        },
+      },
+      { fullFocus: true }
+    );
+  };
+
+  const requestRolesReload = () => {
+    setRolesLoadError(false);
+    setIsLoadingRoles(true);
+    setReloadGeneration((prev) => prev + 1);
+  };
+
+  return (
+    <ColSection
+      arrangementSubsections="between"
+      className="min-h-0 min-w-0 w-full gap-2"
+      debug={debug}
+    >
+      <SubSection className="shrink-0 gap-3 p-2 flex-row justify-between w-full">
+        <SubsectionTitle
+          title="Roles"
+          format="col"
+          description="Roles del sistema · para asignarlos, usa Usuarios → Agregar personal"
+        />
+        <Button
+          title="Nuevo rol"
+          variant="primary"
+          format="both-fit"
+          icon=<BiPlus />
+          disabled={roles === null || isLoadingRoles || rolesLoadError}
+          onClick={() => openRolForm(null)}
+        />
+      </SubSection>
+      <RowSection className="min-h-0 min-w-0 w-full max-w-full flex-1 flex-col items-stretch gap-4 overflow-y-auto sm:flex-row sm:items-start sm:overflow-x-auto">
+        <SubSection
+          format={"nothing"}
+          className="min-w-0 w-fit max-w-full overflow-x-hidden sm:flex-1"
+          aria-busy={isLoadingRoles}
+        >
+          {rolesLoadError ? (
+            <div className="flex flex-col gap-3 p-3">
+              <p className="text-sm text-ink-muted">
+                No se pudieron cargar los roles. Es necesario cargar el catálogo
+                antes de crear o editar roles.
+              </p>
+
+              <Button
+                title="Reintentar"
+                variant="primary"
+                disabled={isLoadingRoles}
+                onClick={requestRolesReload}
+              />
+            </div>
+          ) : isLoadingRoles || roles === null ? (
+            <p className="p-3 text-sm text-ink-muted">
+              Cargando roles...
+            </p>
+          ) : (
+          <Table format="col" headers={[{ title: "Rol" }, { title: "" }]}>
+            {(roles ?? []).map((role) => {
+              const isProtected = ROLES_PROTEGIDOS.includes(role.nombre);
+
+              return (
+              <TRow key={role.id}>
+                <SimpleText 
+                  icon={
+                    isProtected ? (
+                      <LuShieldCheck />
+                    ) : undefined
+                  } 
+                  text={roleLabel(role.nombre)} 
+                />
+
+                <TCell className="flex flex-row items-center justify-end p-2">
+                  {!isProtected && (
+                    <>
+                      <TdButton
+                        ariaLabel={`Editar ${roleLabel(role.nombre)}`}
+                        content={{ icon: <GoPencil /> }}
+                        onClick={() => openRolForm(role)}
+                      />
+                      <TdButton
+                        ariaLabel={`Eliminar ${roleLabel(role.nombre)}`}
+                        content={{ icon: <MdDeleteForever /> }}
+                        onClick={() => handleDeleteRole(role)} 
+                      />
+                    </>
+                  )}
+                </TCell>
+              </TRow>
+              );
+            })}
+          </Table>
+          )
+        }
+        </SubSection>
+
+        {openForm && roles !== null && (
+          <RoleForm
+            key={`${selectedRole ? `edit-${selectedRole.id}` : "create"}-${editorSession}`}
+            format="col"
+            roles={roles}
+            selectedRole={selectedRole ?? undefined}
+            catalogReady={!isLoadingRoles && !rolesLoadError}
+            onClose={() => closeRolForm(editorSession)}
+            onSaveRole={() => {
+              requestRolesReload();
+              closeRolForm(editorSession);
+            }}
+          />
+        )}
+      </RowSection>
+    </ColSection>
+  );
+}
+
 const SideNavItems = {
   Categorias: {
     icon: <FiLayers />,
     node: <CategoriesSection />,
   },
-/*   "Roles y permisos": {
+  "Roles": {
     icon: <LuShieldCheck />,
-    node: null,
-  }, */
+    node: <RolesSection />,
+  },
 };
 
 type nodesName = keyof typeof SideNavItems;
