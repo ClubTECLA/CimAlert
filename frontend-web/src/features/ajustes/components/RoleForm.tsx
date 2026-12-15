@@ -147,6 +147,7 @@ export default function RoleForm({
           format="col"
           label="Nombre del rol"
           value={nombre}
+          disabled={submitting}
           onChange={(event) => {
             setNombre(event.target.value);
             cleanMessage();
