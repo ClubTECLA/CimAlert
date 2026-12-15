@@ -42,9 +42,26 @@ func normalizarArea(a Area, zoom float64) (Area, float64, error) {
 	return a, min(max(zoom, 0), 24), nil
 }
 
+func validarAccesoRiesgo(ctx context.Context) error {
+	rol, ok := middleware.RolFromContext(ctx)
+
+	if !ok {
+		return httperr.ErrNoAutenticado
+	}
+
+	if rol == "" || rol == "ciudadano" {
+		return httperr.ErrProhibido
+	}
+
+	return nil
+}
+
 // ObtenerMapaCalor devuelve el peso de los reportes del área visible,
 // agrupado en celdas según el zoom.
 func (h *Handler) ObtenerMapaCalor(ctx context.Context, request httpapi.ObtenerMapaCalorRequestObject) (httpapi.ObtenerMapaCalorResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	p := request.Params
 	a, z, err := normalizarArea(Area{MinLat: p.MinLat, MaxLat: p.MaxLat, MinLng: p.MinLng, MaxLng: p.MaxLng}, p.Zoom)
 	if err != nil {
@@ -78,6 +95,9 @@ func (h *Handler) ObtenerMapaCalor(ctx context.Context, request httpapi.ObtenerM
 // ObtenerResumenRiesgo devuelve las zonas de mayor riesgo, las colonias con
 // más incidentes y el conteo por tipo de incidente.
 func (h *Handler) ObtenerResumenRiesgo(ctx context.Context, request httpapi.ObtenerResumenRiesgoRequestObject) (httpapi.ObtenerResumenRiesgoResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	p := request.Params
 	r, err := h.svc.ObtenerResumen(ctx, Filtro{
 		IncidenteIDs: deref(p.IncidenteId),
@@ -127,6 +147,9 @@ func (h *Handler) ObtenerResumenRiesgo(ctx context.Context, request httpapi.Obte
 
 // ListarDatasetsHistoricos devuelve los datasets importados.
 func (h *Handler) ListarDatasetsHistoricos(ctx context.Context, _ httpapi.ListarDatasetsHistoricosRequestObject) (httpapi.ListarDatasetsHistoricosResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	ds, err := h.svc.ListarDatasets(ctx)
 	if err != nil {
 		return nil, err
@@ -141,6 +164,9 @@ func (h *Handler) ListarDatasetsHistoricos(ctx context.Context, _ httpapi.Listar
 // ImportarDatasetHistorico lee el multipart (file) e importa el archivo; otros
 // campos se ignoran. Si hay filas inválidas responde 422 con cada error.
 func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.ImportarDatasetHistoricoRequestObject) (httpapi.ImportarDatasetHistoricoResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
@@ -201,6 +227,9 @@ func (h *Handler) ImportarDatasetHistorico(ctx context.Context, request httpapi.
 
 // EliminarDatasetHistorico borra los reportes importados de ese archivo.
 func (h *Handler) EliminarDatasetHistorico(ctx context.Context, request httpapi.EliminarDatasetHistoricoRequestObject) (httpapi.EliminarDatasetHistoricoResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
@@ -213,6 +242,9 @@ func (h *Handler) EliminarDatasetHistorico(ctx context.Context, request httpapi.
 
 // ExportarRiesgo descarga los incidentes históricos en CSV o XLSX.
 func (h *Handler) ExportarRiesgo(ctx context.Context, request httpapi.ExportarRiesgoRequestObject) (httpapi.ExportarRiesgoResponseObject, error) {
+	if err := validarAccesoRiesgo(ctx); err != nil {
+		return nil, err
+	}
 	p := request.Params
 	formato := FormatoCSV
 	if p.Formato != nil && *p.Formato == httpapi.Xlsx {
