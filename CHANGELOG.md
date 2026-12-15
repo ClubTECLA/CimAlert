@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.5] - 2026-12-
+## [1.0.5] - 2026-12-14
 
 ### Agregado
 - Se añadió función de seguimiento en celular, para moverse junto con el usuario.
