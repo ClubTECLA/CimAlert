@@ -406,7 +406,7 @@ function RolesSection({ debug }: subsectionProps) {
         }
         </SubSection>
 
-        {openForm && roles !== null (
+        {openForm && roles !== null && (
           <RoleForm
             key={`${selectedRole ? `edit-${selectedRole.id}` : "create"}-${editorSession}`}
             format="col"
