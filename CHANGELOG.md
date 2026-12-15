@@ -8,6 +8,7 @@
 - Se agregó una guía de cómo funcionan diferentes apartados del sistema. Se puede consultar en el perfil en Ayudas y guias.
 - Cualquier rol menos ciudadano puede borrar una foto o video de un reporte; el borrado queda en el historial.
 - El administrador puede borrar otros usuarios desde el panel de usuarios en webAdmin.
+- Desde webAdmin ya se pueden agregar roles, editar o eliminarlos, admin y ciudadano están protegidos.
 
 ### Corregido
 - Ahora se pueden mandar fotos y videos, no se muestran a otros usuarios mas que las propias.
@@ -15,6 +16,9 @@
 - En iOS, elegir foto de la galería ya no queda bloqueado.
 - Al reportar un reporte ya existente, las fotos o videos ya se añaden al reporte existente y se ven desde webAdmin.
 - Ya se puede añadir una foto más en un reporte existente desde webAdmin (solo una por usuario).
+- Desde backend, se revisa ahora que el usuario no sea ciudadano.
+- Se pueden borrar fotos desde webAdmin.
+- Se cambiaron los términos y condiciones y el aviso de privacidad.
 
 ## [1.0.4] - 2026-12-09
 
