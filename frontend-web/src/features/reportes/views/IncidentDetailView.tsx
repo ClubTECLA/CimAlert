@@ -40,7 +40,7 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.hei
 export default function IncidentDetailView({ reporteId }: IncidentDetailViewProps) {
     const { user } = useAuth();
     const { reportes, categories } = useReportes();
-    const { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto } = useReporteDetalle(reporteId);
+    const { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto, retirarFoto } = useReporteDetalle(reporteId);
     const { showMessage } = useSysMessage();
 
     const [tab, setTab] = useState(0);
@@ -212,6 +212,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                     onIndexChange={setViewerIndex}
                     onClose={() => setViewerIndex(null)}
                     place={reporte.direccion}
+                    onRemoveMultimedia={canChangeState ? retirarFoto : undefined}
                 />
             }
 

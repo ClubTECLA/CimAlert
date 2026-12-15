@@ -3,6 +3,7 @@ import NotificationsMenu from "@/features/notificaciones/views/NotificationsMenu
 import DeleteIncidentConfirmation from "@/features/ajustes/components/DeleteIncidentConfirmation";
 import DiscardChangesConfirmation from "@/features/perfil/components/DiscardChangesConfirmation";
 import DeleteDatasetConfirmation from "@/features/riesgo/components/DeleteDatasetConfirmation";
+import RetirarFotoConfirmation from "@/features/reportes/components/RetirarFotoConfirmation";
 import RiesgoGuideWelcomeModal from "@/features/riesgo/components/RiesgoGuideWelcomeModal";
 import AreaSelectionGuideWelcomeModal from "@/features/mapa/components/AreaSelectionGuideWelcomeModal";
 import IncidentesGuideWelcomeModal from "@/features/reportes/components/IncidentesGuideWelcomeModal";
@@ -16,6 +17,7 @@ export const modalRegistry = {
     "Confirmar eliminación de incidente": DeleteIncidentConfirmation,
     "Confirmar descarte de cambios": DiscardChangesConfirmation,
     "Confirmar eliminación de dataset": DeleteDatasetConfirmation,
+    "Confirmar retiro de foto": RetirarFotoConfirmation,
     "Bienvenida guia de riesgo": RiesgoGuideWelcomeModal,
     "Bienvenida guia de area seleccionada": AreaSelectionGuideWelcomeModal,
     "Bienvenida guia de incidentes": IncidentesGuideWelcomeModal,
