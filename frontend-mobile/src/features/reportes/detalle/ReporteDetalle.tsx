@@ -188,7 +188,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </View>
       )}
 
-      <View style={styles.hilo}>
+{/*       <View style={styles.hilo}>
         {estadoHilo === 'cargando' ? (
           <EstadoVista estado="cargando" mensaje="Cargando comentarios…" compacto />
         ) : estadoHilo === 'sin-conexion' ? (
@@ -209,14 +209,14 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
             ))}
           </View>
         )}
-      </View>
+      </View> */}
         </Animated.ScrollView>
 
         {/* La foto va encima del contenido: su altura sigue al scroll sin mover nada más. */}
         <Animated.View
           style={[styles.encabezado, { height: teclado > 0 ? ALTURA_FOTO_MIN : alturaFoto }]}
         >
-          {fotoUrl ? (
+{/*           {fotoUrl ? (
             <Image source={{ uri: fotoUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.fotoVacia]}>
@@ -226,7 +226,15 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
                 </Animated.View>
               )}
             </View>
-          )}
+          )} */}
+          {/** Este bloque de código es el mismo que arriba, cuando se implementen comentarios quitar este y descomentar el de arriba */}
+            <View style={[StyleSheet.absoluteFill, styles.fotoVacia]}>
+              {teclado === 0 && (
+                <Animated.View style={{ opacity: opacidadBadge }}>
+                  <CategoriaBadge categoria={categoriaPrincipal} color={colorDe(categoriaPrincipal)} size={64} glyphScale={1.2} />
+                </Animated.View>
+              )}
+            </View>
           <LinearGradient
             colors={['transparent', colors.captionGradient]}
             style={styles.pie}
@@ -239,7 +247,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </Animated.View>
       </View>
 
-      {onPedirCuenta ? (
+{/*       {onPedirCuenta ? (
         // El invitado puede leer el hilo, pero para comentar necesita una cuenta.
         <View style={styles.escribir}>
           <Pressable onPress={onPedirCuenta} accessibilityRole="button" style={styles.pedirCuenta}>
@@ -278,7 +286,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
             </Pressable>
           </View>
         </>
-      )}
+      )} */}
     </View>
   );
 }
