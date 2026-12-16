@@ -71,6 +71,8 @@ export interface UseCrearReporteReturn {
   cancelarAvistamiento: () => void;
   setComentario: (texto: string) => void;
   errorComentario: string | null;
+  publicandoComentario: boolean;
+  reintentarComentario: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -117,6 +119,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const fotoUriActual = useRef<string | null>(null);
 
   const [errorComentario, setErrorComentario] = useState<string | null>(null);
+  const reintentandoComentario = useRef(false);
 
   const setComentario = (texto: string): void => {
     setForm((prev) => ({ ...prev, comentario: texto }));
@@ -128,11 +131,22 @@ export function useCrearReporte(): UseCrearReporteReturn {
     try {
       await comentar.mutateAsync({ reporteId, texto});
       setErrorComentario(null);
+      setForm((prev) => ({ ...prev, comentario: null }));
     } catch (err) {
       console.error('[useCrearReporte] comentario error:', err);
       setErrorComentario('Tu reporte se envio, pero no se pudo publicar tu comentario.');
     }
   }
+
+  const reintentarComentario = async (): Promise<void> => {
+    if (!creado || reintentandoComentario.current) return;
+    reintentandoComentario.current = true;
+    try {
+      await publicarComentario(creado.id);
+    } finally {
+      reintentandoComentario.current = false;
+    }
+  };
 
   const liberarFotoActual = (uri: string | null) => {
     if (!uri) return;
@@ -298,6 +312,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       crear.reset();
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
+      setErrorComentario(null);
 
       // Antes de crear, se cruza contra los reportes vigentes por si ya existe
       // uno parecido cerca (misma categoría, mismo rumbo, todavía reciente).
@@ -334,6 +349,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       crear.reset();
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
+      setErrorComentario(null);
 
       // Se registra la relación usuario-reporte.
       try {
@@ -407,7 +423,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   return {
     form,
     errors,
-    isSubmitting: buscandoDuplicado || crear.isPending || confirmarDuplicado.isPending || confirmarAvistamiento.isPending || preparandoFoto || comentar.isPending,
+    isSubmitting: buscandoDuplicado || crear.isPending || confirmarDuplicado.isPending || confirmarAvistamiento.isPending || preparandoFoto,
     submitError: crear.isError
       ? mensajeDeError(crear.error, 'No se pudo enviar el reporte. Intenta de nuevo.')
       : confirmarDuplicado.isError
@@ -434,6 +450,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     seguirReportando,
     cancelarAvistamiento,
     setComentario,
-    errorComentario
+    errorComentario,
+    publicandoComentario: comentar.isPending,
+    reintentarComentario,
   };
 }

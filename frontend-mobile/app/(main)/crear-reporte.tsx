@@ -71,6 +71,9 @@ export default function CrearReporte() {
     seguirReportando,
     cancelarAvistamiento,
     setComentario,
+    errorComentario,
+    publicandoComentario,
+    reintentarComentario,
   } = useCrearReporte();
   const setTarget = useMapaTargetStore((s) => s.setTarget);
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
@@ -117,6 +120,9 @@ export default function CrearReporte() {
           errorFoto={errorFoto}
           subiendoFoto={subiendoFoto}
           onReintentarFoto={reintentarFoto}
+          errorComentario={errorComentario}
+          publicandoComentario={publicandoComentario}
+          onReintentarComentario={() => void reintentarComentario()}
           onVer={() => {
             if (ocupado) return;
             setTarget({ lat: creado.lat, lng: creado.lng, nombre: creado.titulo, reporteId: creado.id });
