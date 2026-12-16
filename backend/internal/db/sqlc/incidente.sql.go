@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const createIncidente = `-- name: CreateIncidente :one
@@ -68,6 +70,53 @@ func (q *Queries) CreateTag(ctx context.Context, arg CreateTagParams) (Tag, erro
 		&i.Peso,
 	)
 	return i, err
+}
+
+const deleteIncidenteTagsByTagIds = `-- name: DeleteIncidenteTagsByTagIds :many
+DELETE FROM incidente_tags
+WHERE tag_id = ANY($1::int[])
+RETURNING reporte_id
+`
+
+// Quita de todos los reportes las confirmaciones de los tags que se van a
+// borrar del catálogo. Va antes de DeleteTags: así el trigger
+// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
+// conteo y el puntaje de cada reporte. Devuelve el reporte de cada fila
+// borrada, para saber a cuántos reportes afectó.
+func (q *Queries) DeleteIncidenteTagsByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteIncidenteTagsByTagIds, tagIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var reporte_id uuid.UUID
+		if err := rows.Scan(&reporte_id); err != nil {
+			return nil, err
+		}
+		items = append(items, reporte_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteTags = `-- name: DeleteTags :exec
+DELETE FROM tags
+WHERE incidente_id = $1
+AND id = ANY($2::int[])
+`
+
+type DeleteTagsParams struct {
+	IncidenteID int   `json:"incidente_id"`
+	TagIds      []int `json:"tag_ids"`
+}
+
+func (q *Queries) DeleteTags(ctx context.Context, arg DeleteTagsParams) error {
+	_, err := q.db.Exec(ctx, deleteTags, arg.IncidenteID, arg.TagIds)
+	return err
 }
 
 const getIncidenteById = `-- name: GetIncidenteById :one
@@ -208,6 +257,35 @@ func (q *Queries) ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int
 	return items, nil
 }
 
+const recalcularScoresPorTags = `-- name: RecalcularScoresPorTags :execrows
+UPDATE reportes_scores rs
+SET total_score = s.total
+FROM (
+    SELECT rtc.reporte_id, SUM(t.peso * rtc.count)::int AS total
+    FROM reporte_tag_counts rtc
+    JOIN tags t ON t.id = rtc.tag_id
+    WHERE rtc.reporte_id IN (
+        SELECT reporte_id FROM reporte_tag_counts
+        WHERE tag_id = ANY($1::int[])
+    )
+    GROUP BY rtc.reporte_id
+) s
+WHERE rs.reporte_id = s.reporte_id
+`
+
+// Recalcula desde cero el puntaje de los reportes que tienen alguno de los
+// tags dados, con el peso actual de cada tag. Se usa después de cambiar el
+// peso de un tag: el trigger suma y resta con el peso del momento, así que
+// sin esto quitar una confirmación hecha con el peso anterior descuadraría el
+// puntaje. Devuelve cuántos reportes se recalcularon.
+func (q *Queries) RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error) {
+	result, err := q.db.Exec(ctx, recalcularScoresPorTags, tagIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateIncidente = `-- name: UpdateIncidente :one
 UPDATE incidentes
 SET
@@ -250,6 +328,39 @@ func (q *Queries) UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+	)
+	return i, err
+}
+
+const updateTag = `-- name: UpdateTag :one
+UPDATE tags
+SET nombre = $1, peso = $2
+WHERE id = $3 AND incidente_id = $4
+RETURNING id, incidente_id, nombre, peso
+`
+
+type UpdateTagParams struct {
+	Nombre      string `json:"nombre"`
+	Peso        int    `json:"peso"`
+	ID          int    `json:"id"`
+	IncidenteID int    `json:"incidente_id"`
+}
+
+// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
+// el servicio ya lo haya comprobado.
+func (q *Queries) UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error) {
+	row := q.db.QueryRow(ctx, updateTag,
+		arg.Nombre,
+		arg.Peso,
+		arg.ID,
+		arg.IncidenteID,
+	)
+	var i Tag
+	err := row.Scan(
+		&i.ID,
+		&i.IncidenteID,
+		&i.Nombre,
+		&i.Peso,
 	)
 	return i, err
 }

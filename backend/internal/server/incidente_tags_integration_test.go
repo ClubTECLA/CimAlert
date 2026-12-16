@@ -1,0 +1,318 @@
+package server_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
+	"github.com/google/uuid"
+)
+
+// actualizarIncidente manda el PUT del incidente con sus mismos datos y los
+// tags dados (sin la clave "tags" si tags es nil) y espera el status want.
+func (c *testClient) actualizarIncidente(want int, inc httpapi.Incidente, tags []map[string]any) *httptest.ResponseRecorder {
+	c.t.Helper()
+
+	body := map[string]any{
+		"nombre": inc.Nombre, "etiqueta": inc.Etiqueta, "color": inc.Color,
+		"esta_activo": inc.EstaActivo, "tiempo_limite": inc.TiempoLimite, "radio": inc.Radio,
+	}
+	if tags != nil {
+		body["tags"] = tags
+	}
+	return c.expect(want, http.MethodPut, fmt.Sprintf("/v1/incidentes/%d", inc.Id), body)
+}
+
+// idsDeTags devuelve el id de cada tag del catálogo, por nombre.
+func idsDeTags(tags []httpapi.TagCatalogo) map[string]int {
+	ids := make(map[string]int, len(tags))
+	for _, t := range tags {
+		ids[t.Nombre] = t.Id
+	}
+	return ids
+}
+
+// pesosDeTags devuelve el peso de cada tag del catálogo, por nombre.
+func pesosDeTags(tags []httpapi.TagCatalogo) map[string]int {
+	pesos := make(map[string]int, len(tags))
+	for _, t := range tags {
+		pesos[t.Nombre] = t.Peso
+	}
+	return pesos
+}
+
+// puntaje devuelve el total_score del reporte (0 si no tiene fila).
+func puntaje(t *testing.T, reporteID uuid.UUID) int {
+	t.Helper()
+
+	var n int
+	err := testPool(t).QueryRow(t.Context(),
+		`SELECT COALESCE((SELECT total_score FROM reportes_scores WHERE reporte_id = $1), 0)`, reporteID).Scan(&n)
+	if err != nil {
+		t.Fatalf("leyendo puntaje: %v", err)
+	}
+	return n
+}
+
+// reporteCon crea un reporte del incidente con el cliente c.
+func (c *testClient) reporteCon(incidenteID int) uuid.UUID {
+	c.t.Helper()
+
+	rec := c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
+		"incidente_id": incidenteID, "latitude": 32.5149, "longitude": -117.0382,
+	})
+	return decode[httpapi.Reporte](c.t, rec).Id
+}
+
+// confirmar deja los tags del usuario de c en el reporte y devuelve los
+// conteos del reporte.
+func (c *testClient) confirmar(reporteID uuid.UUID, tagIDs ...int) map[string]int {
+	c.t.Helper()
+
+	if tagIDs == nil {
+		tagIDs = []int{}
+	}
+	rec := c.expect(http.StatusOK, http.MethodPut, "/v1/reportes/"+reporteID.String()+"/tags", map[string]any{"tag_ids": tagIDs})
+	return conteosDeTags(decode[httpapi.Reporte](c.t, rec).Tags)
+}
+
+// conteosReporte devuelve los conteos de tags del reporte tal como los da la API.
+func (c *testClient) conteosReporte(reporteID uuid.UUID) map[string]int {
+	c.t.Helper()
+
+	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporteID.String(), nil)
+	return conteosDeTags(decode[httpapi.Reporte](c.t, rec).Tags)
+}
+
+// historialTags devuelve datos.tags del último evento del incidente.
+func historialTags(t *testing.T, incidenteID int) map[string]any {
+	t.Helper()
+
+	ev := ultimoHistorial(t, "incidente", strconv.Itoa(incidenteID))
+	if len(ev.Datos) == 0 {
+		return nil // sin cambios, el historial guarda NULL
+	}
+	var datos map[string]map[string]any
+	if err := json.Unmarshal(ev.Datos, &datos); err != nil {
+		t.Fatalf("datos = %s: %v", ev.Datos, err)
+	}
+	return datos["tags"]
+}
+
+func TestActualizarIncidente_Tags(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	// El caso de la revisión: inundación con dos tags, un reporte usa uno, se
+	// elimina ese tag de la categoría y el reporte se queda sin tag.
+	t.Run("eliminar un tag lo quita de los reportes", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		inc := tc.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+			{"nombre": "Auto varado", "peso": 3}, {"nombre": "Nivel subiendo", "peso": 2},
+		}})
+		ids := idsDeTags(inc.Tags)
+
+		uno := newTestClient(t)
+		uno.login()
+		dos := newTestClient(t)
+		dos.login()
+		reporte := uno.reporteCon(inc.Id)
+		otro := uno.reporteCon(inc.Id)
+		uno.confirmar(reporte, ids["Auto varado"])
+		dos.confirmar(reporte, ids["Auto varado"])
+		uno.confirmar(otro, ids["Auto varado"], ids["Nivel subiendo"])
+		if got := puntaje(t, reporte); got != 6 {
+			t.Fatalf("puntaje antes = %d, quería 6 (2 confirmaciones × peso 3)", got)
+		}
+
+		rec := tc.actualizarIncidente(http.StatusOK, inc, []map[string]any{
+			{"id": ids["Nivel subiendo"], "nombre": "Nivel subiendo", "peso": 2},
+		})
+		got := decode[httpapi.Incidente](t, rec)
+		if !slices.Equal(nombresDeTags(got.Tags), []string{"Nivel subiendo"}) {
+			t.Fatalf("tags del incidente = %v, quería [Nivel subiendo]", nombresDeTags(got.Tags))
+		}
+
+		// El reporte se queda sin tags y con puntaje 0; el otro conserva el suyo.
+		if c := uno.conteosReporte(reporte); len(c) != 0 {
+			t.Errorf("tags del reporte = %v, quería ninguno", c)
+		}
+		if p := puntaje(t, reporte); p != 0 {
+			t.Errorf("puntaje del reporte = %d, quería 0", p)
+		}
+		if c := uno.conteosReporte(otro); !maps.Equal(c, map[string]int{"Nivel subiendo": 1}) {
+			t.Errorf("tags del otro reporte = %v, quería map[Nivel subiendo:1]", c)
+		}
+		if p := puntaje(t, otro); p != 2 {
+			t.Errorf("puntaje del otro reporte = %d, quería 2", p)
+		}
+
+		// Ya nadie puede confirmar el tag eliminado.
+		dos.expect(http.StatusBadRequest, http.MethodPut, "/v1/reportes/"+reporte.String()+"/tags",
+			map[string]any{"tag_ids": []int{ids["Auto varado"]}})
+
+		h := historialTags(t, inc.Id)
+		if fmt.Sprint(h["eliminados"]) != "[Auto varado]" || h["reportes_afectados"] != float64(2) {
+			t.Errorf("historial tags = %v, quería eliminados [Auto varado] y reportes_afectados 2", h)
+		}
+	})
+
+	// Sin recalcular, quitar una confirmación hecha con peso 1 después de
+	// subirlo a 5 restaría 5 y el puntaje quedaría en -3.
+	t.Run("cambiar el peso recalcula los puntajes", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		inc := tc.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+			{"nombre": "x", "peso": 1}, {"nombre": "y", "peso": 1},
+		}})
+		ids := idsDeTags(inc.Tags)
+
+		uno := newTestClient(t)
+		uno.login()
+		dos := newTestClient(t)
+		dos.login()
+		reporte := uno.reporteCon(inc.Id)
+		uno.confirmar(reporte, ids["x"], ids["y"])
+		dos.confirmar(reporte, ids["x"])
+		if got := puntaje(t, reporte); got != 3 {
+			t.Fatalf("puntaje antes = %d, quería 3", got)
+		}
+
+		rec := tc.actualizarIncidente(http.StatusOK, inc, []map[string]any{
+			{"id": ids["x"], "nombre": "x", "peso": 5}, {"id": ids["y"], "nombre": "y", "peso": 1},
+		})
+		if p := pesosDeTags(decode[httpapi.Incidente](t, rec).Tags); !maps.Equal(p, map[string]int{"x": 5, "y": 1}) {
+			t.Fatalf("pesos = %v, quería map[x:5 y:1]", p)
+		}
+		if got := puntaje(t, reporte); got != 11 {
+			t.Fatalf("puntaje tras recalcular = %d, quería 11 (2×5 + 1×1)", got)
+		}
+
+		dos.confirmar(reporte)
+		if got := puntaje(t, reporte); got != 6 {
+			t.Fatalf("puntaje tras quitar una confirmación = %d, quería 6 (1×5 + 1×1)", got)
+		}
+
+		h := historialTags(t, inc.Id)
+		if h["puntajes_recalculados"] != float64(1) {
+			t.Errorf("historial tags = %v, quería puntajes_recalculados 1", h)
+		}
+	})
+
+	t.Run("crear, renombrar e intercambiar nombres", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		inc := tc.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+			{"nombre": "a"}, {"nombre": "b"}, {"nombre": "c"},
+		}})
+		ids := idsDeTags(inc.Tags)
+
+		// a↔b se intercambian, c se elimina y se crea uno nuevo con su nombre.
+		rec := tc.actualizarIncidente(http.StatusOK, inc, []map[string]any{
+			{"id": ids["a"], "nombre": "b", "peso": 1},
+			{"id": ids["b"], "nombre": "a", "peso": 1},
+			{"nombre": "c", "peso": 4},
+		})
+		got := idsDeTags(decode[httpapi.Incidente](t, rec).Tags)
+		if got["b"] != ids["a"] || got["a"] != ids["b"] || got["c"] == ids["c"] || got["c"] == 0 || len(got) != 3 {
+			t.Fatalf("tags = %v (antes %v), quería a y b intercambiados y c con id nuevo", got, ids)
+		}
+
+		h := historialTags(t, inc.Id)
+		if fmt.Sprint(h["creados"]) != "[c]" || fmt.Sprint(h["eliminados"]) != "[c]" {
+			t.Errorf("historial tags = %v, quería creados [c] y eliminados [c]", h)
+		}
+		if m, _ := h["modificados"].([]any); len(m) != 2 {
+			t.Errorf("historial modificados = %v, quería 2", h["modificados"])
+		}
+	})
+
+	t.Run("sin tags no se tocan", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		inc := tc.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "a", "peso": 2}}})
+
+		rec := tc.actualizarIncidente(http.StatusOK, inc, nil)
+		if p := pesosDeTags(decode[httpapi.Incidente](t, rec).Tags); !maps.Equal(p, map[string]int{"a": 2}) {
+			t.Fatalf("tags = %v, quería map[a:2]", p)
+		}
+		if h := historialTags(t, inc.Id); h != nil {
+			t.Errorf("historial tags = %v, quería nada", h)
+		}
+	})
+
+	t.Run("lista vacía elimina todos", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		inc := tc.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "a"}, {"nombre": "b"}}})
+
+		rec := tc.actualizarIncidente(http.StatusOK, inc, []map[string]any{})
+		if tags := decode[httpapi.Incidente](t, rec).Tags; len(tags) != 0 {
+			t.Fatalf("tags = %v, quería []", nombresDeTags(tags))
+		}
+	})
+
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "a"}, {"nombre": "b"}}})
+	ids := idsDeTags(inc.Tags)
+	otro := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "x"}}})
+
+	errores := []struct {
+		name string
+		tags []map[string]any
+		want int
+	}{
+		{name: "id de otro incidente", tags: []map[string]any{{"id": otro.Tags[0].Id, "nombre": "x", "peso": 1}}, want: http.StatusBadRequest},
+		{name: "id inexistente", tags: []map[string]any{{"id": 999999, "nombre": "z", "peso": 1}}, want: http.StatusBadRequest},
+		{name: "nombres repetidos", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1}, {"nombre": "A", "peso": 1}}, want: http.StatusBadRequest},
+		{name: "id repetido", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1}, {"id": ids["a"], "nombre": "c", "peso": 1}}, want: http.StatusBadRequest},
+		{name: "peso 0", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 0}}, want: http.StatusBadRequest},
+		{name: "sin peso", tags: []map[string]any{{"id": ids["a"], "nombre": "a"}}, want: http.StatusBadRequest},
+	}
+	for _, tt := range errores {
+		t.Run(tt.name, func(t *testing.T) {
+			tc := *admin
+			tc.t = t
+			tc.actualizarIncidente(tt.want, inc, tt.tags)
+		})
+	}
+
+	// Ningún error dejó cambios a medias.
+	got := decode[httpapi.Incidente](t, admin.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/incidentes/%d", inc.Id), nil))
+	if !maps.Equal(idsDeTags(got.Tags), ids) {
+		t.Errorf("tags tras los errores = %v, quería %v", idsDeTags(got.Tags), ids)
+	}
+
+	t.Run("ciudadano", func(t *testing.T) {
+		ciudadano := newTestClient(t)
+		ciudadano.login()
+		ciudadano.actualizarIncidente(http.StatusForbidden, inc, []map[string]any{})
+	})
+}
+
+// TestTriggerTagBorradoDirecto prueba la migración 007: borrar un tag
+// confirmado directo en la base (sin pasar por la API) ya no falla. Antes
+// rompía el NOT NULL de reportes_scores o la FK de reporte_tag_counts.
+func TestTriggerTagBorradoDirecto(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "a", "peso": 3}}})
+
+	uno := newTestClient(t)
+	uno.login()
+	reporte := uno.reporteCon(inc.Id)
+	uno.confirmar(reporte, inc.Tags[0].Id)
+
+	if _, err := testPool(t).Exec(t.Context(), `DELETE FROM tags WHERE id = $1`, inc.Tags[0].Id); err != nil {
+		t.Fatalf("DELETE directo del tag: %v", err)
+	}
+	if c := uno.conteosReporte(reporte); len(c) != 0 {
+		t.Errorf("tags del reporte = %v, quería ninguno", c)
+	}
+}

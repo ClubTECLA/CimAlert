@@ -1,0 +1,24 @@
+description: >-
+  Tag del catálogo tal como debe quedar al actualizar un tipo de incidente.
+  Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo.
+type: object
+additionalProperties: false
+required: [nombre, peso]
+properties:
+  id:
+    type: integer
+    description: ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea.
+    example: 12
+  nombre:
+    type: string
+    minLength: 1
+    maxLength: 50
+    description: Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas).
+    example: Profundo
+  peso:
+    type: integer
+    minimum: 1
+    description: >-
+      Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
+      Si cambia, se recalcula el puntaje de los reportes que ya lo tienen.
+    example: 2

@@ -23,6 +23,9 @@ type Nuevo struct {
 // Etiqueta, Color y EstaActivo se escriben siempre tal como llegan, así que
 // el cliente debe mandarlos todos aunque no hayan cambiado. TiempoLimite y
 // Radio son opcionales: nil los deja sin valor (NULL) en la base de datos.
+//
+// Tags es el catálogo completo tal como debe quedar (ver TagEditado); nil
+// deja los tags como están, y una lista vacía los elimina todos.
 type Actualizar struct {
 	Nombre       string
 	Etiqueta     string
@@ -30,13 +33,41 @@ type Actualizar struct {
 	EstaActivo   bool
 	TiempoLimite *int
 	Radio        *float64
+	Tags         *[]TagEditado
 }
 
-// UpdateTxParams agrupa el UPDATE del incidente y quién lo hace, para
-// ejecutarlo junto con la lectura de tags y el historial en una transacción.
+// TagEditado es un tag del catálogo tal como debe quedar al actualizar el
+// incidente. Con ID edita ese tag; con ID nil es un tag nuevo. Los tags que
+// ya existían y no vienen se eliminan.
+type TagEditado struct {
+	ID     *int
+	Nombre string
+	Peso   int
+}
+
+// UpdateTxParams agrupa el UPDATE del incidente, los tags (ya validados por
+// el servicio; nil si no se tocan) y quién lo hace, para ejecutarlo todo
+// junto con el historial en una transacción.
 type UpdateTxParams struct {
 	Incidente sqlc.UpdateIncidenteParams
+	Tags      *[]TagEditado
 	ActorID   uuid.UUID
+}
+
+// planTags es lo que hay que hacer con el catálogo de un incidente para
+// llegar a los tags pedidos: lo calcula planearTags comparando con los que
+// ya existen.
+type planTags struct {
+	Crear     []sqlc.CreateTagParams
+	Modificar []tagModificado
+	Borrar    []sqlc.Tag
+}
+
+// tagModificado es un tag existente (Antes) con su nombre y peso nuevos.
+type tagModificado struct {
+	Antes  sqlc.Tag
+	Nombre string
+	Peso   int
 }
 
 // NuevoTag es un tag del catálogo que se crea junto con su incidente.

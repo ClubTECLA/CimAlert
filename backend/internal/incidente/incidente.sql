@@ -44,3 +44,46 @@ ORDER BY id;
 SELECT * FROM tags
 WHERE incidente_id = ANY(sqlc.arg(incidente_ids)::int[])
 ORDER BY incidente_id, id;
+
+-- El incidente_id en el WHERE evita editar un tag de otro incidente aunque
+-- el servicio ya lo haya comprobado.
+-- name: UpdateTag :one
+UPDATE tags
+SET nombre = sqlc.arg(nombre), peso = sqlc.arg(peso)
+WHERE id = sqlc.arg(id) AND incidente_id = sqlc.arg(incidente_id)
+RETURNING *;
+
+-- Quita de todos los reportes las confirmaciones de los tags que se van a
+-- borrar del catálogo. Va antes de DeleteTags: así el trigger
+-- trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
+-- conteo y el puntaje de cada reporte. Devuelve el reporte de cada fila
+-- borrada, para saber a cuántos reportes afectó.
+-- name: DeleteIncidenteTagsByTagIds :many
+DELETE FROM incidente_tags
+WHERE tag_id = ANY(sqlc.arg(tag_ids)::int[])
+RETURNING reporte_id;
+
+-- name: DeleteTags :exec
+DELETE FROM tags
+WHERE incidente_id = sqlc.arg(incidente_id)
+AND id = ANY(sqlc.arg(tag_ids)::int[]);
+
+-- Recalcula desde cero el puntaje de los reportes que tienen alguno de los
+-- tags dados, con el peso actual de cada tag. Se usa después de cambiar el
+-- peso de un tag: el trigger suma y resta con el peso del momento, así que
+-- sin esto quitar una confirmación hecha con el peso anterior descuadraría el
+-- puntaje. Devuelve cuántos reportes se recalcularon.
+-- name: RecalcularScoresPorTags :execrows
+UPDATE reportes_scores rs
+SET total_score = s.total
+FROM (
+    SELECT rtc.reporte_id, SUM(t.peso * rtc.count)::int AS total
+    FROM reporte_tag_counts rtc
+    JOIN tags t ON t.id = rtc.tag_id
+    WHERE rtc.reporte_id IN (
+        SELECT reporte_id FROM reporte_tag_counts
+        WHERE tag_id = ANY(sqlc.arg(tag_ids)::int[])
+    )
+    GROUP BY rtc.reporte_id
+) s
+WHERE rs.reporte_id = s.reporte_id;

@@ -133,8 +133,9 @@ func (h *Handler) AgregarTags(ctx context.Context, request httpapi.AgregarTagsRe
 }
 
 // toActualizar convierte el body de la petición en lo que pide el servicio.
+// Tags queda en nil si no se mandó, para que el servicio no los toque.
 func toActualizar(b *httpapi.ActualizarIncidenteRequest) Actualizar {
-	return Actualizar{
+	actual := Actualizar{
 		Nombre:       b.Nombre,
 		Etiqueta:     b.Etiqueta,
 		Color:        b.Color,
@@ -142,6 +143,14 @@ func toActualizar(b *httpapi.ActualizarIncidenteRequest) Actualizar {
 		TiempoLimite: b.TiempoLimite,
 		Radio:        b.Radio,
 	}
+	if b.Tags != nil {
+		tags := make([]TagEditado, 0, len(*b.Tags))
+		for _, t := range *b.Tags {
+			tags = append(tags, TagEditado{ID: t.Id, Nombre: t.Nombre, Peso: t.Peso})
+		}
+		actual.Tags = &tags
+	}
+	return actual
 }
 
 // ActualizarIncidente actualiza un tipo de incidente existente. Solo admins.

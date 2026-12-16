@@ -3,6 +3,7 @@ package incidente
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -24,8 +25,9 @@ type fakeIncidenteStore struct {
 	called    bool
 	createErr error
 
-	incidentes map[int]sqlc.Incidente
-	tags       []sqlc.Tag
+	incidentes  map[int]sqlc.Incidente
+	tags        []sqlc.Tag
+	ultimoTagID int
 
 	lastTagsArg    CreateTagsTxParams
 	tagsCalled     bool
@@ -135,6 +137,33 @@ func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxPara
 	i.Color = p.Color
 	f.incidentes[p.ID] = i
 
+	// Imita a aplicarTags: mismo plan, aplicado sobre la memoria.
+	if arg.Tags != nil {
+		var existentes []sqlc.Tag
+		for _, t := range f.tags {
+			if t.IncidenteID == p.ID {
+				existentes = append(existentes, t)
+			}
+		}
+		plan, err := planearTags(existentes, *arg.Tags)
+		if err != nil {
+			return Detalle{}, err
+		}
+		f.tags = slices.DeleteFunc(f.tags, func(t sqlc.Tag) bool {
+			return slices.ContainsFunc(plan.Borrar, func(b sqlc.Tag) bool { return b.ID == t.ID })
+		})
+		for _, m := range plan.Modificar {
+			for j := range f.tags {
+				if f.tags[j].ID == m.Antes.ID {
+					f.tags[j].Nombre, f.tags[j].Peso = m.Nombre, m.Peso
+				}
+			}
+		}
+		for _, c := range plan.Crear {
+			f.agregarTag(p.ID, c.Nombre, c.Peso)
+		}
+	}
+
 	tags := []sqlc.Tag{}
 	for _, t := range f.tags {
 		if t.IncidenteID == p.ID {
@@ -151,8 +180,11 @@ func (f *fakeIncidenteStore) agregarIncidente(id int, nombre string, activo bool
 	f.incidentes[id] = sqlc.Incidente{ID: id, Nombre: nombre, EstaActivo: activo, Color: colorPorDefecto}
 }
 
+// agregarTag le da al tag el siguiente id libre, como la secuencia de la
+// base: no se reusan aunque se hayan eliminado tags.
 func (f *fakeIncidenteStore) agregarTag(incidenteID int, nombre string, peso int) sqlc.Tag {
-	t := sqlc.Tag{ID: len(f.tags) + 1, IncidenteID: incidenteID, Nombre: nombre, Peso: peso}
+	f.ultimoTagID++
+	t := sqlc.Tag{ID: f.ultimoTagID, IncidenteID: incidenteID, Nombre: nombre, Peso: peso}
 	f.tags = append(f.tags, t)
 	return t
 }
@@ -532,6 +564,237 @@ func TestIncidenteService_Actualizar_NombreRepetido(t *testing.T) {
 	if !errors.Is(err, ErrNameTaken) {
 		t.Fatalf("Actualizar() error = %v, want %v", err, ErrNameTaken)
 	}
+}
+
+// actualizarConTags arma un Actualizar válido que solo cambia los tags.
+func actualizarConTags(tags ...TagEditado) Actualizar {
+	return Actualizar{Nombre: "socavon", Etiqueta: "Socavón", Color: "#000000", EstaActivo: true, Tags: &tags}
+}
+
+// resumenTags describe los tags como "id:nombre:peso", en orden de id, para
+// comparar el catálogo de un vistazo.
+func resumenTags(tags []sqlc.Tag) []string {
+	out := make([]string, 0, len(tags))
+	for _, t := range tags {
+		out = append(out, fmt.Sprintf("%d:%s:%d", t.ID, t.Nombre, t.Peso))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestIncidenteService_Actualizar_SinTagsNoLosToca(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "socavon", true)
+	store.agregarTag(1, "profundo", 2)
+	svc := NewService(store)
+
+	d, err := svc.Actualizar(context.Background(), 1, Actualizar{
+		Nombre: "socavon", Etiqueta: "Socavón", Color: "#000000", EstaActivo: true,
+	}, uuid.New())
+	if err != nil {
+		t.Fatalf("Actualizar() error = %v", err)
+	}
+	if store.lastUpdateArg.Tags != nil {
+		t.Fatalf("UpdateIncidente() tags = %+v, want nil (no se tocan)", *store.lastUpdateArg.Tags)
+	}
+	if got := resumenTags(d.Tags); !slices.Equal(got, []string{"1:profundo:2"}) {
+		t.Fatalf("Actualizar() tags = %v, want [1:profundo:2]", got)
+	}
+}
+
+func TestIncidenteService_Actualizar_Tags(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "inundacion", true)
+	store.agregarTag(1, "Auto varado", 3)    // 1: se elimina
+	store.agregarTag(1, "Nivel subiendo", 2) // 2: cambia de peso
+	store.agregarTag(1, "calle", 1)          // 3: se renombra
+	store.agregarTag(1, "Sin cambios", 1)    // 4: igual
+	svc := NewService(store)
+
+	d, err := svc.Actualizar(context.Background(), 1, actualizarConTags(
+		TagEditado{ID: ptr(2), Nombre: "Nivel subiendo", Peso: 5},
+		TagEditado{ID: ptr(3), Nombre: "  Calle intransitable  ", Peso: 1},
+		TagEditado{ID: ptr(4), Nombre: "Sin cambios", Peso: 1},
+		TagEditado{Nombre: " Agua en casas ", Peso: 3},
+	), uuid.New())
+	if err != nil {
+		t.Fatalf("Actualizar() error = %v", err)
+	}
+
+	// Al store le llegan los nombres ya recortados.
+	pedidos := *store.lastUpdateArg.Tags
+	if pedidos[1].Nombre != "Calle intransitable" || pedidos[3].Nombre != "Agua en casas" || pedidos[3].ID != nil {
+		t.Fatalf("UpdateIncidente() tags = %+v, want nombres recortados y el nuevo sin id", pedidos)
+	}
+
+	want := []string{"2:Nivel subiendo:5", "3:Calle intransitable:1", "4:Sin cambios:1", "5:Agua en casas:3"}
+	if got := resumenTags(d.Tags); !slices.Equal(got, want) {
+		t.Fatalf("Actualizar() tags = %v, want %v", got, want)
+	}
+}
+
+func TestIncidenteService_Actualizar_ListaVaciaEliminaTodos(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "inundacion", true)
+	store.agregarTag(1, "a", 1)
+	store.agregarTag(1, "b", 1)
+	svc := NewService(store)
+
+	d, err := svc.Actualizar(context.Background(), 1, actualizarConTags(), uuid.New())
+	if err != nil {
+		t.Fatalf("Actualizar() error = %v", err)
+	}
+	if len(d.Tags) != 0 {
+		t.Fatalf("Actualizar() tags = %v, want []", resumenTags(d.Tags))
+	}
+}
+
+func TestIncidenteService_Actualizar_TagsInvalidos(t *testing.T) {
+	demasiados := make([]TagEditado, maxTags+1)
+	for i := range demasiados {
+		demasiados[i] = TagEditado{Nombre: fmt.Sprintf("tag %d", i), Peso: 1}
+	}
+
+	tests := []struct {
+		name string
+		tags []TagEditado
+	}{
+		{name: "nombre vacío", tags: []TagEditado{{Nombre: "  ", Peso: 1}}},
+		{name: "nombre de 51 caracteres", tags: []TagEditado{{Nombre: strings.Repeat("a", 51), Peso: 1}}},
+		{name: "nombre repetido sin importar mayúsculas", tags: []TagEditado{{Nombre: "Agua", Peso: 1}, {ID: ptr(1), Nombre: "agua ", Peso: 1}}},
+		{name: "peso 0", tags: []TagEditado{{Nombre: "a", Peso: 0}}},
+		{name: "peso negativo", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: -2}}},
+		{name: "id repetido", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: 1}, {ID: ptr(1), Nombre: "b", Peso: 1}}},
+		{name: "id 0", tags: []TagEditado{{ID: ptr(0), Nombre: "a", Peso: 1}}},
+		{name: "más de maxTags", tags: demasiados},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeIncidenteStore{}
+			store.agregarIncidente(1, "socavon", true)
+			store.agregarTag(1, "a", 1)
+			svc := NewService(store)
+
+			_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(tt.tags...), uuid.New())
+			if !errors.Is(err, ErrInvalido) {
+				t.Fatalf("Actualizar() error = %v, want %v", err, ErrInvalido)
+			}
+			if store.updateCalled {
+				t.Fatalf("Actualizar() llamó al store con tags inválidos: %+v", *store.lastUpdateArg.Tags)
+			}
+		})
+	}
+}
+
+func TestIncidenteService_Actualizar_TagDeOtroIncidente(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "socavon", true)
+	store.agregarIncidente(2, "luz", true)
+	store.agregarTag(1, "profundo", 1)
+	ajeno := store.agregarTag(2, "poste", 1)
+	svc := NewService(store)
+
+	_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(
+		TagEditado{ID: ptr(ajeno.ID), Nombre: "poste", Peso: 1},
+	), uuid.New())
+	if !errors.Is(err, ErrInvalido) {
+		t.Fatalf("Actualizar() error = %v, want %v", err, ErrInvalido)
+	}
+	if got := resumenTags(store.tags); !slices.Equal(got, []string{"1:profundo:1", "2:poste:1"}) {
+		t.Fatalf("tags tras el error = %v, want sin cambios", got)
+	}
+}
+
+// Un UNIQUE roto en tags (carrera con otra petición) es ErrTagNameTaken, no
+// el ErrNameTaken del nombre del incidente.
+func TestIncidenteService_Actualizar_TagRepetidoEnLaBase(t *testing.T) {
+	store := &fakeIncidenteStore{updateErr: &pgconn.PgError{Code: "23505", ConstraintName: "tags_incidente_id_nombre_key"}}
+	store.agregarIncidente(1, "socavon", true)
+	svc := NewService(store)
+
+	_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(TagEditado{Nombre: "nuevo", Peso: 1}), uuid.New())
+	if !errors.Is(err, ErrTagNameTaken) {
+		t.Fatalf("Actualizar() error = %v, want %v", err, ErrTagNameTaken)
+	}
+}
+
+func TestPlanearTags(t *testing.T) {
+	existentes := []sqlc.Tag{
+		{ID: 1, IncidenteID: 7, Nombre: "a", Peso: 1},
+		{ID: 2, IncidenteID: 7, Nombre: "b", Peso: 2},
+	}
+
+	tests := []struct {
+		name          string
+		pedidos       []TagEditado
+		wantCrear     []string
+		wantModificar []string // "id:nombre:peso" nuevos
+		wantBorrar    []int
+	}{
+		{
+			name:    "mismos tags: nada que hacer",
+			pedidos: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: 1}, {ID: ptr(2), Nombre: "b", Peso: 2}},
+		},
+		{
+			name:       "lista vacía: borra todos",
+			pedidos:    []TagEditado{},
+			wantBorrar: []int{1, 2},
+		},
+		{
+			name:      "solo crear",
+			pedidos:   []TagEditado{{ID: ptr(1), Nombre: "a", Peso: 1}, {ID: ptr(2), Nombre: "b", Peso: 2}, {Nombre: "c", Peso: 4}},
+			wantCrear: []string{"c:4"},
+		},
+		{
+			name:          "renombrar y cambiar peso",
+			pedidos:       []TagEditado{{ID: ptr(1), Nombre: "A", Peso: 1}, {ID: ptr(2), Nombre: "b", Peso: 9}},
+			wantModificar: []string{"1:A:1", "2:b:9"},
+		},
+		{
+			name:          "intercambiar nombres",
+			pedidos:       []TagEditado{{ID: ptr(1), Nombre: "b", Peso: 1}, {ID: ptr(2), Nombre: "a", Peso: 2}},
+			wantModificar: []string{"1:b:1", "2:a:2"},
+		},
+		{
+			name:       "borrar uno y crear otro con su nombre",
+			pedidos:    []TagEditado{{ID: ptr(2), Nombre: "b", Peso: 2}, {Nombre: "a", Peso: 5}},
+			wantCrear:  []string{"a:5"},
+			wantBorrar: []int{1},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan, err := planearTags(existentes, tt.pedidos)
+			if err != nil {
+				t.Fatalf("planearTags() error = %v", err)
+			}
+
+			var crear, modificar []string
+			var borrar []int
+			for _, c := range plan.Crear {
+				crear = append(crear, fmt.Sprintf("%s:%d", c.Nombre, c.Peso))
+			}
+			for _, m := range plan.Modificar {
+				modificar = append(modificar, fmt.Sprintf("%d:%s:%d", m.Antes.ID, m.Nombre, m.Peso))
+			}
+			for _, b := range plan.Borrar {
+				borrar = append(borrar, b.ID)
+			}
+			if !slices.Equal(crear, tt.wantCrear) || !slices.Equal(modificar, tt.wantModificar) || !slices.Equal(borrar, tt.wantBorrar) {
+				t.Fatalf("planearTags() = crear %v, modificar %v, borrar %v; want crear %v, modificar %v, borrar %v",
+					crear, modificar, borrar, tt.wantCrear, tt.wantModificar, tt.wantBorrar)
+			}
+		})
+	}
+
+	t.Run("id de otro incidente", func(t *testing.T) {
+		_, err := planearTags(existentes, []TagEditado{{ID: ptr(99), Nombre: "x", Peso: 1}})
+		if !errors.Is(err, ErrInvalido) {
+			t.Fatalf("planearTags() error = %v, want %v", err, ErrInvalido)
+		}
+	})
 }
 
 // ptr devuelve un puntero al valor, para armar argumentos opcionales.

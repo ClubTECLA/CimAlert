@@ -7,6 +7,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -87,6 +88,9 @@ func nombresDeTags(tags []sqlc.Tag) []string {
 	return nombres
 }
 
+// UpdateIncidente actualiza el incidente y, si arg.Tags no es nil, deja su
+// catálogo de tags como viene (ver aplicarTags), todo en una transacción junto
+// con el historial.
 func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, error) {
 	var detalle Detalle
 
@@ -102,6 +106,17 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 			return err
 		}
 
+		datos := map[string]any{}
+		if arg.Tags != nil {
+			cambios, err := aplicarTags(ctx, q, detalle.Incidente.ID, *arg.Tags)
+			if err != nil {
+				return err
+			}
+			if len(cambios) > 0 {
+				datos["tags"] = cambios
+			}
+		}
+
 		if detalle.Tags, err = q.ListTagsByIncidenteId(ctx, detalle.Incidente.ID); err != nil {
 			return err
 		}
@@ -109,7 +124,6 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 			detalle.Tags = []sqlc.Tag{}
 		}
 
-		datos := map[string]any{}
 		if anterior.Nombre != detalle.Incidente.Nombre {
 			datos["nombre"] = map[string]any{"antes": anterior.Nombre, "despues": detalle.Incidente.Nombre}
 		}
@@ -140,6 +154,122 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 		return Detalle{}, err
 	}
 	return detalle, nil
+}
+
+// aplicarTags deja el catálogo de tags del incidente como piden los tags
+// (ya validados por el servicio), dentro de la transacción de q. Devuelve lo
+// que cambió, para el historial; vacío si no cambió nada.
+//
+// El orden importa:
+//  1. Eliminar: primero las confirmaciones de esos tags en los reportes
+//     (incidente_tags) y después los tags. Así el trigger trg_update_tag_counts
+//     todavía encuentra el peso del tag y descuenta bien el conteo y el
+//     puntaje de cada reporte, que se queda sin ese tag.
+//  2. Modificar: si se renombran dos o más, primero se les pone un nombre
+//     temporal, para que intercambiar nombres ("a"↔"b") no rompa el UNIQUE
+//     (incidente_id, nombre) a medio camino.
+//  3. Crear los nuevos (después de eliminar, para poder reusar un nombre).
+//  4. Si cambió algún peso, recalcular el puntaje de los reportes que tienen
+//     esos tags: el trigger suma y resta con el peso del momento.
+func aplicarTags(ctx context.Context, q *sqlc.Queries, incidenteID int, pedidos []TagEditado) (map[string]any, error) {
+	existentes, err := q.ListTagsByIncidenteId(ctx, incidenteID)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := planearTags(existentes, pedidos)
+	if err != nil {
+		return nil, err
+	}
+
+	cambios := map[string]any{}
+
+	if len(plan.Borrar) > 0 {
+		ids := make([]int, 0, len(plan.Borrar))
+		for _, t := range plan.Borrar {
+			ids = append(ids, t.ID)
+		}
+		reportes, err := q.DeleteIncidenteTagsByTagIds(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		if err := q.DeleteTags(ctx, sqlc.DeleteTagsParams{IncidenteID: incidenteID, TagIds: ids}); err != nil {
+			return nil, err
+		}
+		cambios["eliminados"] = nombresDeTags(plan.Borrar)
+		// Un reporte puede tener varias filas (un usuario y un tag por fila).
+		distintos := make(map[uuid.UUID]bool, len(reportes))
+		for _, r := range reportes {
+			distintos[r] = true
+		}
+		cambios["reportes_afectados"] = len(distintos)
+	}
+
+	var renombrados []tagModificado
+	for _, m := range plan.Modificar {
+		if m.Nombre != m.Antes.Nombre {
+			renombrados = append(renombrados, m)
+		}
+	}
+	if len(renombrados) > 1 {
+		for _, m := range renombrados {
+			if _, err := q.UpdateTag(ctx, sqlc.UpdateTagParams{
+				ID: m.Antes.ID, IncidenteID: incidenteID, Nombre: nombreTemporal(), Peso: m.Antes.Peso,
+			}); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	var pesosCambiados []int
+	if len(plan.Modificar) > 0 {
+		modificados := make([]map[string]any, 0, len(plan.Modificar))
+		for _, m := range plan.Modificar {
+			if _, err := q.UpdateTag(ctx, sqlc.UpdateTagParams{
+				ID: m.Antes.ID, IncidenteID: incidenteID, Nombre: m.Nombre, Peso: m.Peso,
+			}); err != nil {
+				return nil, err
+			}
+			if m.Peso != m.Antes.Peso {
+				pesosCambiados = append(pesosCambiados, m.Antes.ID)
+			}
+			modificados = append(modificados, map[string]any{
+				"id":      m.Antes.ID,
+				"antes":   map[string]any{"nombre": m.Antes.Nombre, "peso": m.Antes.Peso},
+				"despues": map[string]any{"nombre": m.Nombre, "peso": m.Peso},
+			})
+		}
+		cambios["modificados"] = modificados
+	}
+
+	if len(plan.Crear) > 0 {
+		creados := make([]sqlc.Tag, 0, len(plan.Crear))
+		for _, t := range plan.Crear {
+			t.IncidenteID = incidenteID
+			tag, err := q.CreateTag(ctx, t)
+			if err != nil {
+				return nil, err
+			}
+			creados = append(creados, tag)
+		}
+		cambios["creados"] = nombresDeTags(creados)
+	}
+
+	if len(pesosCambiados) > 0 {
+		n, err := q.RecalcularScoresPorTags(ctx, pesosCambiados)
+		if err != nil {
+			return nil, err
+		}
+		cambios["puntajes_recalculados"] = n
+	}
+
+	return cambios, nil
+}
+
+// nombreTemporal da un nombre de tag que no choca con ninguno real (cabe en
+// los 50 caracteres de tags.nombre), para el paso intermedio de los
+// renombres.
+func nombreTemporal() string {
+	return "~" + uuid.NewString()
 }
 
 // ptrIntEqual compara dos punteros a int, considerando nil iguales solo entre sí.

@@ -1,4 +1,4 @@
-description: Configuración completa del tipo de incidente; reemplaza la anterior (las etiquetas no se tocan).
+description: Configuración completa del tipo de incidente; reemplaza la anterior. Las etiquetas solo cambian si se manda tags.
 type: object
 additionalProperties: false
 required: [nombre, etiqueta, tiempo_limite, radio, color, esta_activo]
@@ -33,3 +33,14 @@ properties:
   esta_activo:
     type: boolean
     description: Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
+  tags:
+    type: array
+    maxItems: 50
+    description: >-
+      Catálogo completo de tags tal como debe quedar. Con id se edita ese tag,
+      sin id se crea, y los que ya existían y no vienen se eliminan (los
+      reportes que los tenían se quedan sin ellos). Una lista vacía elimina
+      todos. Si no se manda, los tags no se tocan. Los nombres no se pueden
+      repetir (sin importar mayúsculas).
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/EditarTagRequest'
