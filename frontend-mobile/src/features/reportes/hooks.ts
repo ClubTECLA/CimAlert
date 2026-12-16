@@ -70,12 +70,13 @@ export function useComentarios(reporteId: string | undefined) {
 }
 
 /** Publica un comentario e invalida la consulta del hilo correspondiente al completarse. */
-export function useComentar(reporteId: string) {
+export function useComentar() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (texto: string) => reportesApi.comentar(reporteId, texto),
+    mutationFn: ({ reporteId, texto}: {reporteId: string, texto: string}) =>
+      reportesApi.comentar(reporteId, texto),
     // El hilo sale del detalle crudo en caché (staleTime 5 s): hay que invalidarlo o el refetch no vería el comentario nuevo.
-    onSuccess: async () => {
+    onSuccess: async (_data, { reporteId }) => {
       await queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
       await queryClient.invalidateQueries({ queryKey: comentariosKeys.reporte(reporteId) });
     },

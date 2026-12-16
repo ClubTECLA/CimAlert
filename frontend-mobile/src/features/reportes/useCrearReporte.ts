@@ -7,10 +7,9 @@ import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto } from './hooks';
+import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
-import { mapearDetalle } from './mappers';
-
+import { idSesionActual } from '@/lib/session';
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -21,6 +20,7 @@ interface FormState {
   lat: number | null;
   lng: number | null;
   direccion: string | null;
+  comentario: string | null;
   /** Foto ya reducida (JPEG < 2 MB) lista para subir tras crear el reporte; `null` si no se eligió. */
   fotoUri: string | null;
 }
@@ -28,6 +28,11 @@ interface FormState {
 interface FormErrors {
   categoria?: string;
   ubicacion?: string;
+}
+
+interface BorradorComentario {
+  texto: string;
+  idSesion: number;
 }
 
 export interface UseCrearReporteReturn {
@@ -68,6 +73,10 @@ export interface UseCrearReporteReturn {
   seguirReportando: () => Promise<void>;
   /** Cierra "¿Es el mismo incidente?" y vuelve al formulario con lo ya llenado, sin enviar nada. */
   cancelarAvistamiento: () => void;
+  setComentario: (texto: string) => void;
+  errorComentario: string | null;
+  publicandoComentario: boolean;
+  reintentarComentario: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +89,7 @@ const INITIAL_FORM: FormState = {
   lat: null,
   lng: null,
   direccion: null,
+  comentario: null,
   fotoUri: null,
 };
 
@@ -102,6 +112,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const [sinPermisoCamara, setSinPermisoCamara] = useState(false);
   const [errorFoto, setErrorFoto] = useState<ErrorFoto | null>(null);
   const crear = useCrearReporteMutation();
+  const comentar = useComentar();
   const confirmarDuplicado = useConfirmarDuplicado();
   const confirmarAvistamiento = useConfirmarAvistamiento();
   const subirFoto = useSubirFoto();
@@ -110,6 +121,45 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const eligiendoFoto = useRef(false);
   const reintentando = useRef(false);
   const fotoUriActual = useRef<string | null>(null);
+
+  const borradorComentario = useRef<BorradorComentario | null>(null);
+  const [errorComentario, setErrorComentario] = useState<string | null>(null);
+  const reintentandoComentario = useRef(false);
+
+  const setComentario = (texto: string): void => {
+    setForm((prev) => ({ ...prev, comentario: texto }));
+  };
+
+  const publicarComentario = async (reporteId: string): Promise<void> => {
+    const borrador = borradorComentario.current;
+    if (!borrador) return;
+
+    if (idSesionActual() !== borrador.idSesion) {
+      borradorComentario.current = null;
+      setErrorComentario(null);
+      return;
+    }
+
+    try {
+      await comentar.mutateAsync({ reporteId, texto: borrador.texto });
+      borradorComentario.current = null;
+      setErrorComentario(null);
+      setForm((prev) => ({ ...prev, comentario: null }));
+    } catch (err) {
+      console.error('[useCrearReporte] comentario error:', err);
+      setErrorComentario('Tu reporte se envio, pero no se pudo publicar tu comentario.');
+    }
+  };
+
+  const reintentarComentario = async (): Promise<void> => {
+    if (!creado || reintentandoComentario.current) return;
+    reintentandoComentario.current = true;
+    try {
+      await publicarComentario(creado.id);
+    } finally {
+      reintentandoComentario.current = false;
+    }
+  };
 
   const liberarFotoActual = (uri: string | null) => {
     if (!uri) return;
@@ -253,6 +303,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     if (!falloFoto) {
       liberarFotoActual(form.fotoUri);
     }
+    await publicarComentario(reporte.id);
     return reporte;
   };
 
@@ -274,6 +325,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
       crear.reset();
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
+
+      const texto = form.comentario?.trim();
+      borradorComentario.current = texto ? { texto, idSesion: idSesionActual() } : null;
+      setErrorComentario(null);
 
       // Antes de crear, se cruza contra los reportes vigentes por si ya existe
       // uno parecido cerca (misma categoría, mismo rumbo, todavía reciente).
@@ -310,6 +365,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       crear.reset();
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
+      setErrorComentario(null);
 
       // Se registra la relación usuario-reporte.
       try {
@@ -349,6 +405,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
             });
         }
       }
+      await publicarComentario(actualizado.id);
     } catch (err) {
       console.error('[useCrearReporte] confirmarEsElMismo error:', err);
     } finally {
@@ -408,5 +465,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
     confirmarEsElMismo,
     seguirReportando,
     cancelarAvistamiento,
+    setComentario,
+    errorComentario,
+    publicandoComentario: comentar.isPending,
+    reintentarComentario,
   };
 }

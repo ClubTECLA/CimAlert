@@ -115,3 +115,5 @@ const estaCargada = () => useSessionStore.persist.hasHydrated();
 export function useEsInvitado(): boolean {
   return useSessionStore((s) => s.modo !== 'usuario');
 }
+
+export const idSesionActual = (): number => useSessionStore.getState().idSesion;
