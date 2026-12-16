@@ -132,7 +132,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
 
   const publicarComentario = async (reporteId: string): Promise<void> => {
     const borrador = borradorComentario.current;
-    if(!borrador) return;
+    if (!borrador) return;
 
     if (idSesionActual() !== borrador.idSesion) {
       borradorComentario.current = null;
@@ -141,7 +141,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
 
     try {
-      await comentar.mutateAsync({ reporteId, texto: borrador.texto});
+      await comentar.mutateAsync({ reporteId, texto: borrador.texto });
       borradorComentario.current = null;
       setErrorComentario(null);
       setForm((prev) => ({ ...prev, comentario: null }));
@@ -149,7 +149,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       console.error('[useCrearReporte] comentario error:', err);
       setErrorComentario('Tu reporte se envio, pero no se pudo publicar tu comentario.');
     }
-  }
+  };
 
   const reintentarComentario = async (): Promise<void> => {
     if (!creado || reintentandoComentario.current) return;

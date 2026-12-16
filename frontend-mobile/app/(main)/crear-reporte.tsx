@@ -10,6 +10,9 @@ import {
   Text,
   View,
   TextInput,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -221,6 +224,8 @@ export default function CrearReporte() {
             style={styles.flex}
             contentContainerStyle={styles.contenido}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
           >
             {/* Ubicación */}
             <Text style={styles.label}>Ubicación (Actual)</Text>
@@ -301,7 +306,10 @@ export default function CrearReporte() {
                 placeholder="Escribe un comentario"
                 placeholderTextColor={colors.textMuted}
                 returnKeyType="done"
+                submitBehavior="blurAndSubmit"
                 maxLength={MAX_COMENTARIO}
+                multiline
+                textAlignVertical='top'
                 style={styles.campo}
                 editable={!isSubmitting}
               />
@@ -337,6 +345,7 @@ export default function CrearReporte() {
             </Pressable>
           </View>
         </Animated.View>
+
       )}
     </View>
   );
@@ -556,20 +565,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2835,
   },
   escribir: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingLeft: 11,
-    paddingRight: 23,
-    paddingVertical: 10,
-    borderTopWidth: 1.3,
-    borderTopColor: colors.borderSubtle,
+    width: '100%',
+    marginTop: 8,
   },
   campo: {
-    flex: 1,
-    height: 48,
+    width: '100%',
+    minHeight: 100,
     paddingHorizontal: 12,
-    borderRadius: 31,
+    paddingVertical: 12,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.divider,
     fontFamily: fontFamily.regular,
@@ -578,5 +582,8 @@ const styles = StyleSheet.create({
   },
   seccionComentario: {
     marginTop: 24,
-  }
+  },
+  keyboardAvoid: {
+    flex: 1,
+  },
 });
