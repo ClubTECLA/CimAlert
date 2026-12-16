@@ -15,13 +15,26 @@
 -- 3. Índice por tag_id en reporte_tag_counts: su PK empieza por reporte_id,
 --    y al recalcular puntajes o borrar un tag se buscan los reportes que lo
 --    tienen.
+-- 4. El puntaje no puede desbordarse: el peso de un tag queda entre 1 y 1000
+--    (igual que valida el servicio), total_score pasa a BIGINT y el trigger
+--    suma en BIGINT. Con a lo más 50 tags por incidente y count INTEGER, el
+--    peor caso es 50 * 1000 * 2^31 (~1.07e14), muy por debajo del límite de
+--    BIGINT. Antes un peso grande o un recálculo podían pasar del límite de
+--    INTEGER y hacer fallar la confirmación o el PUT completo.
+ALTER TABLE public.tags
+    ADD CONSTRAINT tags_peso_rango CHECK (peso BETWEEN 1 AND 1000);
+
+ALTER TABLE public.reportes_scores
+    ALTER COLUMN total_score TYPE bigint;
+
 CREATE OR REPLACE FUNCTION public.update_tag_counts() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_reporte_id UUID;
     v_tag_id INTEGER;
-    v_peso INTEGER;
+    -- BIGINT: v_peso * v_delta y la suma con total_score se hacen en BIGINT.
+    v_peso BIGINT;
     v_delta INTEGER;
 BEGIN
     IF TG_OP = 'INSERT' THEN

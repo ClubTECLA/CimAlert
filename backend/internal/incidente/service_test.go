@@ -291,6 +291,7 @@ func TestIncidenteService_Crear_Invalido(t *testing.T) {
 		{name: "tag repetido", nuevo: Nuevo{Nombre: "bache", Tags: []NuevoTag{{Nombre: "luz"}, {Nombre: "luz"}}}},
 		{name: "tag repetido con mayúsculas", nuevo: Nuevo{Nombre: "bache", Tags: []NuevoTag{{Nombre: "luz"}, {Nombre: " Luz"}}}},
 		{name: "peso 0", nuevo: Nuevo{Nombre: "bache", Tags: []NuevoTag{{Nombre: "luz", Peso: ptr(0)}}}},
+		{name: "peso mayor a maxPeso", nuevo: Nuevo{Nombre: "bache", Tags: []NuevoTag{{Nombre: "luz", Peso: ptr(maxPeso + 1)}}}},
 		{name: "demasiados tags", nuevo: Nuevo{Nombre: "bache", Tags: muchosTags}},
 	}
 
@@ -666,6 +667,7 @@ func TestIncidenteService_Actualizar_TagsInvalidos(t *testing.T) {
 		{name: "nombre repetido sin importar mayúsculas", tags: []TagEditado{{Nombre: "Agua", Peso: 1}, {ID: ptr(1), Nombre: "agua ", Peso: 1}}},
 		{name: "peso 0", tags: []TagEditado{{Nombre: "a", Peso: 0}}},
 		{name: "peso negativo", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: -2}}},
+		{name: "peso mayor a maxPeso", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: maxPeso + 1}}},
 		{name: "id repetido", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: 1}, {ID: ptr(1), Nombre: "b", Peso: 1}}},
 		{name: "id 0", tags: []TagEditado{{ID: ptr(0), Nombre: "a", Peso: 1}}},
 		{name: "más de maxTags", tags: demasiados},

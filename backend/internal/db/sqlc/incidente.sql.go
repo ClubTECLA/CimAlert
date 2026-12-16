@@ -326,7 +326,7 @@ const recalcularScoresPorTags = `-- name: RecalcularScoresPorTags :execrows
 UPDATE reportes_scores rs
 SET total_score = s.total
 FROM (
-    SELECT rtc.reporte_id, SUM(t.peso * rtc.count)::int AS total
+    SELECT rtc.reporte_id, SUM(t.peso::bigint * rtc.count)::bigint AS total
     FROM reporte_tag_counts rtc
     JOIN tags t ON t.id = rtc.tag_id
     WHERE rtc.reporte_id IN (
@@ -344,7 +344,8 @@ WHERE rs.reporte_id = s.reporte_id
 // sin esto quitar una confirmación hecha con el peso anterior descuadraría el
 // puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
 // tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
-// confirmación sume o reste mientras tanto.
+// confirmación sume o reste mientras tanto. El producto se hace en BIGINT:
+// peso * count en INTEGER se desbordaría antes de sumar.
 func (q *Queries) RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error) {
 	result, err := q.db.Exec(ctx, recalcularScoresPorTags, tagIds)
 	if err != nil {

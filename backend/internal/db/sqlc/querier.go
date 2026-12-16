@@ -245,7 +245,8 @@ type Querier interface {
 	// sin esto quitar una confirmación hecha con el peso anterior descuadraría el
 	// puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
 	// tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
-	// confirmación sume o reste mientras tanto.
+	// confirmación sume o reste mientras tanto. El producto se hace en BIGINT:
+	// peso * count en INTEGER se desbordaría antes de sumar.
 	RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error)
 	// password_changed_at solo se escribe en dos lugares: un flujo que probó el
 	// control del buzón (recuperación) y este vínculo con Google. Como en

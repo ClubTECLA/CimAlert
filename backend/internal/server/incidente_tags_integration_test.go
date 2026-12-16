@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // actualizarIncidente manda el PUT del incidente con sus mismos datos y los
@@ -50,10 +52,10 @@ func pesosDeTags(tags []httpapi.TagCatalogo) map[string]int {
 }
 
 // puntaje devuelve el total_score del reporte (0 si no tiene fila).
-func puntaje(t *testing.T, reporteID uuid.UUID) int {
+func puntaje(t *testing.T, reporteID uuid.UUID) int64 {
 	t.Helper()
 
-	var n int
+	var n int64
 	err := testPool(t).QueryRow(t.Context(),
 		`SELECT COALESCE((SELECT total_score FROM reportes_scores WHERE reporte_id = $1), 0)`, reporteID).Scan(&n)
 	if err != nil {
@@ -370,6 +372,7 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		{name: "id repetido", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1}, {"id": ids["a"], "nombre": "c", "peso": 1}}, want: http.StatusBadRequest},
 		{name: "peso 0", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 0}}, want: http.StatusBadRequest},
 		{name: "sin peso", tags: []map[string]any{{"id": ids["a"], "nombre": "a"}}, want: http.StatusBadRequest},
+		{name: "peso 1001", tags: []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1001}}, want: http.StatusBadRequest},
 	}
 	for _, tt := range errores {
 		t.Run(tt.name, func(t *testing.T) {
@@ -390,6 +393,55 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		ciudadano.login()
 		ciudadano.actualizarIncidente(http.StatusForbidden, inc, []map[string]any{})
 	})
+}
+
+// TestPuntajeSinDesbordamiento prueba la parte 4 de la migración 007: un
+// puntaje por encima del máximo de INTEGER se guarda bien al recalcular por
+// un cambio de peso y al sumar una confirmación, y la base rechaza un peso
+// fuera de 1..1000 aunque no pase por la API.
+func TestPuntajeSinDesbordamiento(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+		{"nombre": "x", "peso": 1}, {"nombre": "y", "peso": 1},
+	}})
+	ids := idsDeTags(inc.Tags)
+
+	uno := newTestClient(t)
+	uno.login()
+	reporte := uno.reporteCon(inc.Id)
+	uno.confirmar(reporte, ids["x"])
+
+	// Tantas confirmaciones como no se pueden crear en un test: se ajusta el
+	// conteo a mano. 3 000 000 × 1000 = 3e9 > 2^31-1.
+	const conteo = 3_000_000
+	pool := testPool(t)
+	if _, err := pool.Exec(t.Context(),
+		`UPDATE reporte_tag_counts SET count = $1 WHERE reporte_id = $2 AND tag_id = $3`,
+		conteo, reporte, ids["x"]); err != nil {
+		t.Fatalf("ajustando conteo: %v", err)
+	}
+
+	admin.actualizarIncidente(http.StatusOK, inc, []map[string]any{
+		{"id": ids["x"], "nombre": "x", "peso": 1000}, {"id": ids["y"], "nombre": "y", "peso": 1000},
+	})
+	if got, want := puntaje(t, reporte), int64(conteo)*1000; got != want {
+		t.Fatalf("puntaje tras recalcular = %d, quería %d", got, want)
+	}
+
+	// La confirmación pasa por el trigger, que también suma en BIGINT.
+	uno.confirmar(reporte, ids["x"], ids["y"])
+	if got, want := puntaje(t, reporte), int64(conteo)*1000+1000; got != want {
+		t.Fatalf("puntaje tras confirmar = %d, quería %d", got, want)
+	}
+
+	for _, peso := range []int{0, 1001} {
+		_, err := pool.Exec(t.Context(), `UPDATE tags SET peso = $1 WHERE id = $2`, peso, ids["x"])
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "tags_peso_rango" {
+			t.Errorf("peso %d directo en la base: err = %v, quería violación del CHECK", peso, err)
+		}
+	}
 }
 
 // TestTriggerTagBorradoDirecto prueba la migración 007: borrar un tag

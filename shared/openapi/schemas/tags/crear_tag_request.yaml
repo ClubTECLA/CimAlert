@@ -11,6 +11,7 @@ properties:
   peso:
     type: integer
     minimum: 1
+    maximum: 1000
     default: 1
     description: Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
     example: 2

@@ -282,7 +282,7 @@ type ReporteTagCount struct {
 
 type ReportesScore struct {
 	ReporteID  uuid.UUID `json:"reporte_id"`
-	TotalScore int       `json:"total_score"`
+	TotalScore int64     `json:"total_score"`
 }
 
 type Role struct {

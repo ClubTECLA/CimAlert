@@ -55,6 +55,13 @@ const (
 	maxTags            = 50
 )
 
+// maxPeso acota el peso de un tag (también lo exige el CHECK tags_peso_rango).
+// Con a lo más maxTags tags por reporte, el puntaje más alto posible es
+// maxTags * maxPeso * count, y count es INTEGER: unos 1.07e14, que cabe de
+// sobra en reportes_scores.total_score (BIGINT), así que ni las
+// confirmaciones ni el recálculo al cambiar un peso pueden desbordarlo.
+const maxPeso = 1000
+
 var colorHex = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 // Crear da de alta un tipo de incidente junto con los tags de su catálogo.
@@ -145,8 +152,8 @@ func validarTags(nuevos []NuevoTag) ([]sqlc.CreateTagParams, error) {
 
 		peso := pesoPorDefecto
 		if t.Peso != nil {
-			if *t.Peso < 1 || *t.Peso > math.MaxInt32 {
-				return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, math.MaxInt32)
+			if *t.Peso < 1 || *t.Peso > maxPeso {
+				return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, maxPeso)
 			}
 			peso = *t.Peso
 		}
@@ -376,8 +383,8 @@ func validarTagsEditados(pedidos []TagEditado) ([]TagEditado, error) {
 		}
 		nombres[clave] = true
 
-		if t.Peso < 1 || t.Peso > math.MaxInt32 {
-			return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, math.MaxInt32)
+		if t.Peso < 1 || t.Peso > maxPeso {
+			return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, maxPeso)
 		}
 
 		if t.ID != nil {

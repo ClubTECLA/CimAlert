@@ -21,6 +21,7 @@ properties:
   peso:
     type: integer
     minimum: 1
+    maximum: 1000
     description: >-
       Cuánto suma al puntaje del reporte cada usuario que confirma este tag.
       Si cambia, se recalcula el puntaje de los reportes que ya lo tienen.
