@@ -498,7 +498,7 @@ export interface paths {
         get: operations["obtenerIncidente"];
         /**
          * Actualizar un tipo de incidente
-         * @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo.
+         * @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo. Si se manda `tags`, es el catálogo completo tal como debe quedar: los que traen id se editan, los que no traen id se crean y los que ya existían y no vienen se eliminan. Al eliminar un tag, los reportes que lo tenían se quedan sin él (y su puntaje baja); al cambiar el peso de un tag, se recalcula el puntaje de los reportes que lo tienen. Sin `tags`, el catálogo no se toca.
          */
         put: operations["actualizarIncidente"];
         post?: never;
@@ -863,6 +863,7 @@ export interface components {
         Tag: components["schemas"]["tag"];
         TagCatalogo: components["schemas"]["tag_catalogo"];
         CrearTagRequest: components["schemas"]["crear_tag_request"];
+        EditarTagRequest: components["schemas"]["editar_tag_request"];
         Location: components["schemas"]["location"];
         CrearReporteRequest: components["schemas"]["crear_reporte_request"];
         ErrorResponse: components["schemas"]["error_response"];
@@ -1403,7 +1404,25 @@ export interface components {
             /** @description Tags del catálogo del incidente. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["crear_tag_request"][];
         };
-        /** @description Configuración completa del tipo de incidente; reemplaza la anterior (las etiquetas no se tocan). */
+        /** @description Tag del catálogo tal como debe quedar al actualizar un tipo de incidente. Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo. */
+        editar_tag_request: {
+            /**
+             * @description ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea.
+             * @example 12
+             */
+            id?: number;
+            /**
+             * @description Nombre del tag; no se puede repetir en el mismo tipo de incidente (sin importar mayúsculas).
+             * @example Profundo
+             */
+            nombre: string;
+            /**
+             * @description Cuánto suma al puntaje del reporte cada usuario que confirma este tag. Si cambia, se recalcula el puntaje de los reportes que ya lo tienen.
+             * @example 2
+             */
+            peso: number;
+        };
+        /** @description Configuración completa del tipo de incidente; reemplaza la anterior. Las etiquetas solo cambian si se manda tags. */
         actualizar_incidente_request: {
             /** @description Identificador del tipo (slug); no puede ser el de otro tipo. */
             nombre: string;
@@ -1423,6 +1442,8 @@ export interface components {
             color: string;
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
+            /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea, y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). */
+            tags?: components["schemas"]["editar_tag_request"][];
         };
         /** @description Un usuario del sistema. */
         usuario_resumen: {
@@ -3659,7 +3680,7 @@ export interface operations {
                     "application/json": components["schemas"]["incidente"];
                 };
             };
-            /** @description Datos inválidos (p. ej. color mal formado) */
+            /** @description Datos inválidos (p. ej. color mal formado, tags repetidos en la petición o un id de tag que no es de este incidente) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3695,7 +3716,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description Ya existe otro incidente con ese nombre */
+            /** @description Ya existe otro incidente con ese nombre, o el incidente ya tiene un tag con ese nombre */
             409: {
                 headers: {
                     [name: string]: unknown;
