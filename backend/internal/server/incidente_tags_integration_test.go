@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/google/uuid"
 )
@@ -463,5 +464,67 @@ func TestAgregarTags_LimiteDelCatalogo(t *testing.T) {
 	got := decode[httpapi.Incidente](t, admin.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/incidentes/%d", inc.Id), nil))
 	if len(got.Tags) != 50 {
 		t.Errorf("tags del incidente = %d, quería 50", len(got.Tags))
+	}
+}
+
+// TestBorrarCuenta_EsperaEdicionDelCatalogo: si un admin está cambiando el
+// peso de un tag cuando un usuario que lo confirmó borra su cuenta, el
+// borrado espera a la edición y descuenta el peso nuevo. Sin esperar,
+// restaría el peso anterior sobre el puntaje ya recalculado.
+func TestBorrarCuenta_EsperaEdicionDelCatalogo(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "a", "peso": 1}}})
+	tagID := inc.Tags[0].Id
+
+	uno := newTestClient(t)
+	uno.login()
+	dos := newTestClient(t)
+	dos.login()
+	reporte := uno.reporteCon(inc.Id)
+	uno.confirmar(reporte, tagID)
+	dos.confirmar(reporte, tagID)
+	if p := puntaje(t, reporte); p != 2 {
+		t.Fatalf("puntaje antes = %d, quería 2", p)
+	}
+
+	// Lo mismo que hace el PUT del incidente al subir el peso a 5, sin hacer
+	// commit aún: bloquear los tags, cambiar el peso y recalcular.
+	tx, err := testPool(t).Begin(t.Context())
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+	defer tx.Rollback(t.Context())
+	q := sqlc.New(tx)
+	if _, err := q.ListTagsByIncidenteIdForUpdate(t.Context(), inc.Id); err != nil {
+		t.Fatalf("bloqueando tags: %v", err)
+	}
+	if _, err := q.UpdateTag(t.Context(), sqlc.UpdateTagParams{ID: tagID, IncidenteID: inc.Id, Nombre: "a", Peso: 5}); err != nil {
+		t.Fatalf("cambiando peso: %v", err)
+	}
+	if _, err := q.RecalcularScoresPorTags(t.Context(), []int{tagID}); err != nil {
+		t.Fatalf("recalculando: %v", err)
+	}
+
+	hecho := make(chan int, 1)
+	go func() { hecho <- dos.do(http.MethodDelete, "/v1/auth/me", nil).Code }()
+
+	select {
+	case code := <-hecho:
+		t.Fatalf("el borrado de cuenta terminó (%d) sin esperar la edición del catálogo", code)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if code := <-hecho; code != http.StatusNoContent {
+		t.Fatalf("DELETE /auth/me = %d, quería 204", code)
+	}
+
+	if c := uno.conteosReporte(reporte); !maps.Equal(c, map[string]int{"a": 1}) {
+		t.Errorf("tags del reporte = %v, quería map[a:1]", c)
+	}
+	if p := puntaje(t, reporte); p != 5 {
+		t.Errorf("puntaje = %d, quería 5 (la confirmación que queda × peso 5)", p)
 	}
 }

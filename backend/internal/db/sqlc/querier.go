@@ -219,6 +219,13 @@ type Querier interface {
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.
 	LockCambioRol(ctx context.Context) error
+	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
+	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
+	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
+	// catálogo (ListTagsByIncidenteIdForUpdate): si un admin está cambiando el
+	// peso o eliminando uno de esos tags, se espera a que termine, y el trigger
+	// descuenta del puntaje con el peso vigente.
+	LockTagsConfirmadosPorUsuario(ctx context.Context, addedBy uuid.UUID) error
 	// Bloquea (compartido) los tags del catálogo del incidente hasta el fin de la
 	// transacción, en orden de id. Editar el catálogo los bloquea en exclusiva
 	// (ListTagsByIncidenteIdForUpdate): así una confirmación no se cruza con un
