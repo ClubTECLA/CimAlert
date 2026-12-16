@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  TextInput,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +42,8 @@ const pares = <T,>(items: T[]): T[][] => {
   return filas;
 };
 
+const MAX_COMENTARIO = 500;
+
 /** Presenta el formulario de reporte (categoría única) y los pasos de duplicado y confirmación del reporte. */
 export default function CrearReporte() {
   const insets = useSafeAreaInsets();
@@ -67,6 +70,7 @@ export default function CrearReporte() {
     confirmarEsElMismo,
     seguirReportando,
     cancelarAvistamiento,
+    setComentario,
   } = useCrearReporte();
   const setTarget = useMapaTargetStore((s) => s.setTarget);
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
@@ -282,6 +286,20 @@ export default function CrearReporte() {
                 ))}
               </View>
             )}
+            {/* Comentarios */}
+            <Text style={[styles.label, styles.seccionComentario]}>Comentario (opcional)</Text>
+            <View style={styles.escribir}>
+              <TextInput
+                value={form.comentario ?? ''}
+                onChangeText={setComentario}
+                placeholder="Escribe un comentario"
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="done"
+                maxLength={MAX_COMENTARIO}
+                style={styles.campo}
+                editable={!isSubmitting}
+              />
+            </View>
           </ScrollView>
 
           <View style={[styles.pie, { paddingBottom: Math.max(insets.bottom, 0) + 12 }]}>
@@ -531,4 +549,28 @@ const styles = StyleSheet.create({
     fontSize: 14.08,
     letterSpacing: 0.2835,
   },
+  escribir: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingLeft: 11,
+    paddingRight: 23,
+    paddingVertical: 10,
+    borderTopWidth: 1.3,
+    borderTopColor: colors.borderSubtle,
+  },
+  campo: {
+    flex: 1,
+    height: 48,
+    paddingHorizontal: 12,
+    borderRadius: 31,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  seccionComentario: {
+    marginTop: 24,
+  }
 });

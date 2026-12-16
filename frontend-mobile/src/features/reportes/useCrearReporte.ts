@@ -7,7 +7,7 @@ import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto } from './hooks';
+import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
 import { mapearDetalle } from './mappers';
 
@@ -21,6 +21,7 @@ interface FormState {
   lat: number | null;
   lng: number | null;
   direccion: string | null;
+  comentario: string | null;
   /** Foto ya reducida (JPEG < 2 MB) lista para subir tras crear el reporte; `null` si no se eligió. */
   fotoUri: string | null;
 }
@@ -68,6 +69,8 @@ export interface UseCrearReporteReturn {
   seguirReportando: () => Promise<void>;
   /** Cierra "¿Es el mismo incidente?" y vuelve al formulario con lo ya llenado, sin enviar nada. */
   cancelarAvistamiento: () => void;
+  setComentario: (texto: string) => void;
+  errorComentario: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +83,7 @@ const INITIAL_FORM: FormState = {
   lat: null,
   lng: null,
   direccion: null,
+  comentario: null,
   fotoUri: null,
 };
 
@@ -102,6 +106,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const [sinPermisoCamara, setSinPermisoCamara] = useState(false);
   const [errorFoto, setErrorFoto] = useState<ErrorFoto | null>(null);
   const crear = useCrearReporteMutation();
+  const comentar = useComentar();
   const confirmarDuplicado = useConfirmarDuplicado();
   const confirmarAvistamiento = useConfirmarAvistamiento();
   const subirFoto = useSubirFoto();
@@ -110,6 +115,24 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const eligiendoFoto = useRef(false);
   const reintentando = useRef(false);
   const fotoUriActual = useRef<string | null>(null);
+
+  const [errorComentario, setErrorComentario] = useState<string | null>(null);
+
+  const setComentario = (texto: string): void => {
+    setForm((prev) => ({ ...prev, comentario: texto }));
+  };
+
+  const publicarComentario = async (reporteId: string): Promise<void> => {
+    const texto = form.comentario?.trim();
+    if (!texto) return;
+    try {
+      await comentar.mutateAsync({ reporteId, texto});
+      setErrorComentario(null);
+    } catch (err) {
+      console.error('[useCrearReporte] comentario error:', err);
+      setErrorComentario('Tu reporte se envio, pero no se pudo publicar tu comentario.');
+    }
+  }
 
   const liberarFotoActual = (uri: string | null) => {
     if (!uri) return;
@@ -253,6 +276,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     if (!falloFoto) {
       liberarFotoActual(form.fotoUri);
     }
+    await publicarComentario(reporte.id);
     return reporte;
   };
 
@@ -349,6 +373,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
             });
         }
       }
+      await publicarComentario(actualizado.id);
     } catch (err) {
       console.error('[useCrearReporte] confirmarEsElMismo error:', err);
     } finally {
@@ -382,7 +407,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   return {
     form,
     errors,
-    isSubmitting: buscandoDuplicado || crear.isPending || confirmarDuplicado.isPending || confirmarAvistamiento.isPending || preparandoFoto,
+    isSubmitting: buscandoDuplicado || crear.isPending || confirmarDuplicado.isPending || confirmarAvistamiento.isPending || preparandoFoto || comentar.isPending,
     submitError: crear.isError
       ? mensajeDeError(crear.error, 'No se pudo enviar el reporte. Intenta de nuevo.')
       : confirmarDuplicado.isError
@@ -408,5 +433,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     confirmarEsElMismo,
     seguirReportando,
     cancelarAvistamiento,
+    setComentario,
+    errorComentario
   };
 }

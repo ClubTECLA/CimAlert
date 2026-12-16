@@ -82,10 +82,11 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
   const [categoriaPrincipal, ...categoriasExtra] = reporte.categorias;
   const catalogo = useCategorias();
   const colorDe = (slug: string) => resolverCategoria(slug, catalogo).color;
+  const colorCategoria = colorDe(categoriaPrincipal);
   const comentariosQuery = useComentarios(reporte.id);
   const comentarios = comentariosVisibles(comentariosQuery.data ?? [], miId);
   const estadoHilo = estadoDeQuery(comentariosQuery, () => comentarios.length === 0);
-  const comentar = useComentar(reporte.id);
+  /* const comentar = useComentar(reporte.id); */
   const enLinea = useEnLinea();
   const [texto, setTexto] = useState('');
   const revision = useRef(0);
@@ -119,7 +120,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
     };
   }, []);
 
-  const puedeEnviar = texto.trim().length > 0 && !comentar.isPending;
+  /* const puedeEnviar = texto.trim().length > 0 && !comentar.isPending; */
 
   const cambiarTexto = (t: string) => {
     revision.current += 1;
@@ -127,7 +128,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
   }
 
   /** Publica el texto válido y, al completarse, limpia el campo y desplaza el hilo al final. */
-  const enviar = () => {
+/*   const enviar = () => {
     if (!puedeEnviar) return;
 
     const revisionEnviada = revision.current;
@@ -140,7 +141,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         }
       },
     });
-  };
+  }; */
 
   return (
     <View style={[styles.tarjeta, { top, bottom: teclado > 0 ? teclado + insets.bottom + 8 : bottom }]}>
@@ -228,7 +229,7 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
             </View>
           )} */}
           {/** Este bloque de código es el mismo que arriba, cuando se implementen comentarios quitar este y descomentar el de arriba */}
-            <View style={[StyleSheet.absoluteFill, styles.fotoVacia]}>
+            <View style={[StyleSheet.absoluteFill, styles.fotoVacia, { backgroundColor: colorCategoria }]}>
               {teclado === 0 && (
                 <Animated.View style={{ opacity: opacidadBadge }}>
                   <CategoriaBadge categoria={categoriaPrincipal} color={colorDe(categoriaPrincipal)} size={64} glyphScale={1.2} />
