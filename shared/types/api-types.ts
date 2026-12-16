@@ -519,7 +519,7 @@ export interface paths {
         put?: never;
         /**
          * Agregar etiquetas a un tipo de incidente
-         * @description Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo.
+         * @description Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo. Un tipo de incidente puede tener como máximo 50 etiquetas.
          */
         post: operations["agregarTags"];
         delete?: never;
@@ -1404,10 +1404,10 @@ export interface components {
             /** @description Tags del catálogo del incidente. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["crear_tag_request"][];
         };
-        /** @description Tag del catálogo tal como debe quedar al actualizar un tipo de incidente. Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo. */
+        /** @description Tag del catálogo tal como debe quedar al actualizar un tipo de incidente. Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo, salvo que ya exista un tag con ese nombre (sin importar mayúsculas) que no venga por id en la misma petición: entonces es ese tag. Así reintentar la petición no elimina el tag que creó. */
         editar_tag_request: {
             /**
-             * @description ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea.
+             * @description ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea (o se toma el existente con el mismo nombre).
              * @example 12
              */
             id?: number;
@@ -1442,7 +1442,7 @@ export interface components {
             color: string;
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
-            /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea, y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). */
+            /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se toma ese), y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["editar_tag_request"][];
         };
         /** @description Un usuario del sistema. */
@@ -3761,7 +3761,7 @@ export interface operations {
                     "application/json": components["schemas"]["tag_catalogo"][];
                 };
             };
-            /** @description Datos inválidos (p. ej. tags repetidos en la petición) */
+            /** @description Datos inválidos (p. ej. tags repetidos en la petición, o el catálogo pasaría de 50 tags) */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -35,9 +36,10 @@ type fakeIncidenteStore struct {
 	tagsByIdsCalls int
 	tagsByIdCalls  int
 
-	lastUpdateArg UpdateTxParams
-	updateCalled  bool
-	updateErr     error
+	lastUpdateArg     UpdateTxParams
+	updateCalled      bool
+	updateErr         error
+	reportesAfectados []uuid.UUID
 }
 
 func (f *fakeIncidenteStore) CreateIncidenteConTags(_ context.Context, arg CreateTxParams) (Detalle, error) {
@@ -117,17 +119,17 @@ func (f *fakeIncidenteStore) ListTagsByIncidenteIds(_ context.Context, ids []int
 	return out, nil
 }
 
-func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxParams) (Detalle, error) {
+func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxParams) (Detalle, []uuid.UUID, error) {
 	f.updateCalled = true
 	f.lastUpdateArg = arg
 	if f.updateErr != nil {
-		return Detalle{}, f.updateErr
+		return Detalle{}, nil, f.updateErr
 	}
 
 	p := arg.Incidente
 	i, ok := f.incidentes[p.ID]
 	if !ok {
-		return Detalle{}, pgx.ErrNoRows
+		return Detalle{}, nil, pgx.ErrNoRows
 	}
 	i.Nombre = p.Nombre
 	i.Etiqueta = p.Etiqueta
@@ -147,7 +149,7 @@ func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxPara
 		}
 		plan, err := planearTags(existentes, *arg.Tags)
 		if err != nil {
-			return Detalle{}, err
+			return Detalle{}, nil, err
 		}
 		f.tags = slices.DeleteFunc(f.tags, func(t sqlc.Tag) bool {
 			return slices.ContainsFunc(plan.Borrar, func(b sqlc.Tag) bool { return b.ID == t.ID })
@@ -170,7 +172,7 @@ func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxPara
 			tags = append(tags, t)
 		}
 	}
-	return Detalle{Incidente: i, Tags: tags}, nil
+	return Detalle{Incidente: i, Tags: tags}, f.reportesAfectados, nil
 }
 
 func (f *fakeIncidenteStore) agregarIncidente(id int, nombre string, activo bool) {
@@ -191,7 +193,7 @@ func (f *fakeIncidenteStore) agregarTag(incidenteID int, nombre string, peso int
 
 func TestIncidenteService_Crear_ValoresPorDefecto(t *testing.T) {
 	store := &fakeIncidenteStore{}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	actorID := uuid.New()
 	d, err := svc.Crear(context.Background(), Nuevo{
@@ -224,7 +226,7 @@ func TestIncidenteService_Crear_ValoresPorDefecto(t *testing.T) {
 
 func TestIncidenteService_Crear_ValoresExplicitos(t *testing.T) {
 	store := &fakeIncidenteStore{}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Crear(context.Background(), Nuevo{
 		Nombre:       "bache",
@@ -252,7 +254,7 @@ func TestIncidenteService_Crear_ValoresExplicitos(t *testing.T) {
 
 func TestIncidenteService_Crear_SinTags(t *testing.T) {
 	store := &fakeIncidenteStore{}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	d, err := svc.Crear(context.Background(), Nuevo{Nombre: "bache"}, uuid.New())
 	if err != nil {
@@ -295,7 +297,7 @@ func TestIncidenteService_Crear_Invalido(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeIncidenteStore{}
-			svc := NewService(store)
+			svc := NewService(store, nil)
 
 			_, err := svc.Crear(context.Background(), tt.nuevo, uuid.New())
 			if !errors.Is(err, ErrInvalido) {
@@ -310,7 +312,7 @@ func TestIncidenteService_Crear_Invalido(t *testing.T) {
 
 func TestIncidenteService_Crear_NombreRepetido(t *testing.T) {
 	store := &fakeIncidenteStore{createErr: &pgconn.PgError{Code: "23505", ConstraintName: "incidentes_nombre_key"}}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Crear(context.Background(), Nuevo{Nombre: "luz"}, uuid.New())
 	if !errors.Is(err, ErrNameTaken) {
@@ -321,7 +323,7 @@ func TestIncidenteService_Crear_NombreRepetido(t *testing.T) {
 func TestIncidenteService_Crear_ErrorDelStore(t *testing.T) {
 	errDB := errors.New("conexión perdida")
 	store := &fakeIncidenteStore{createErr: errDB}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Crear(context.Background(), Nuevo{Nombre: "bache"}, uuid.New())
 	if !errors.Is(err, errDB) {
@@ -338,7 +340,7 @@ func TestIncidenteService_Listar(t *testing.T) {
 	store.agregarTag(2, "caido", 2)
 	store.agregarTag(1, "con agua", 1)
 	store.agregarTag(3, "viejo", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	ds, err := svc.Listar(context.Background(), false)
 	if err != nil {
@@ -368,7 +370,7 @@ func TestIncidenteService_Listar(t *testing.T) {
 
 func TestIncidenteService_Listar_Vacio(t *testing.T) {
 	store := &fakeIncidenteStore{}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	ds, err := svc.Listar(context.Background(), false)
 	if err != nil {
@@ -387,7 +389,7 @@ func TestIncidenteService_Obtener(t *testing.T) {
 	store.agregarIncidente(1, "socavon", false)
 	store.agregarTag(1, "profundo", 1)
 	store.agregarTag(2, "de otro", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	d, err := svc.Obtener(context.Background(), 1)
 	if err != nil {
@@ -406,7 +408,7 @@ func TestIncidenteService_AgregarTags(t *testing.T) {
 	store := &fakeIncidenteStore{}
 	store.agregarIncidente(1, "socavon", true)
 	store.agregarTag(1, "profundo", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	actorID := uuid.New()
 	tags, err := svc.AgregarTags(context.Background(), 1, actorID, []NuevoTag{{Nombre: " ancho "}, {Nombre: "con agua", Peso: ptr(4)}})
@@ -456,7 +458,7 @@ func TestIncidenteService_AgregarTags_Errores(t *testing.T) {
 			store := &fakeIncidenteStore{createTagsErr: tt.createErr}
 			store.agregarIncidente(1, "socavon", true)
 			store.agregarTag(1, "profundo", 1)
-			svc := NewService(store)
+			svc := NewService(store, nil)
 
 			_, err := svc.AgregarTags(context.Background(), tt.incidenteID, uuid.New(), tt.nuevos)
 			if !errors.Is(err, tt.want) {
@@ -473,7 +475,7 @@ func TestIncidenteService_Actualizar_Exito(t *testing.T) {
 	store := &fakeIncidenteStore{}
 	store.agregarIncidente(1, "socavon", true)
 	store.agregarTag(1, "profundo", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	actorID := uuid.New()
 	d, err := svc.Actualizar(context.Background(), 1, Actualizar{
@@ -528,7 +530,7 @@ func TestIncidenteService_Actualizar_Invalido(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeIncidenteStore{}
 			store.agregarIncidente(1, "socavon", true)
-			svc := NewService(store)
+			svc := NewService(store, nil)
 
 			_, err := svc.Actualizar(context.Background(), 1, tt.actual, uuid.New())
 			if !errors.Is(err, ErrInvalido) {
@@ -543,7 +545,7 @@ func TestIncidenteService_Actualizar_Invalido(t *testing.T) {
 
 func TestIncidenteService_Actualizar_NotFound(t *testing.T) {
 	store := &fakeIncidenteStore{updateErr: pgx.ErrNoRows}
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Actualizar(context.Background(), 99, Actualizar{
 		Nombre: "bache", Etiqueta: "x", Color: "#000000", EstaActivo: true,
@@ -556,7 +558,7 @@ func TestIncidenteService_Actualizar_NotFound(t *testing.T) {
 func TestIncidenteService_Actualizar_NombreRepetido(t *testing.T) {
 	store := &fakeIncidenteStore{updateErr: &pgconn.PgError{Code: "23505", ConstraintName: "incidentes_nombre_key"}}
 	store.agregarIncidente(1, "socavon", true)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Actualizar(context.Background(), 1, Actualizar{
 		Nombre: "luz", Etiqueta: "x", Color: "#000000", EstaActivo: true,
@@ -586,7 +588,7 @@ func TestIncidenteService_Actualizar_SinTagsNoLosToca(t *testing.T) {
 	store := &fakeIncidenteStore{}
 	store.agregarIncidente(1, "socavon", true)
 	store.agregarTag(1, "profundo", 2)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	d, err := svc.Actualizar(context.Background(), 1, Actualizar{
 		Nombre: "socavon", Etiqueta: "Socavón", Color: "#000000", EstaActivo: true,
@@ -609,7 +611,7 @@ func TestIncidenteService_Actualizar_Tags(t *testing.T) {
 	store.agregarTag(1, "Nivel subiendo", 2) // 2: cambia de peso
 	store.agregarTag(1, "calle", 1)          // 3: se renombra
 	store.agregarTag(1, "Sin cambios", 1)    // 4: igual
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	d, err := svc.Actualizar(context.Background(), 1, actualizarConTags(
 		TagEditado{ID: ptr(2), Nombre: "Nivel subiendo", Peso: 5},
@@ -638,7 +640,7 @@ func TestIncidenteService_Actualizar_ListaVaciaEliminaTodos(t *testing.T) {
 	store.agregarIncidente(1, "inundacion", true)
 	store.agregarTag(1, "a", 1)
 	store.agregarTag(1, "b", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	d, err := svc.Actualizar(context.Background(), 1, actualizarConTags(), uuid.New())
 	if err != nil {
@@ -674,7 +676,7 @@ func TestIncidenteService_Actualizar_TagsInvalidos(t *testing.T) {
 			store := &fakeIncidenteStore{}
 			store.agregarIncidente(1, "socavon", true)
 			store.agregarTag(1, "a", 1)
-			svc := NewService(store)
+			svc := NewService(store, nil)
 
 			_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(tt.tags...), uuid.New())
 			if !errors.Is(err, ErrInvalido) {
@@ -693,7 +695,7 @@ func TestIncidenteService_Actualizar_TagDeOtroIncidente(t *testing.T) {
 	store.agregarIncidente(2, "luz", true)
 	store.agregarTag(1, "profundo", 1)
 	ajeno := store.agregarTag(2, "poste", 1)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(
 		TagEditado{ID: ptr(ajeno.ID), Nombre: "poste", Peso: 1},
@@ -711,11 +713,69 @@ func TestIncidenteService_Actualizar_TagDeOtroIncidente(t *testing.T) {
 func TestIncidenteService_Actualizar_TagRepetidoEnLaBase(t *testing.T) {
 	store := &fakeIncidenteStore{updateErr: &pgconn.PgError{Code: "23505", ConstraintName: "tags_incidente_id_nombre_key"}}
 	store.agregarIncidente(1, "socavon", true)
-	svc := NewService(store)
+	svc := NewService(store, nil)
 
 	_, err := svc.Actualizar(context.Background(), 1, actualizarConTags(TagEditado{Nombre: "nuevo", Peso: 1}), uuid.New())
 	if !errors.Is(err, ErrTagNameTaken) {
 		t.Fatalf("Actualizar() error = %v, want %v", err, ErrTagNameTaken)
+	}
+}
+
+// publicadorFalso guarda los eventos publicados.
+type publicadorFalso struct{ eventos []realtime.Evento }
+
+func (p *publicadorFalso) Publicar(evt realtime.Evento) { p.eventos = append(p.eventos, evt) }
+
+func TestIncidenteService_Actualizar_PublicaReportesAfectados(t *testing.T) {
+	r1, r2 := uuid.New(), uuid.New()
+	store := &fakeIncidenteStore{reportesAfectados: []uuid.UUID{r1, r2}}
+	store.agregarIncidente(1, "socavon", true)
+	store.agregarTag(1, "a", 1)
+	pub := &publicadorFalso{}
+	svc := NewService(store, pub)
+
+	if _, err := svc.Actualizar(context.Background(), 1, actualizarConTags(), uuid.New()); err != nil {
+		t.Fatalf("Actualizar() error = %v", err)
+	}
+	var got []string
+	for _, e := range pub.eventos {
+		if e.Tipo != realtime.EventoReporteActualizado {
+			t.Fatalf("evento = %+v, want tipo %s", e, realtime.EventoReporteActualizado)
+		}
+		got = append(got, e.ReporteID)
+	}
+	if want := []string{r1.String(), r2.String()}; !slices.Equal(got, want) {
+		t.Fatalf("eventos publicados = %v, want %v", got, want)
+	}
+
+	// Si falla, no se publica nada.
+	pub.eventos = nil
+	store.updateErr = pgx.ErrNoRows
+	if _, err := svc.Actualizar(context.Background(), 1, actualizarConTags(), uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Actualizar() error = %v, want %v", err, ErrNotFound)
+	}
+	if len(pub.eventos) != 0 {
+		t.Fatalf("eventos tras el error = %v, want ninguno", pub.eventos)
+	}
+}
+
+func TestIncidenteService_AgregarTags_LimiteDelCatalogo(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "socavon", true)
+	for i := range maxTags - 1 {
+		store.agregarTag(1, fmt.Sprintf("tag %d", i), 1)
+	}
+	svc := NewService(store, nil)
+
+	_, err := svc.AgregarTags(context.Background(), 1, uuid.New(), []NuevoTag{{Nombre: "x"}, {Nombre: "y"}})
+	if !errors.Is(err, ErrInvalido) {
+		t.Fatalf("AgregarTags() error = %v, want %v", err, ErrInvalido)
+	}
+	if store.tagsCalled {
+		t.Fatal("AgregarTags() llamó a CreateTags pasando el límite")
+	}
+	if _, err := svc.AgregarTags(context.Background(), 1, uuid.New(), []NuevoTag{{Nombre: "x"}}); err != nil {
+		t.Fatalf("AgregarTags() hasta el límite: error = %v", err)
 	}
 }
 
@@ -757,10 +817,17 @@ func TestPlanearTags(t *testing.T) {
 			wantModificar: []string{"1:b:1", "2:a:2"},
 		},
 		{
-			name:       "borrar uno y crear otro con su nombre",
-			pedidos:    []TagEditado{{ID: ptr(2), Nombre: "b", Peso: 2}, {Nombre: "a", Peso: 5}},
-			wantCrear:  []string{"a:5"},
-			wantBorrar: []int{1},
+			// Reintentar un PUT ya aplicado: el tag que creó no se borra.
+			name:          "sin id con el nombre de uno existente: es ese tag",
+			pedidos:       []TagEditado{{ID: ptr(2), Nombre: "b", Peso: 2}, {Nombre: "A", Peso: 5}},
+			wantModificar: []string{"1:A:5"},
+		},
+		{
+			name:          "sin id con el nombre de uno que se renombra: es nuevo",
+			pedidos:       []TagEditado{{ID: ptr(1), Nombre: "b", Peso: 1}, {Nombre: "a", Peso: 1}},
+			wantCrear:     []string{"a:1"},
+			wantModificar: []string{"1:b:1"},
+			wantBorrar:    []int{2},
 		},
 	}
 

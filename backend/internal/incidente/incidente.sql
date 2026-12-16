@@ -45,6 +45,24 @@ SELECT * FROM tags
 WHERE incidente_id = ANY(sqlc.arg(incidente_ids)::int[])
 ORDER BY incidente_id, id;
 
+-- Los tags del incidente, bloqueados hasta el fin de la transacción y en
+-- orden de id. Las confirmaciones de tags en reportes toman un FOR SHARE
+-- sobre los mismos tags (LockTagsIncidenteCompartido), así que mientras se
+-- edita el catálogo ninguna confirmación de esos tags entra a medias: la que
+-- llegó antes ya está confirmada y se ve, y la que llega después espera y ve
+-- el catálogo nuevo (pesos nuevos, tags eliminados).
+-- name: ListTagsByIncidenteIdForUpdate :many
+SELECT * FROM tags
+WHERE incidente_id = $1
+ORDER BY id
+FOR UPDATE;
+
+-- Los reportes que tienen confirmado alguno de los tags, para avisar por
+-- SSE que cambiaron.
+-- name: ListReportesByTagIds :many
+SELECT DISTINCT reporte_id FROM reporte_tag_counts
+WHERE tag_id = ANY(sqlc.arg(tag_ids)::int[]);
+
 -- El incidente_id en el WHERE evita editar un tag de otro incidente aunque
 -- el servicio ya lo haya comprobado.
 -- name: UpdateTag :one
@@ -72,7 +90,9 @@ AND id = ANY(sqlc.arg(tag_ids)::int[]);
 -- tags dados, con el peso actual de cada tag. Se usa después de cambiar el
 -- peso de un tag: el trigger suma y resta con el peso del momento, así que
 -- sin esto quitar una confirmación hecha con el peso anterior descuadraría el
--- puntaje. Devuelve cuántos reportes se recalcularon.
+-- puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
+-- tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
+-- confirmación sume o reste mientras tanto.
 -- name: RecalcularScoresPorTags :execrows
 UPDATE reportes_scores rs
 SET total_score = s.total

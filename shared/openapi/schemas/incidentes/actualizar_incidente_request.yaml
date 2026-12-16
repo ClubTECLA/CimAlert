@@ -38,7 +38,8 @@ properties:
     maxItems: 50
     description: >-
       Catálogo completo de tags tal como debe quedar. Con id se edita ese tag,
-      sin id se crea, y los que ya existían y no vienen se eliminan (los
+      sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se
+      toma ese), y los que ya existían y no vienen se eliminan (los
       reportes que los tenían se quedan sin ellos). Una lista vacía elimina
       todos. Si no se manda, los tags no se tocan. Los nombres no se pueden
       repetir (sin importar mayúsculas).

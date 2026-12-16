@@ -202,7 +202,7 @@ tagsIncidente:
   post:
     operationId: agregarTags
     summary: Agregar etiquetas a un tipo de incidente
-    description: Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo.
+    description: Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo. Un tipo de incidente puede tener como máximo 50 etiquetas.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
@@ -228,7 +228,7 @@ tagsIncidente:
               items:
                 $ref: '#/components/schemas/TagCatalogo'
       '400':
-        description: Datos inválidos (p. ej. tags repetidos en la petición)
+        description: Datos inválidos (p. ej. tags repetidos en la petición, o el catálogo pasaría de 50 tags)
         content:
           application/json:
             schema:

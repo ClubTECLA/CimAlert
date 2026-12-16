@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS trg_quitar_confirmaciones_de_tag ON public.tags;
+DROP FUNCTION IF EXISTS public.quitar_confirmaciones_de_tag();
 DROP INDEX IF EXISTS public.idx_reporte_tag_counts_tag_id;
 
 -- Vuelve a la versión del baseline (sin COALESCE).

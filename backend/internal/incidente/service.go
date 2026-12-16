@@ -10,6 +10,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 )
 
@@ -20,17 +21,21 @@ type store interface {
 	CreateTags(ctx context.Context, arg CreateTagsTxParams) ([]sqlc.Tag, error)
 	GetIncidenteById(ctx context.Context, id int) (sqlc.Incidente, error)
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]sqlc.Incidente, error)
-	UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, error)
+	UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, []uuid.UUID, error)
 	ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]sqlc.Tag, error)
 	ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int) ([]sqlc.Tag, error)
 }
 
 type Service struct {
-	store store
+	store      store
+	publicador realtime.Publicador
 }
 
-func NewService(store store) *Service {
-	return &Service{store: store}
+// NewService crea el servicio de incidentes. publicador avisa por SSE a los
+// clientes cuando editar el catálogo cambia los tags de reportes; puede ser
+// nil para no publicar nada.
+func NewService(store store, publicador realtime.Publicador) *Service {
+	return &Service{store: store, publicador: publicador}
 }
 
 // Valores por defecto de las columnas. Deben coincidir con los DEFAULT de la
@@ -42,7 +47,8 @@ const (
 )
 
 // Límites de las columnas (incidentes.nombre VARCHAR(100), tags.nombre
-// VARCHAR(50)) y de tags por petición (maxItems en el contrato).
+// VARCHAR(50)) y de tags por incidente: el PUT manda el catálogo completo
+// (maxItems en el contrato), así que agregar tags tampoco puede pasarlo.
 const (
 	maxNombreIncidente = 100
 	maxNombreTag       = 50
@@ -228,6 +234,9 @@ func (s *Service) AgregarTags(ctx context.Context, incidenteID int, userID uuid.
 	if err != nil {
 		return nil, err
 	}
+	if len(existentes)+len(tags) > maxTags {
+		return nil, fmt.Errorf("%w: un incidente no puede tener más de %d tags", ErrInvalido, maxTags)
+	}
 	usados := make(map[string]bool, len(existentes))
 	for _, t := range existentes {
 		usados[strings.ToLower(t.Nombre)] = true
@@ -244,8 +253,12 @@ func (s *Service) AgregarTags(ctx context.Context, incidenteID int, userID uuid.
 		ActorID:     userID,
 	})
 	if err != nil {
-		// Las dos comprobaciones de arriba pueden quedar viejas si otra
-		// petición crea el mismo tag o borra el incidente entre medio.
+		// Las comprobaciones de arriba pueden quedar viejas si otra petición
+		// cambia el catálogo entre medio: el store las repite dentro de la
+		// transacción, con el incidente bloqueado.
+		if db.IsNotFound(err) {
+			return nil, ErrNotFound
+		}
 		if db.IsUniqueViolation(err) {
 			return nil, ErrTagNameTaken
 		}
@@ -295,7 +308,7 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 		tags = &validados
 	}
 
-	detalle, err := s.store.UpdateIncidente(ctx, UpdateTxParams{
+	detalle, reportes, err := s.store.UpdateIncidente(ctx, UpdateTxParams{
 		Incidente: sqlc.UpdateIncidenteParams{
 			ID:           id,
 			Nombre:       nombre,
@@ -321,6 +334,19 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 			return Detalle{}, ErrNameTaken
 		}
 		return Detalle{}, err
+	}
+
+	// Ya confirmado: los reportes que perdieron un tag o cuyo tag cambió de
+	// nombre se ven distintos, igual que tras ActualizarTags del reporte.
+	if s.publicador != nil {
+		for _, r := range reportes {
+			s.publicador.Publicar(realtime.Evento{
+				Tipo:      realtime.EventoReporteActualizado,
+				ReporteID: r.String(),
+				UserID:    userID.String(),
+				Fecha:     realtime.AhoraMicro(),
+			})
+		}
 	}
 	return detalle, nil
 }
@@ -370,35 +396,62 @@ func validarTagsEditados(pedidos []TagEditado) ([]TagEditado, error) {
 }
 
 // planearTags compara los tags que ya tiene el incidente con los pedidos
-// (ya validados) y decide qué hacer: los pedidos sin ID se crean, los que
-// traen ID y cambian de nombre o de peso se modifican, y los existentes que
-// no vienen se eliminan. Un ID que no es de este incidente es ErrInvalido.
+// (ya validados) y decide qué hacer: los que traen ID y cambian de nombre o
+// de peso se modifican, los que no traen ID se crean, y los existentes que no
+// vienen se eliminan. Un ID que no es de este incidente es ErrInvalido.
+//
+// Un pedido sin ID cuyo nombre (sin importar mayúsculas) es el de un tag
+// existente que no viene por ID se toma como ese mismo tag, no como uno
+// nuevo. Así reintentar un PUT que ya se aplicó (el cliente aún no tiene el
+// id del tag creado) no elimina ese tag ni las confirmaciones que ya tenga.
 func planearTags(existentes []sqlc.Tag, pedidos []TagEditado) (planTags, error) {
 	porID := make(map[int]sqlc.Tag, len(existentes))
 	for _, t := range existentes {
 		porID[t.ID] = t
 	}
 
-	var plan planTags
-	pedidosIDs := make(map[int]bool, len(pedidos))
+	referenciados := make(map[int]bool, len(pedidos))
 	for _, p := range pedidos {
 		if p.ID == nil {
+			continue
+		}
+		if _, ok := porID[*p.ID]; !ok {
+			return planTags{}, fmt.Errorf("%w: el tag %d no es de este incidente", ErrInvalido, *p.ID)
+		}
+		referenciados[*p.ID] = true
+	}
+
+	porNombre := make(map[string]sqlc.Tag, len(existentes))
+	for _, t := range existentes {
+		clave := strings.ToLower(t.Nombre)
+		if _, repetido := porNombre[clave]; !referenciados[t.ID] && !repetido {
+			porNombre[clave] = t
+		}
+	}
+
+	var plan planTags
+	conservados := make(map[int]bool, len(pedidos))
+	for _, p := range pedidos {
+		var antes sqlc.Tag
+		var ok bool
+		if p.ID != nil {
+			antes, ok = porID[*p.ID]
+		} else {
+			antes, ok = porNombre[strings.ToLower(p.Nombre)]
+		}
+		if !ok {
 			plan.Crear = append(plan.Crear, sqlc.CreateTagParams{Nombre: p.Nombre, Peso: p.Peso})
 			continue
 		}
 
-		antes, ok := porID[*p.ID]
-		if !ok {
-			return planTags{}, fmt.Errorf("%w: el tag %d no es de este incidente", ErrInvalido, *p.ID)
-		}
-		pedidosIDs[*p.ID] = true
+		conservados[antes.ID] = true
 		if antes.Nombre != p.Nombre || antes.Peso != p.Peso {
 			plan.Modificar = append(plan.Modificar, tagModificado{Antes: antes, Nombre: p.Nombre, Peso: p.Peso})
 		}
 	}
 
 	for _, t := range existentes {
-		if !pedidosIDs[t.ID] {
+		if !conservados[t.ID] {
 			plan.Borrar = append(plan.Borrar, t)
 		}
 	}

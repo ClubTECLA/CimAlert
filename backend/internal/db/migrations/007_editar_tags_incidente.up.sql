@@ -8,7 +8,11 @@
 --    con un tag_id que ya no existe (rompía la FK). Ahora es como restar 0.
 --    El backend borra primero las filas de incidente_tags y después el tag,
 --    así que por la API el tag siempre existe y el puntaje baja bien.
--- 2. Índice por tag_id en reporte_tag_counts: su PK empieza por reporte_id,
+-- 2. Antes de borrar un tag, un trigger quita sus confirmaciones de los
+--    reportes (incidente_tags) mientras el tag todavía existe, así que
+--    update_tag_counts() descuenta el conteo y el puntaje con su peso real
+--    también cuando el tag se borra directo en la base.
+-- 3. Índice por tag_id en reporte_tag_counts: su PK empieza por reporte_id,
 --    y al recalcular puntajes o borrar un tag se buscan los reportes que lo
 --    tienen.
 CREATE OR REPLACE FUNCTION public.update_tag_counts() RETURNS trigger
@@ -28,8 +32,9 @@ BEGIN
         v_reporte_id := OLD.reporte_id;
         v_tag_id := OLD.tag_id;
         v_delta := -1;
-        -- El tag ya no existe (borrado en cascada): no hay conteo ni peso que
-        -- descontar, y reinsertar en reporte_tag_counts rompería la FK.
+        -- El tag ya no existe: no hay conteo ni peso que descontar, y
+        -- reinsertar en reporte_tag_counts rompería la FK. Con
+        -- trg_quitar_confirmaciones_de_tag no debería pasar; queda de respaldo.
         IF NOT EXISTS (SELECT 1 FROM tags WHERE id = v_tag_id) THEN
             RETURN NULL;
         END IF;
@@ -58,5 +63,20 @@ BEGIN
     RETURN NULL;
 END;
 $$;
+
+-- Corre antes del DELETE del tag: el tag sigue visible para
+-- update_tag_counts(), que descuenta con su peso. Después, el ON DELETE
+-- CASCADE ya no encuentra filas que borrar.
+CREATE FUNCTION public.quitar_confirmaciones_de_tag() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    DELETE FROM incidente_tags WHERE tag_id = OLD.id;
+    RETURN OLD;
+END;
+$$;
+
+CREATE TRIGGER trg_quitar_confirmaciones_de_tag BEFORE DELETE ON public.tags
+    FOR EACH ROW EXECUTE FUNCTION public.quitar_confirmaciones_de_tag();
 
 CREATE INDEX idx_reporte_tag_counts_tag_id ON public.reporte_tag_counts USING btree (tag_id);

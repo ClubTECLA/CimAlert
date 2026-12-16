@@ -179,6 +179,9 @@ type Querier interface {
 	ListMultimediaPathsCreadas(ctx context.Context, arg ListMultimediaPathsCreadasParams) ([]string, error)
 	// De las rutas dadas, las que tienen fila en multimedia.
 	ListMultimediaPathsExistentes(ctx context.Context, paths []string) ([]string, error)
+	// Los reportes que tienen confirmado alguno de los tags, para avisar por
+	// SSE que cambiaron.
+	ListReportesByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error)
 	// Incluye los históricos: es el historial del usuario, no el mapa.
 	ListReportesByUserId(ctx context.Context, arg ListReportesByUserIdParams) ([]ListReportesByUserIdRow, error)
 	// sqlc no conoce PostGIS: el polígono viaja como texto GeoJSON y se convierte en el servidor.
@@ -193,6 +196,13 @@ type Querier interface {
 	ListReportesResumen(ctx context.Context, arg ListReportesResumenParams) ([]ListReportesResumenRow, error)
 	ListRoles(ctx context.Context) ([]Role, error)
 	ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]Tag, error)
+	// Los tags del incidente, bloqueados hasta el fin de la transacción y en
+	// orden de id. Las confirmaciones de tags en reportes toman un FOR SHARE
+	// sobre los mismos tags (LockTagsIncidenteCompartido), así que mientras se
+	// edita el catálogo ninguna confirmación de esos tags entra a medias: la que
+	// llegó antes ya está confirmada y se ve, y la que llega después espera y ve
+	// el catálogo nuevo (pesos nuevos, tags eliminados).
+	ListTagsByIncidenteIdForUpdate(ctx context.Context, incidenteID int) ([]Tag, error)
 	// Los tags de varios incidentes en una sola consulta, para no hacer una por
 	// incidente al listar.
 	ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int) ([]Tag, error)
@@ -209,6 +219,12 @@ type Querier interface {
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.
 	LockCambioRol(ctx context.Context) error
+	// Bloquea (compartido) los tags del catálogo del incidente hasta el fin de la
+	// transacción, en orden de id. Editar el catálogo los bloquea en exclusiva
+	// (ListTagsByIncidenteIdForUpdate): así una confirmación no se cruza con un
+	// cambio de peso ni con el borrado de un tag, y los puntajes cuadran.
+	// Varias confirmaciones a la vez no se bloquean entre sí.
+	LockTagsIncidenteCompartido(ctx context.Context, incidenteID int) error
 	// Serializa los reemplazos de tags de un mismo usuario en un mismo reporte:
 	// sin esto, dos PUT simultáneos pueden dejar una mezcla de ambos conjuntos.
 	// Es un lock de transacción (se suelta en el commit o rollback) y no bloquea
@@ -220,7 +236,9 @@ type Querier interface {
 	// tags dados, con el peso actual de cada tag. Se usa después de cambiar el
 	// peso de un tag: el trigger suma y resta con el peso del momento, así que
 	// sin esto quitar una confirmación hecha con el peso anterior descuadraría el
-	// puntaje. Devuelve cuántos reportes se recalcularon.
+	// puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
+	// tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
+	// confirmación sume o reste mientras tanto.
 	RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error)
 	// password_changed_at solo se escribe en dos lugares: un flujo que probó el
 	// control del buzón (recuperación) y este vínculo con Google. Como en

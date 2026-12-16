@@ -193,6 +193,33 @@ func (q *Queries) ListIncidentes(ctx context.Context, incluirInactivos bool) ([]
 	return items, nil
 }
 
+const listReportesByTagIds = `-- name: ListReportesByTagIds :many
+SELECT DISTINCT reporte_id FROM reporte_tag_counts
+WHERE tag_id = ANY($1::int[])
+`
+
+// Los reportes que tienen confirmado alguno de los tags, para avisar por
+// SSE que cambiaron.
+func (q *Queries) ListReportesByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listReportesByTagIds, tagIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var reporte_id uuid.UUID
+		if err := rows.Scan(&reporte_id); err != nil {
+			return nil, err
+		}
+		items = append(items, reporte_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagsByIncidenteId = `-- name: ListTagsByIncidenteId :many
 SELECT id, incidente_id, nombre, peso FROM tags
 WHERE incidente_id = $1
@@ -201,6 +228,44 @@ ORDER BY id
 
 func (q *Queries) ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]Tag, error) {
 	rows, err := q.db.Query(ctx, listTagsByIncidenteId, incidenteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Tag
+	for rows.Next() {
+		var i Tag
+		if err := rows.Scan(
+			&i.ID,
+			&i.IncidenteID,
+			&i.Nombre,
+			&i.Peso,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagsByIncidenteIdForUpdate = `-- name: ListTagsByIncidenteIdForUpdate :many
+SELECT id, incidente_id, nombre, peso FROM tags
+WHERE incidente_id = $1
+ORDER BY id
+FOR UPDATE
+`
+
+// Los tags del incidente, bloqueados hasta el fin de la transacción y en
+// orden de id. Las confirmaciones de tags en reportes toman un FOR SHARE
+// sobre los mismos tags (LockTagsIncidenteCompartido), así que mientras se
+// edita el catálogo ninguna confirmación de esos tags entra a medias: la que
+// llegó antes ya está confirmada y se ve, y la que llega después espera y ve
+// el catálogo nuevo (pesos nuevos, tags eliminados).
+func (q *Queries) ListTagsByIncidenteIdForUpdate(ctx context.Context, incidenteID int) ([]Tag, error) {
+	rows, err := q.db.Query(ctx, listTagsByIncidenteIdForUpdate, incidenteID)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +342,9 @@ WHERE rs.reporte_id = s.reporte_id
 // tags dados, con el peso actual de cada tag. Se usa después de cambiar el
 // peso de un tag: el trigger suma y resta con el peso del momento, así que
 // sin esto quitar una confirmación hecha con el peso anterior descuadraría el
-// puntaje. Devuelve cuántos reportes se recalcularon.
+// puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
+// tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
+// confirmación sume o reste mientras tanto.
 func (q *Queries) RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error) {
 	result, err := q.db.Exec(ctx, recalcularScoresPorTags, tagIds)
 	if err != nil {

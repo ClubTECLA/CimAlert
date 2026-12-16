@@ -1,13 +1,16 @@
 description: >-
   Tag del catálogo tal como debe quedar al actualizar un tipo de incidente.
-  Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo.
+  Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo, salvo que
+  ya exista un tag con ese nombre (sin importar mayúsculas) que no venga por
+  id en la misma petición: entonces es ese tag. Así reintentar la petición
+  no elimina el tag que creó.
 type: object
 additionalProperties: false
 required: [nombre, peso]
 properties:
   id:
     type: integer
-    description: ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea.
+    description: ID de un tag que ya es de este tipo de incidente. Si no se manda, el tag se crea (o se toma el existente con el mismo nombre).
     example: 12
   nombre:
     type: string
