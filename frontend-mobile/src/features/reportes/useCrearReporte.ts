@@ -9,8 +9,7 @@ import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
 import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
-import { mapearDetalle } from './mappers';
-
+import { idSesionActual } from '@/lib/session';
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -29,6 +28,11 @@ interface FormState {
 interface FormErrors {
   categoria?: string;
   ubicacion?: string;
+}
+
+interface BorradorComentario {
+  texto: string;
+  idSesion: number;
 }
 
 export interface UseCrearReporteReturn {
@@ -118,6 +122,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const reintentando = useRef(false);
   const fotoUriActual = useRef<string | null>(null);
 
+  const borradorComentario = useRef<BorradorComentario | null>(null);
   const [errorComentario, setErrorComentario] = useState<string | null>(null);
   const reintentandoComentario = useRef(false);
 
@@ -126,10 +131,18 @@ export function useCrearReporte(): UseCrearReporteReturn {
   };
 
   const publicarComentario = async (reporteId: string): Promise<void> => {
-    const texto = form.comentario?.trim();
-    if (!texto) return;
+    const borrador = borradorComentario.current;
+    if(!borrador) return;
+
+    if (idSesionActual() !== borrador.idSesion) {
+      borradorComentario.current = null;
+      setErrorComentario(null);
+      return;
+    }
+
     try {
-      await comentar.mutateAsync({ reporteId, texto});
+      await comentar.mutateAsync({ reporteId, texto: borrador.texto});
+      borradorComentario.current = null;
       setErrorComentario(null);
       setForm((prev) => ({ ...prev, comentario: null }));
     } catch (err) {
@@ -312,6 +325,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
       crear.reset();
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
+
+      const texto = form.comentario?.trim();
+      borradorComentario.current = texto ? { texto, idSesion: idSesionActual() } : null;
       setErrorComentario(null);
 
       // Antes de crear, se cruza contra los reportes vigentes por si ya existe
