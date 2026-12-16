@@ -96,7 +96,7 @@ export default function CrearReporte() {
 
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const mostrar = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidShow', () => setTecladoVisible(true));
+    const mostrar = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setTecladoVisible(true));
     const ocultar = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setTecladoVisible(false));
 
     const abierto = Keyboard.addListener('keyboardDidShow', () => {
