@@ -21,11 +21,38 @@
 --    peor caso es 50 * 1000 * 2^31 (~1.07e14), muy por debajo del límite de
 --    BIGINT. Antes un peso grande o un recálculo podían pasar del límite de
 --    INTEGER y hacer fallar la confirmación o el PUT completo.
-ALTER TABLE public.tags
-    ADD CONSTRAINT tags_peso_rango CHECK (peso BETWEEN 1 AND 1000);
-
+--    Antes no había CHECK, así que puede haber pesos fuera de rango: se
+--    ajustan al límite más cercano (menos de 1 -> 1, más de 1000 -> 1000) y
+--    se recalcula el puntaje de los reportes que tienen esos tags. El down
+--    no devuelve los pesos originales.
 ALTER TABLE public.reportes_scores
     ALTER COLUMN total_score TYPE bigint;
+
+-- Primero los puntajes, ya con el peso ajustado de cada tag; después los
+-- pesos. Así basta una consulta para cada cosa.
+UPDATE public.reportes_scores rs
+SET total_score = s.total
+FROM (
+    SELECT rtc.reporte_id,
+           SUM(LEAST(GREATEST(t.peso, 1), 1000)::bigint * rtc.count)::bigint AS total
+    FROM public.reporte_tag_counts rtc
+    JOIN public.tags t ON t.id = rtc.tag_id
+    WHERE rtc.reporte_id IN (
+        SELECT rtc2.reporte_id
+        FROM public.reporte_tag_counts rtc2
+        JOIN public.tags t2 ON t2.id = rtc2.tag_id
+        WHERE t2.peso NOT BETWEEN 1 AND 1000
+    )
+    GROUP BY rtc.reporte_id
+) s
+WHERE rs.reporte_id = s.reporte_id;
+
+UPDATE public.tags
+SET peso = LEAST(GREATEST(peso, 1), 1000)
+WHERE peso NOT BETWEEN 1 AND 1000;
+
+ALTER TABLE public.tags
+    ADD CONSTRAINT tags_peso_rango CHECK (peso BETWEEN 1 AND 1000);
 
 CREATE OR REPLACE FUNCTION public.update_tag_counts() RETURNS trigger
     LANGUAGE plpgsql
