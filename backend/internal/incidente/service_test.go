@@ -571,7 +571,7 @@ func TestIncidenteService_Actualizar_NombreRepetido(t *testing.T) {
 
 // actualizarConTags arma un Actualizar válido que solo cambia los tags.
 func actualizarConTags(tags ...TagEditado) Actualizar {
-	return Actualizar{Nombre: "socavon", Etiqueta: "Socavón", Color: "#000000", EstaActivo: true, Tags: &tags}
+	return Actualizar{Nombre: "socavon", Etiqueta: "Socavón", Color: "#000000", EstaActivo: true, Tags: &tags, VersionTags: ptr(0)}
 }
 
 // resumenTags describe los tags como "id:nombre:peso", en orden de id, para
@@ -744,6 +744,10 @@ func TestIncidenteService_Actualizar_PublicaReportesAfectados(t *testing.T) {
 		if e.Tipo != realtime.EventoReporteActualizado {
 			t.Fatalf("evento = %+v, want tipo %s", e, realtime.EventoReporteActualizado)
 		}
+		// El stream llega a cualquier usuario: no debe decir qué admin fue.
+		if e.UserID != "" {
+			t.Fatalf("evento = %+v, want sin user_id", e)
+		}
 		got = append(got, e.ReporteID)
 	}
 	if want := []string{r1.String(), r2.String()}; !slices.Equal(got, want) {
@@ -758,6 +762,28 @@ func TestIncidenteService_Actualizar_PublicaReportesAfectados(t *testing.T) {
 	}
 	if len(pub.eventos) != 0 {
 		t.Fatalf("eventos tras el error = %v, want ninguno", pub.eventos)
+	}
+}
+
+func TestIncidenteService_Actualizar_TagsSinVersion(t *testing.T) {
+	store := &fakeIncidenteStore{}
+	store.agregarIncidente(1, "socavon", true)
+	svc := NewService(store, nil)
+
+	actual := actualizarConTags()
+	actual.VersionTags = nil
+	if _, err := svc.Actualizar(context.Background(), 1, actual, uuid.New()); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("Actualizar() error = %v, want %v", err, ErrInvalido)
+	}
+	if store.updateCalled {
+		t.Fatal("UpdateIncidente se llamó con tags sin version_tags")
+	}
+
+	// Sin tags no hace falta.
+	sinTags := actualizarConTags()
+	sinTags.Tags, sinTags.VersionTags = nil, nil
+	if _, err := svc.Actualizar(context.Background(), 1, sinTags, uuid.New()); err != nil {
+		t.Fatalf("Actualizar() sin tags error = %v", err)
 	}
 }
 

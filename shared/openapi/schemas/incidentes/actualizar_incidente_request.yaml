@@ -33,6 +33,14 @@ properties:
   esta_activo:
     type: boolean
     description: Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
+  version_tags:
+    type: integer
+    minimum: 0
+    description: >-
+      Obligatoria si se manda tags: la version_tags del incidente que se leyó
+      para armar el catálogo. Si el catálogo cambió desde entonces, responde
+      409 y no cambia nada; hay que volver a leer el incidente.
+    example: 3
   tags:
     type: array
     maxItems: 50

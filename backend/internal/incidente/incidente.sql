@@ -23,6 +23,14 @@ RETURNING *;
 -- name: GetIncidenteById :one
 SELECT * FROM incidentes WHERE id = $1;
 
+-- Sube la versión del catálogo de tags del incidente. Va en la misma
+-- transacción que el cambio, con el incidente bloqueado.
+-- name: IncrementarVersionTags :one
+UPDATE incidentes
+SET version_tags = version_tags + 1
+WHERE id = $1
+RETURNING version_tags;
+
 -- name: GetIncidenteByIdForUpdate :one
 SELECT * FROM incidentes WHERE id = $1 FOR UPDATE;
 

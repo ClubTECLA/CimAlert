@@ -498,7 +498,7 @@ export interface paths {
         get: operations["obtenerIncidente"];
         /**
          * Actualizar un tipo de incidente
-         * @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo. Si se manda `tags`, es el catálogo completo tal como debe quedar: los que traen id se editan, los que no traen id se crean y los que ya existían y no vienen se eliminan. Al eliminar un tag, los reportes que lo tenían se quedan sin él (y su puntaje baja); al cambiar el peso de un tag, se recalcula el puntaje de los reportes que lo tienen. Sin `tags`, el catálogo no se toca.
+         * @description Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo. Si se manda `tags`, es el catálogo completo tal como debe quedar: los que traen id se editan, los que no traen id se crean y los que ya existían y no vienen se eliminan. Al eliminar un tag, los reportes que lo tenían se quedan sin él (y su puntaje baja); al cambiar el peso de un tag, se recalcula el puntaje de los reportes que lo tienen. Con `tags` también hay que mandar `version_tags`, la del incidente que se leyó: si el catálogo cambió desde entonces (otro administrador lo editó o la petición es un reintento de una que ya se aplicó), responde 409 sin cambiar nada y hay que volver a leer el incidente. Sin `tags`, el catálogo no se toca.
          */
         put: operations["actualizarIncidente"];
         post?: never;
@@ -1353,6 +1353,11 @@ export interface components {
             tags: components["schemas"]["tag_catalogo"][];
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
+            /**
+             * @description Versión del catálogo de tags; sube cada vez que cambia (PUT con tags o POST /incidentes/{id}/tags). Hay que mandarla en el PUT que cambia los tags.
+             * @example 3
+             */
+            version_tags: number;
         };
         /** @description Tag nuevo del catálogo. El incidente al que pertenece lo da el contexto (el incidente que se está creando), no el cliente. */
         crear_tag_request: {
@@ -1442,6 +1447,11 @@ export interface components {
             color: string;
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
+            /**
+             * @description Obligatoria si se manda tags: la version_tags del incidente que se leyó para armar el catálogo. Si el catálogo cambió desde entonces, responde 409 y no cambia nada; hay que volver a leer el incidente.
+             * @example 3
+             */
+            version_tags?: number;
             /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se toma ese), y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["editar_tag_request"][];
         };
@@ -3680,7 +3690,7 @@ export interface operations {
                     "application/json": components["schemas"]["incidente"];
                 };
             };
-            /** @description Datos inválidos (p. ej. color mal formado, tags repetidos en la petición o un id de tag que no es de este incidente) */
+            /** @description Datos inválidos (p. ej. color mal formado, tags repetidos en la petición, tags sin version_tags o un id de tag que no es de este incidente) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3716,7 +3726,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description Ya existe otro incidente con ese nombre, o el incidente ya tiene un tag con ese nombre */
+            /** @description Ya existe otro incidente con ese nombre, el incidente ya tiene un tag con ese nombre, o los tags cambiaron desde la version_tags que se mandó */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -12,6 +12,8 @@ var (
 	ErrInvalido     = errors.New("invalid incidente")
 	ErrNameTaken    = errors.New("incidente name taken")
 	ErrTagNameTaken = errors.New("tag name taken")
+	// ErrCatalogoCambio: el PUT trae una version_tags que ya no es la actual.
+	ErrCatalogoCambio = errors.New("tag catalog changed")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -21,4 +23,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrInvalido, Status: http.StatusBadRequest}, // con el detalle del servicio
 	{Err: ErrNameTaken, Status: http.StatusConflict, Message: "ya existe un incidente con ese nombre"},
 	{Err: ErrTagNameTaken, Status: http.StatusConflict, Message: "el incidente ya tiene un tag con ese nombre"},
+	{Err: ErrCatalogoCambio, Status: http.StatusConflict, Message: "los tags del incidente cambiaron desde que se leyeron; vuelve a cargarlos"},
 }

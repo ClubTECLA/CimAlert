@@ -42,6 +42,7 @@ func toIncidente(d Detalle) httpapi.Incidente {
 		Radio:        d.Incidente.Radio,
 		Tags:         toTagsCatalogo(d.Tags),
 		TiempoLimite: d.Incidente.TiempoLimite,
+		VersionTags:  d.Incidente.VersionTags,
 	}
 }
 
@@ -142,6 +143,7 @@ func toActualizar(b *httpapi.ActualizarIncidenteRequest) Actualizar {
 		EstaActivo:   b.EstaActivo,
 		TiempoLimite: b.TiempoLimite,
 		Radio:        b.Radio,
+		VersionTags:  b.VersionTags,
 	}
 	if b.Tags != nil {
 		tags := make([]TagEditado, 0, len(*b.Tags))

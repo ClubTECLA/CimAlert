@@ -34,6 +34,8 @@ type Actualizar struct {
 	TiempoLimite *int
 	Radio        *float64
 	Tags         *[]TagEditado
+	// VersionTags es la version_tags que el cliente leyó; obligatoria con Tags.
+	VersionTags *int
 }
 
 // TagEditado es un tag del catálogo tal como debe quedar al actualizar el
@@ -51,7 +53,10 @@ type TagEditado struct {
 type UpdateTxParams struct {
 	Incidente sqlc.UpdateIncidenteParams
 	Tags      *[]TagEditado
-	ActorID   uuid.UUID
+	// VersionTags se compara con la del incidente bloqueado antes de tocar
+	// los tags (no nil cuando Tags no es nil).
+	VersionTags *int
+	ActorID     uuid.UUID
 }
 
 // planTags es lo que hay que hacer con el catálogo de un incidente para

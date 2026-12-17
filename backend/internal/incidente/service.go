@@ -308,6 +308,9 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 
 	var tags *[]TagEditado
 	if actual.Tags != nil {
+		if actual.VersionTags == nil {
+			return Detalle{}, fmt.Errorf("%w: version_tags es obligatoria al mandar tags", ErrInvalido)
+		}
 		validados, err := validarTagsEditados(*actual.Tags)
 		if err != nil {
 			return Detalle{}, err
@@ -325,8 +328,9 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 			EstaActivo:   actual.EstaActivo,
 			Color:        actual.Color,
 		},
-		Tags:    tags,
-		ActorID: userID,
+		Tags:        tags,
+		VersionTags: actual.VersionTags,
+		ActorID:     userID,
 	})
 	if err != nil {
 		if db.IsNotFound(err) {
@@ -345,12 +349,13 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 
 	// Ya confirmado: los reportes que perdieron un tag o cuyo tag cambió de
 	// nombre se ven distintos, igual que tras ActualizarTags del reporte.
+	// Sin user_id: el stream lo recibe cualquier usuario con sesión y no debe
+	// saber qué administrador cambió el catálogo (queda en el historial).
 	if s.publicador != nil {
 		for _, r := range reportes {
 			s.publicador.Publicar(realtime.Evento{
 				Tipo:      realtime.EventoReporteActualizado,
 				ReporteID: r.String(),
-				UserID:    userID.String(),
 				Fecha:     realtime.AhoraMicro(),
 			})
 		}

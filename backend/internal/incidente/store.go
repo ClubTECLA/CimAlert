@@ -95,6 +95,9 @@ func (s *Store) CreateTags(ctx context.Context, arg CreateTagsTxParams) ([]sqlc.
 			}
 			tags = append(tags, tag)
 		}
+		if _, err := q.IncrementarVersionTags(ctx, arg.IncidenteID); err != nil {
+			return err
+		}
 
 		return historial.Registrar(ctx, q, arg.ActorID, "incidente.agregar_tags", "incidente", strconv.Itoa(arg.IncidenteID),
 			map[string]any{"tags": nombresDeTags(tags)})
@@ -130,6 +133,11 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 		if err != nil {
 			return err
 		}
+		// Con el incidente bloqueado, ningún otro cambio al catálogo puede
+		// colarse entre esta comparación y aplicarTags.
+		if arg.Tags != nil && (arg.VersionTags == nil || *arg.VersionTags != anterior.VersionTags) {
+			return ErrCatalogoCambio
+		}
 
 		if detalle.Incidente, err = q.UpdateIncidente(ctx, arg.Incidente); err != nil {
 			return err
@@ -144,6 +152,9 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 			}
 			if len(cambios) > 0 {
 				datos["tags"] = cambios
+				if detalle.Incidente.VersionTags, err = q.IncrementarVersionTags(ctx, detalle.Incidente.ID); err != nil {
+					return err
+				}
 			}
 		}
 

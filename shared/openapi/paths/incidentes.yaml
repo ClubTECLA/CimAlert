@@ -140,7 +140,11 @@ incidentePorId:
       traen id se crean y los que ya existían y no vienen se eliminan. Al
       eliminar un tag, los reportes que lo tenían se quedan sin él (y su
       puntaje baja); al cambiar el peso de un tag, se recalcula el puntaje de
-      los reportes que lo tienen. Sin `tags`, el catálogo no se toca.
+      los reportes que lo tienen. Con `tags` también hay que mandar
+      `version_tags`, la del incidente que se leyó: si el catálogo cambió
+      desde entonces (otro administrador lo editó o la petición es un
+      reintento de una que ya se aplicó), responde 409 sin cambiar nada y hay
+      que volver a leer el incidente. Sin `tags`, el catálogo no se toca.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
@@ -162,7 +166,8 @@ incidentePorId:
       '400':
         description: >-
           Datos inválidos (p. ej. color mal formado, tags repetidos en la
-          petición o un id de tag que no es de este incidente)
+          petición, tags sin version_tags o un id de tag que no es de este
+          incidente)
         content:
           application/json:
             schema:
@@ -186,7 +191,10 @@ incidentePorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '409':
-        description: Ya existe otro incidente con ese nombre, o el incidente ya tiene un tag con ese nombre
+        description: >-
+          Ya existe otro incidente con ese nombre, el incidente ya tiene un
+          tag con ese nombre, o los tags cambiaron desde la version_tags que
+          se mandó
         content:
           application/json:
             schema:

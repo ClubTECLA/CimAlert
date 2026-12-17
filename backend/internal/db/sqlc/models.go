@@ -165,6 +165,7 @@ type Incidente struct {
 	Radio        *float64 `json:"radio"`
 	EstaActivo   bool     `json:"esta_activo"`
 	Color        string   `json:"color"`
+	VersionTags  int      `json:"version_tags"`
 }
 
 type IncidenteTag struct {

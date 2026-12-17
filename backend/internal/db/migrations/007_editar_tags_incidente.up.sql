@@ -25,6 +25,14 @@
 --    ajustan al límite más cercano (menos de 1 -> 1, más de 1000 -> 1000) y
 --    se recalcula el puntaje de los reportes que tienen esos tags. El down
 --    no devuelve los pesos originales.
+-- 5. incidentes.version_tags: sube cada vez que cambia el catálogo de tags.
+--    El PUT que manda tags debe traer la versión que leyó y, si ya no es la
+--    actual, responde 409 sin tocar nada: así un PUT hecho sobre un catálogo
+--    viejo (otro admin lo cambió, o es un reintento) no borra ni edita tags
+--    que el admin no vio.
+ALTER TABLE public.incidentes
+    ADD COLUMN version_tags integer DEFAULT 0 NOT NULL;
+
 ALTER TABLE public.reportes_scores
     ALTER COLUMN total_score TYPE bigint;
 

@@ -134,6 +134,9 @@ type Querier interface {
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (GetUserWithRolByIDRow, error)
+	// Sube la versión del catálogo de tags del incidente. Va en la misma
+	// transacción que el cambio, con el incidente bloqueado.
+	IncrementarVersionTags(ctx context.Context, id int) (int, error)
 	ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error)
 	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
 	// Catálogo para reconocer la categoría de cada fila al importar un dataset.

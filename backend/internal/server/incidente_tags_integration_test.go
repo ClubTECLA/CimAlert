@@ -20,12 +20,30 @@ import (
 
 // actualizarIncidente manda el PUT del incidente con sus mismos datos y los
 // tags dados (sin la clave "tags" si tags es nil) y espera el status want.
+// Con tags manda la version_tags actual del incidente, que lee antes con un
+// GET: los tests de concurrencia usan actualizarConVersion.
 func (c *testClient) actualizarIncidente(want int, inc httpapi.Incidente, tags []map[string]any) *httptest.ResponseRecorder {
+	c.t.Helper()
+
+	var version *int
+	if tags != nil {
+		actual := decode[httpapi.Incidente](c.t, c.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/incidentes/%d", inc.Id), nil))
+		version = &actual.VersionTags
+	}
+	return c.actualizarConVersion(want, inc, version, tags)
+}
+
+// actualizarConVersion es actualizarIncidente con la version_tags dada (sin
+// la clave si version es nil).
+func (c *testClient) actualizarConVersion(want int, inc httpapi.Incidente, version *int, tags []map[string]any) *httptest.ResponseRecorder {
 	c.t.Helper()
 
 	body := map[string]any{
 		"nombre": inc.Nombre, "etiqueta": inc.Etiqueta, "color": inc.Color,
 		"esta_activo": inc.EstaActivo, "tiempo_limite": inc.TiempoLimite, "radio": inc.Radio,
+	}
+	if version != nil {
+		body["version_tags"] = *version
 	}
 	if tags != nil {
 		body["tags"] = tags
@@ -304,7 +322,8 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 			rec := tc.do(http.MethodPut, fmt.Sprintf("/v1/incidentes/%d", inc.Id), map[string]any{
 				"nombre": inc.Nombre, "etiqueta": inc.Etiqueta, "color": inc.Color,
 				"esta_activo": inc.EstaActivo, "tiempo_limite": inc.TiempoLimite, "radio": inc.Radio,
-				"tags": []map[string]any{{"id": ids["b"], "nombre": "b", "peso": 1}},
+				"version_tags": inc.VersionTags,
+				"tags":         []map[string]any{{"id": ids["b"], "nombre": "b", "peso": 1}},
 			})
 			hecho <- rec.Code
 		}()
@@ -394,6 +413,95 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		ciudadano.actualizarIncidente(http.StatusForbidden, inc, []map[string]any{})
 	})
 }
+
+// TestActualizarIncidente_VersionTags prueba que un PUT armado sobre un
+// catálogo que ya cambió (otro admin lo editó, o es el reintento de un PUT
+// que ya se aplicó) responde 409 sin tocar nada, en vez de borrar o editar
+// tags que el admin no vio.
+func TestActualizarIncidente_VersionTags(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+		{"nombre": "a", "peso": 1}, {"nombre": "b", "peso": 1},
+	}})
+	ids := idsDeTags(inc.Tags)
+	if inc.VersionTags != 0 {
+		t.Fatalf("version_tags al crear = %d, quería 0", inc.VersionTags)
+	}
+	leer := func() httpapi.Incidente {
+		t.Helper()
+		return decode[httpapi.Incidente](t, admin.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/incidentes/%d", inc.Id), nil))
+	}
+
+	// Tags sin version_tags.
+	admin.actualizarConVersion(http.StatusBadRequest, inc, nil, []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1}})
+
+	// Otro admin renombra b -> c con la versión 0.
+	otro := newTestClient(t)
+	otro.loginComo("admin")
+	rec := otro.actualizarConVersion(http.StatusOK, inc, ptrTo(0), []map[string]any{
+		{"id": ids["a"], "nombre": "a", "peso": 1}, {"id": ids["b"], "nombre": "c", "peso": 1},
+	})
+	if v := decode[httpapi.Incidente](t, rec).VersionTags; v != 1 {
+		t.Fatalf("version_tags tras el cambio = %d, quería 1", v)
+	}
+
+	// El primer admin manda lo que vio (versión 0): antes habría borrado c y
+	// recreado b; ahora es 409 y nada cambia.
+	admin.actualizarConVersion(http.StatusConflict, inc, ptrTo(0), []map[string]any{
+		{"id": ids["a"], "nombre": "a", "peso": 1}, {"nombre": "b", "peso": 1}, {"nombre": "d", "peso": 1},
+	})
+	if got := idsDeTags(leer().Tags); !maps.Equal(got, map[string]int{"a": ids["a"], "c": ids["b"]}) {
+		t.Fatalf("tags tras el 409 = %v, quería a y c sin cambios", got)
+	}
+
+	// Reintento de un PUT que ya se aplicó: el segundo es 409 y no duplica nada.
+	crearD := []map[string]any{{"id": ids["a"], "nombre": "a", "peso": 1}, {"id": ids["b"], "nombre": "c", "peso": 1}, {"nombre": "d", "peso": 1}}
+	admin.actualizarConVersion(http.StatusOK, inc, ptrTo(1), crearD)
+	admin.actualizarConVersion(http.StatusConflict, inc, ptrTo(1), crearD)
+	actual := leer()
+	if len(actual.Tags) != 3 || actual.VersionTags != 2 {
+		t.Fatalf("tras el reintento: tags %v, version %d; quería 3 tags y version 2", idsDeTags(actual.Tags), actual.VersionTags)
+	}
+
+	// Un PUT con tags que no cambia nada no sube la versión; uno sin tags, tampoco.
+	admin.actualizarConVersion(http.StatusOK, inc, ptrTo(2), crearD)
+	admin.actualizarConVersion(http.StatusOK, inc, nil, nil)
+	if v := leer().VersionTags; v != 2 {
+		t.Fatalf("version_tags sin cambios = %d, quería 2", v)
+	}
+
+	// POST /tags también cambia el catálogo: la versión anterior ya no sirve.
+	admin.expect(http.StatusCreated, http.MethodPost, fmt.Sprintf("/v1/incidentes/%d/tags", inc.Id), []map[string]any{{"nombre": "e"}})
+	if v := leer().VersionTags; v != 3 {
+		t.Fatalf("version_tags tras POST /tags = %d, quería 3", v)
+	}
+	admin.actualizarConVersion(http.StatusConflict, inc, ptrTo(2), crearD)
+
+	// Dos PUT a la vez con la misma versión: entra uno y el otro es 409.
+	codigos := make(chan int, 2)
+	for _, nombre := range []string{"x", "y"} {
+		go func() {
+			rec := admin.do(http.MethodPut, fmt.Sprintf("/v1/incidentes/%d", inc.Id), map[string]any{
+				"nombre": inc.Nombre, "etiqueta": inc.Etiqueta, "color": inc.Color,
+				"esta_activo": inc.EstaActivo, "tiempo_limite": inc.TiempoLimite, "radio": inc.Radio,
+				"version_tags": 3,
+				"tags":         []map[string]any{{"nombre": nombre, "peso": 1}},
+			})
+			codigos <- rec.Code
+		}()
+	}
+	got := []int{<-codigos, <-codigos}
+	slices.Sort(got)
+	if !slices.Equal(got, []int{http.StatusOK, http.StatusConflict}) {
+		t.Fatalf("PUT concurrentes = %v, quería uno 200 y otro 409", got)
+	}
+	if tags := leer().Tags; len(tags) != 1 {
+		t.Fatalf("tags tras los PUT concurrentes = %v, quería solo el del que entró", idsDeTags(tags))
+	}
+}
+
+func ptrTo(n int) *int { return &n }
 
 // TestPuntajeSinDesbordamiento prueba la parte 4 de la migración 007: un
 // puntaje por encima del máximo de INTEGER se guarda bien al recalcular por

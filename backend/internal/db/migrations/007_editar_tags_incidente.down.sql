@@ -1,6 +1,7 @@
 DROP TRIGGER IF EXISTS trg_quitar_confirmaciones_de_tag ON public.tags;
 DROP FUNCTION IF EXISTS public.quitar_confirmaciones_de_tag();
 DROP INDEX IF EXISTS public.idx_reporte_tag_counts_tag_id;
+ALTER TABLE public.incidentes DROP COLUMN IF EXISTS version_tags;
 ALTER TABLE public.tags DROP CONSTRAINT IF EXISTS tags_peso_rango;
 -- Falla si algún puntaje ya no cabe en INTEGER: mejor que truncarlo.
 ALTER TABLE public.reportes_scores

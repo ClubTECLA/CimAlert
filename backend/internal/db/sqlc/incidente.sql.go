@@ -14,7 +14,7 @@ import (
 const createIncidente = `-- name: CreateIncidente :one
 INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
 `
 
 type CreateIncidenteParams struct {
@@ -44,6 +44,7 @@ func (q *Queries) CreateIncidente(ctx context.Context, arg CreateIncidenteParams
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
@@ -120,7 +121,7 @@ func (q *Queries) DeleteTags(ctx context.Context, arg DeleteTagsParams) error {
 }
 
 const getIncidenteById = `-- name: GetIncidenteById :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes WHERE id = $1
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1
 `
 
 func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, error) {
@@ -134,12 +135,13 @@ func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, erro
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
 
 const getIncidenteByIdForUpdate = `-- name: GetIncidenteByIdForUpdate :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes WHERE id = $1 FOR UPDATE
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error) {
@@ -153,12 +155,29 @@ func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incide
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
 
+const incrementarVersionTags = `-- name: IncrementarVersionTags :one
+UPDATE incidentes
+SET version_tags = version_tags + 1
+WHERE id = $1
+RETURNING version_tags
+`
+
+// Sube la versión del catálogo de tags del incidente. Va en la misma
+// transacción que el cambio, con el incidente bloqueado.
+func (q *Queries) IncrementarVersionTags(ctx context.Context, id int) (int, error) {
+	row := q.db.QueryRow(ctx, incrementarVersionTags, id)
+	var version_tags int
+	err := row.Scan(&version_tags)
+	return version_tags, err
+}
+
 const listIncidentes = `-- name: ListIncidentes :many
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes
 WHERE esta_activo OR $1::boolean
 ORDER BY nombre
 `
@@ -182,6 +201,7 @@ func (q *Queries) ListIncidentes(ctx context.Context, incluirInactivos bool) ([]
 			&i.Radio,
 			&i.EstaActivo,
 			&i.Color,
+			&i.VersionTags,
 		); err != nil {
 			return nil, err
 		}
@@ -364,7 +384,7 @@ SET
     esta_activo = $6,
     color = $7
 WHERE id = $1
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
 `
 
 type UpdateIncidenteParams struct {
@@ -396,6 +416,7 @@ func (q *Queries) UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
