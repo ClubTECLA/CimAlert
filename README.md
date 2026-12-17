@@ -203,11 +203,14 @@ Para volver a la versión anterior hay dos caminos:
 
    ```bash
    docker compose down
-   docker compose up -d postgres
+   docker compose up -d --wait postgres
    docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < respaldo-AAAA-MM-DD-HHMM.dump
+   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL;"'
    docker compose up -d --build
    ```
+
+   Corre cada comando solo si el anterior terminó bien (`--wait` espera a que Postgres pase su healthcheck). El `UPDATE` cierra todas las sesiones restauradas: el respaldo no sabe qué sesiones se cerraron o qué cuentas se suspendieron después de sacarlo, y sin él volverían a servir. Todos tendrán que iniciar sesión otra vez. Revisa también a mano las cuentas suspendidas o borradas después del respaldo.
 
 2. **Bajar la migración** con `migrate ... down 1` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
 

@@ -24,15 +24,25 @@
 --    Antes no había CHECK, así que puede haber pesos fuera de rango: se
 --    ajustan al límite más cercano (menos de 1 -> 1, más de 1000 -> 1000) y
 --    se recalcula el puntaje de los reportes que tienen esos tags. El peso
---    original queda en tags_peso_antes_007, y el down lo devuelve (salvo
---    que un administrador haya cambiado ese peso después) y recalcula.
+--    original queda en tags_peso_antes_007, y el down lo devuelve y
+--    recalcula. Si después cambia el peso de ese tag (por la API o directo
+--    en la base), un trigger borra su fila: el down ya no lo toca, aunque
+--    el peso vuelva al valor ajustado.
 -- 5. incidentes.version_tags: sube cada vez que cambia el catálogo de tags.
 --    El PUT que manda tags debe traer la versión que leyó y, si ya no es la
 --    actual, responde 409 sin tocar nada: así un PUT hecho sobre un catálogo
 --    viejo (otro admin lo cambió, o es un reintento) no borra ni edita tags
 --    que el admin no vio.
+--    Los incidentes que ya existen empiezan en los segundos desde
+--    2026-01-01, no en 0: si la migración se baja y se vuelve a aplicar, la
+--    versión de cada incidente queda por encima de cualquiera que se haya
+--    leído antes, y un PUT armado antes de eso responde 409. Los incidentes
+--    nuevos empiezan en 0. INTEGER alcanza hasta 2094.
 ALTER TABLE public.incidentes
     ADD COLUMN version_tags integer DEFAULT 0 NOT NULL;
+
+UPDATE public.incidentes
+SET version_tags = floor(extract(epoch FROM now() - timestamptz '2026-01-01 00:00:00+00'))::integer;
 
 ALTER TABLE public.reportes_scores
     ALTER COLUMN total_score TYPE bigint;
@@ -74,6 +84,22 @@ WHERE peso NOT BETWEEN 1 AND 1000;
 
 ALTER TABLE public.tags
     ADD CONSTRAINT tags_peso_rango CHECK (peso BETWEEN 1 AND 1000);
+
+-- Cualquier cambio de peso posterior a la migración le quita al down el
+-- derecho de devolver el peso original de ese tag. Se crea después del
+-- ajuste de arriba para que ese UPDATE no borre las filas recién guardadas.
+CREATE FUNCTION public.olvidar_peso_antes_007() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    DELETE FROM tags_peso_antes_007 WHERE tag_id = NEW.id;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_olvidar_peso_antes_007 AFTER UPDATE OF peso ON public.tags
+    FOR EACH ROW WHEN (NEW.peso IS DISTINCT FROM OLD.peso)
+    EXECUTE FUNCTION public.olvidar_peso_antes_007();
 
 CREATE OR REPLACE FUNCTION public.update_tag_counts() RETURNS trigger
     LANGUAGE plpgsql

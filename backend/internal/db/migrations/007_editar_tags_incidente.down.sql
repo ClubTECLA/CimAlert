@@ -1,12 +1,15 @@
 DROP TRIGGER IF EXISTS trg_quitar_confirmaciones_de_tag ON public.tags;
+DROP TRIGGER IF EXISTS trg_olvidar_peso_antes_007 ON public.tags;
+DROP FUNCTION IF EXISTS public.olvidar_peso_antes_007();
 DROP FUNCTION IF EXISTS public.quitar_confirmaciones_de_tag();
 DROP INDEX IF EXISTS public.idx_reporte_tag_counts_tag_id;
 ALTER TABLE public.incidentes DROP COLUMN IF EXISTS version_tags;
 ALTER TABLE public.tags DROP CONSTRAINT IF EXISTS tags_peso_rango;
 
--- Devuelve los pesos que el up ajustó, salvo los que un administrador cambió
--- después (ya no tienen el valor ajustado), y recalcula el puntaje de los
--- reportes que tienen esos tags, todavía en BIGINT.
+-- Devuelve los pesos que el up ajustó y recalcula el puntaje de los reportes
+-- que tienen esos tags, todavía en BIGINT. Los tags cuyo peso cambió después
+-- ya no tienen fila (trg_olvidar_peso_antes_007); la condición sobre el peso
+-- ajustado queda como respaldo.
 UPDATE public.tags t
 SET peso = a.peso_original
 FROM public.tags_peso_antes_007 a
