@@ -47,18 +47,26 @@ const (
 )
 
 // Límites de las columnas (incidentes.nombre VARCHAR(100), tags.nombre
-// VARCHAR(50)) y de tags por incidente: el PUT manda el catálogo completo
-// (maxItems en el contrato), así que agregar tags tampoco puede pasarlo.
+// VARCHAR(50)) y de tags por incidente.
+//
+// maxTags solo frena que un catálogo crezca: antes POST /tags limitaba 50 por
+// petición, no en total, así que puede haber catálogos más grandes. Esos se
+// pueden seguir editando con el PUT sin perder tags, siempre que no crezcan
+// (ver planearTags); POST /tags ya no les agrega más. maxTagsPorPut es solo
+// un tope de seguridad para el tamaño de la petición (maxItems en el
+// contrato).
 const (
 	maxNombreIncidente = 100
 	maxNombreTag       = 50
 	maxTags            = 50
+	maxTagsPorPut      = 1000
 )
 
 // maxPeso acota el peso de un tag (también lo exige el CHECK tags_peso_rango).
-// Con a lo más maxTags tags por reporte, el puntaje más alto posible es
-// maxTags * maxPeso * count, y count es INTEGER: unos 1.07e14, que cabe de
-// sobra en reportes_scores.total_score (BIGINT), así que ni las
+// El puntaje de un reporte es la suma de peso * count de los tags de su
+// incidente, y count es INTEGER: con maxPeso, total_score (BIGINT) aguanta
+// catálogos de hasta unos 4 millones de tags (9.2e18 / (1000 * 2^31)), muy
+// por encima de lo que permiten maxTags y maxTagsPorPut, así que ni las
 // confirmaciones ni el recálculo al cambiar un peso pueden desbordarlo.
 const maxPeso = 1000
 
@@ -369,8 +377,8 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 // positivos. Que cada id sea de este incidente lo comprueba planearTags,
 // dentro de la transacción.
 func validarTagsEditados(pedidos []TagEditado) ([]TagEditado, error) {
-	if len(pedidos) > maxTags {
-		return nil, fmt.Errorf("%w: un incidente no puede tener más de %d tags", ErrInvalido, maxTags)
+	if len(pedidos) > maxTagsPorPut {
+		return nil, fmt.Errorf("%w: no se pueden mandar más de %d tags", ErrInvalido, maxTagsPorPut)
 	}
 
 	out := make([]TagEditado, 0, len(pedidos))
@@ -417,6 +425,13 @@ func validarTagsEditados(pedidos []TagEditado) ([]TagEditado, error) {
 // nuevo. Así reintentar un PUT que ya se aplicó (el cliente aún no tiene el
 // id del tag creado) no elimina ese tag ni las confirmaciones que ya tenga.
 func planearTags(existentes []sqlc.Tag, pedidos []TagEditado) (planTags, error) {
+	// Hasta maxTags siempre; un catálogo que ya tenía más puede quedarse igual
+	// o bajar, pero no crecer.
+	if len(pedidos) > maxTags && len(pedidos) > len(existentes) {
+		return planTags{}, fmt.Errorf("%w: un incidente no puede tener más de %d tags (o más de los que ya tenía, si ya pasaba de %d)",
+			ErrInvalido, maxTags, maxTags)
+	}
+
 	porID := make(map[int]sqlc.Tag, len(existentes))
 	for _, t := range existentes {
 		porID[t.ID] = t

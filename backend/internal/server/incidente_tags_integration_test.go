@@ -627,6 +627,55 @@ func TestAgregarTags_LimiteDelCatalogo(t *testing.T) {
 	}
 }
 
+// TestActualizarIncidente_CatalogoDeMasDe50: un catálogo que ya pasaba de
+// 50 tags (antes POST /tags solo limitaba 50 por petición) se puede editar
+// por PUT sin perder tags, pero no crecer; POST /tags ya no le agrega más.
+func TestActualizarIncidente_CatalogoDeMasDe50(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente()})
+
+	// Como lo habría dejado la versión anterior: 60 tags, insertados directo.
+	if _, err := testPool(t).Exec(t.Context(),
+		`INSERT INTO tags (incidente_id, nombre, peso) SELECT $1, 'tag ' || i, 1 FROM generate_series(1, 60) i`, inc.Id); err != nil {
+		t.Fatalf("insertando tags: %v", err)
+	}
+	leer := func() httpapi.Incidente {
+		t.Helper()
+		return decode[httpapi.Incidente](t, admin.expect(http.StatusOK, http.MethodGet, fmt.Sprintf("/v1/incidentes/%d", inc.Id), nil))
+	}
+	todos := func(actual httpapi.Incidente) []map[string]any {
+		tags := make([]map[string]any, 0, len(actual.Tags))
+		for _, tg := range actual.Tags {
+			tags = append(tags, map[string]any{"id": tg.Id, "nombre": tg.Nombre, "peso": tg.Peso})
+		}
+		return tags
+	}
+
+	// Editar sin crecer: renombrar uno y cambiar el peso de otro.
+	actual := leer()
+	tags := todos(actual)
+	tags[0]["nombre"], tags[1]["peso"] = "renombrado", 3
+	admin.actualizarConVersion(http.StatusOK, inc, &actual.VersionTags, tags)
+	if got := leer(); len(got.Tags) != 60 {
+		t.Fatalf("tags tras editar = %d, quería 60", len(got.Tags))
+	}
+
+	// Crecer a 61: no, y nada cambia.
+	actual = leer()
+	admin.actualizarConVersion(http.StatusBadRequest, inc, &actual.VersionTags, append(todos(actual), map[string]any{"nombre": "nuevo", "peso": 1}))
+	admin.expect(http.StatusBadRequest, http.MethodPost, fmt.Sprintf("/v1/incidentes/%d/tags", inc.Id), []map[string]any{{"nombre": "nuevo"}})
+	if got := leer(); len(got.Tags) != 60 || got.VersionTags != actual.VersionTags {
+		t.Fatalf("tras crecer: %d tags, version %d; quería 60 y %d", len(got.Tags), got.VersionTags, actual.VersionTags)
+	}
+
+	// Bajar a 55 sí.
+	admin.actualizarConVersion(http.StatusOK, inc, &actual.VersionTags, todos(actual)[:55])
+	if got := leer(); len(got.Tags) != 55 {
+		t.Fatalf("tags tras quitar 5 = %d, quería 55", len(got.Tags))
+	}
+}
+
 // TestBorrarCuenta_EsperaEdicionDelCatalogo: si un admin está cambiando el
 // peso de un tag cuando un usuario que lo confirmó borra su cuenta, el
 // borrado espera a la edición y descuenta el peso nuevo. Sin esperar,

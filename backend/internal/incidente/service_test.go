@@ -653,7 +653,7 @@ func TestIncidenteService_Actualizar_ListaVaciaEliminaTodos(t *testing.T) {
 }
 
 func TestIncidenteService_Actualizar_TagsInvalidos(t *testing.T) {
-	demasiados := make([]TagEditado, maxTags+1)
+	demasiados := make([]TagEditado, maxTagsPorPut+1)
 	for i := range demasiados {
 		demasiados[i] = TagEditado{Nombre: fmt.Sprintf("tag %d", i), Peso: 1}
 	}
@@ -670,7 +670,7 @@ func TestIncidenteService_Actualizar_TagsInvalidos(t *testing.T) {
 		{name: "peso mayor a maxPeso", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: maxPeso + 1}}},
 		{name: "id repetido", tags: []TagEditado{{ID: ptr(1), Nombre: "a", Peso: 1}, {ID: ptr(1), Nombre: "b", Peso: 1}}},
 		{name: "id 0", tags: []TagEditado{{ID: ptr(0), Nombre: "a", Peso: 1}}},
-		{name: "más de maxTags", tags: demasiados},
+		{name: "más de maxTagsPorPut", tags: demasiados},
 	}
 
 	for _, tt := range tests {
@@ -804,6 +804,49 @@ func TestIncidenteService_AgregarTags_LimiteDelCatalogo(t *testing.T) {
 	}
 	if _, err := svc.AgregarTags(context.Background(), 1, uuid.New(), []NuevoTag{{Nombre: "x"}}); err != nil {
 		t.Fatalf("AgregarTags() hasta el límite: error = %v", err)
+	}
+}
+
+// TestPlanearTags_CatalogoGrande prueba el límite de maxTags: un catálogo
+// no puede pasar de 50, pero uno que ya pasaba (de antes de este límite) se
+// puede editar sin perder tags, mientras no crezca.
+func TestPlanearTags_CatalogoGrande(t *testing.T) {
+	catalogo := func(n int) ([]sqlc.Tag, []TagEditado) {
+		existentes := make([]sqlc.Tag, n)
+		pedidos := make([]TagEditado, n)
+		for i := range n {
+			existentes[i] = sqlc.Tag{ID: i + 1, IncidenteID: 7, Nombre: fmt.Sprintf("t%d", i), Peso: 1}
+			pedidos[i] = TagEditado{ID: ptr(i + 1), Nombre: fmt.Sprintf("t%d", i), Peso: 1}
+		}
+		return existentes, pedidos
+	}
+
+	// 50 -> 51: no.
+	existentes, pedidos := catalogo(maxTags)
+	if _, err := planearTags(existentes, append(pedidos, TagEditado{Nombre: "nuevo", Peso: 1})); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("crecer a %d: error = %v, want %v", maxTags+1, err, ErrInvalido)
+	}
+
+	// 60 existentes: editarlos todos (renombrar y cambiar un peso) sí.
+	existentes, pedidos = catalogo(maxTags + 10)
+	pedidos[0].Nombre, pedidos[1].Peso = "renombrado", 5
+	plan, err := planearTags(existentes, pedidos)
+	if err != nil {
+		t.Fatalf("editar %d sin crecer: error = %v", len(pedidos), err)
+	}
+	if len(plan.Modificar) != 2 || len(plan.Borrar) != 0 || len(plan.Crear) != 0 {
+		t.Fatalf("plan = %d modificar, %d borrar, %d crear; want 2, 0, 0", len(plan.Modificar), len(plan.Borrar), len(plan.Crear))
+	}
+
+	// Cambiar uno por otro nuevo sin crecer, también.
+	cambio := append(slices.Clone(pedidos[1:]), TagEditado{Nombre: "otro", Peso: 1})
+	if plan, err = planearTags(existentes, cambio); err != nil || len(plan.Borrar) != 1 || len(plan.Crear) != 1 {
+		t.Fatalf("reemplazar uno: plan = %+v, error = %v", plan, err)
+	}
+
+	// Pero no crecer más de lo que ya tenía.
+	if _, err := planearTags(existentes, append(pedidos, TagEditado{Nombre: "nuevo", Peso: 1})); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("crecer de %d: error = %v, want %v", len(existentes), err, ErrInvalido)
 	}
 }
 

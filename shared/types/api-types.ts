@@ -1452,7 +1452,7 @@ export interface components {
              * @example 3
              */
             version_tags?: number;
-            /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se toma ese), y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). */
+            /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se toma ese), y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). Un incidente no puede pasar de 50 tags; uno que ya tenía más (de antes de este límite) se puede editar mientras no crezca. */
             tags?: components["schemas"]["editar_tag_request"][];
         };
         /** @description Un usuario del sistema. */

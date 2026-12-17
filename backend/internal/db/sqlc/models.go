@@ -298,6 +298,12 @@ type Tag struct {
 	Peso        int    `json:"peso"`
 }
 
+type TagsPesoAntes007 struct {
+	TagID        int `json:"tag_id"`
+	PesoOriginal int `json:"peso_original"`
+	PesoAjustado int `json:"peso_ajustado"`
+}
+
 type TiposCentro struct {
 	ID     int    `json:"id"`
 	Nombre string `json:"nombre"`

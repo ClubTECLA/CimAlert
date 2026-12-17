@@ -3,6 +3,31 @@ DROP FUNCTION IF EXISTS public.quitar_confirmaciones_de_tag();
 DROP INDEX IF EXISTS public.idx_reporte_tag_counts_tag_id;
 ALTER TABLE public.incidentes DROP COLUMN IF EXISTS version_tags;
 ALTER TABLE public.tags DROP CONSTRAINT IF EXISTS tags_peso_rango;
+
+-- Devuelve los pesos que el up ajustó, salvo los que un administrador cambió
+-- después (ya no tienen el valor ajustado), y recalcula el puntaje de los
+-- reportes que tienen esos tags, todavía en BIGINT.
+UPDATE public.tags t
+SET peso = a.peso_original
+FROM public.tags_peso_antes_007 a
+WHERE t.id = a.tag_id AND t.peso = a.peso_ajustado;
+
+UPDATE public.reportes_scores rs
+SET total_score = s.total
+FROM (
+    SELECT rtc.reporte_id, SUM(t.peso::bigint * rtc.count)::bigint AS total
+    FROM public.reporte_tag_counts rtc
+    JOIN public.tags t ON t.id = rtc.tag_id
+    WHERE rtc.reporte_id IN (
+        SELECT reporte_id FROM public.reporte_tag_counts
+        WHERE tag_id IN (SELECT tag_id FROM public.tags_peso_antes_007)
+    )
+    GROUP BY rtc.reporte_id
+) s
+WHERE rs.reporte_id = s.reporte_id;
+
+DROP TABLE public.tags_peso_antes_007;
+
 -- Falla si algún puntaje ya no cabe en INTEGER: mejor que truncarlo.
 ALTER TABLE public.reportes_scores
     ALTER COLUMN total_score TYPE integer;

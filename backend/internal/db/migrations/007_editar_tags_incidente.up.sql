@@ -17,14 +17,15 @@
 --    tienen.
 -- 4. El puntaje no puede desbordarse: el peso de un tag queda entre 1 y 1000
 --    (igual que valida el servicio), total_score pasa a BIGINT y el trigger
---    suma en BIGINT. Con a lo más 50 tags por incidente y count INTEGER, el
---    peor caso es 50 * 1000 * 2^31 (~1.07e14), muy por debajo del límite de
---    BIGINT. Antes un peso grande o un recálculo podían pasar del límite de
---    INTEGER y hacer fallar la confirmación o el PUT completo.
+--    suma en BIGINT. Con count INTEGER, un reporte tendría que tener unos 4
+--    millones de tags con peso 1000 para pasar del límite de BIGINT. Antes
+--    un peso grande o un recálculo podían pasar del límite de INTEGER y
+--    hacer fallar la confirmación o el PUT completo.
 --    Antes no había CHECK, así que puede haber pesos fuera de rango: se
 --    ajustan al límite más cercano (menos de 1 -> 1, más de 1000 -> 1000) y
---    se recalcula el puntaje de los reportes que tienen esos tags. El down
---    no devuelve los pesos originales.
+--    se recalcula el puntaje de los reportes que tienen esos tags. El peso
+--    original queda en tags_peso_antes_007, y el down lo devuelve (salvo
+--    que un administrador haya cambiado ese peso después) y recalcula.
 -- 5. incidentes.version_tags: sube cada vez que cambia el catálogo de tags.
 --    El PUT que manda tags debe traer la versión que leyó y, si ya no es la
 --    actual, responde 409 sin tocar nada: así un PUT hecho sobre un catálogo
@@ -35,6 +36,18 @@ ALTER TABLE public.incidentes
 
 ALTER TABLE public.reportes_scores
     ALTER COLUMN total_score TYPE bigint;
+
+-- Los pesos que se van a ajustar, con su valor original, para que el down
+-- los pueda devolver. Si el tag se borra, su fila ya no hace falta.
+CREATE TABLE public.tags_peso_antes_007 (
+    tag_id integer PRIMARY KEY REFERENCES public.tags (id) ON DELETE CASCADE,
+    peso_original integer NOT NULL,
+    peso_ajustado integer NOT NULL
+);
+INSERT INTO public.tags_peso_antes_007 (tag_id, peso_original, peso_ajustado)
+SELECT id, peso, LEAST(GREATEST(peso, 1), 1000)
+FROM public.tags
+WHERE peso NOT BETWEEN 1 AND 1000;
 
 -- Primero los puntajes, ya con el peso ajustado de cada tag; después los
 -- pesos. Así basta una consulta para cada cosa.

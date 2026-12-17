@@ -191,6 +191,33 @@ Si está vacía o en una versión menor pasa, y `migrate` la crea o la actualiza
 
 **Agregar un cambio.** Crea `002_nombre.up.sql` y `002_nombre.down.sql` en `backend/internal/db/migrations/` y levanta el stack; no hay que tocar nada más. No edites `001_baseline` una vez desplegada.
 
+**Respaldo antes de desplegar y cómo volver atrás.** Una vez aplicada una migración nueva, la versión anterior del proyecto ya no arranca sobre esa base: su `dbcheck` la ve más nueva que su código y se detiene. En un servidor con datos, saca un respaldo **antes** de levantar la versión nueva:
+
+```bash
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > respaldo-$(date +%F-%H%M).dump
+```
+
+Para volver a la versión anterior hay dos caminos:
+
+1. **Restaurar el respaldo** (recupera todo lo que había antes de desplegar; se pierde lo escrito después). Con la versión anterior del proyecto:
+
+   ```bash
+   docker compose down
+   docker compose up -d postgres
+   docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+   docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < respaldo-AAAA-MM-DD-HHMM.dump
+   docker compose up -d --build
+   ```
+
+2. **Bajar la migración** con `migrate ... down 1` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
+
+Lo que **no** deshace el down de `007_editar_tags_incidente`, y por lo que en ese caso conviene el respaldo:
+
+- Los tags que se eliminaron con `PUT /incidentes/{id}` (y las confirmaciones que tenían en los reportes), los renombres y los cambios de peso hechos por la API.
+- Falla, sin cambiar nada, si algún puntaje ya no cabe en `INTEGER`; entonces solo queda restaurar el respaldo.
+
+Sí devuelve los pesos fuera de 1–1000 que la migración ajustó (salvo los que un administrador cambió después) y recalcula esos puntajes.
+
 **Verificar la base.**
 
 ```bash
