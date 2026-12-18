@@ -10,6 +10,7 @@ Features y fixes que quedaron pendientes para las siguientes versiones del CimAl
 - [ ] Bloquear inicio de sesión por google a ciudadanos desde webAdmin **_#fix_**
 - [ ] Mejorar sistema de notificaciones **_#refactor_**
 - [ ] Asignación de tareas por dependencia. **_#feature_**
+- [ ] Moderación desde la app movil a comentarios y multimedia. **_#feature_**
 
 ### En progreso
 
