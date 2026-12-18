@@ -29,7 +29,8 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 tiempo_limite: 0,
                 radio: 0,
                 tags: [],
-                esta_activo: false
+                esta_activo: false,
+                version_tags: 0
             },
     );
 

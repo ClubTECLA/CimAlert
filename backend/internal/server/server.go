@@ -96,7 +96,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 
 	return NewRouter(Handlers{
 		Reportes:    reporte.NewHandler(reportes),
-		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(pool))),
+		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(pool), hub)),
 		Comentarios: comentario.NewHandler(comentario.NewService(comentario.NewStore(pool))),
 		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, cfg.AdminEmail), rec, usuario.CookieConfig{Path: cfg.CookiePath, Secure: cfg.CookieSecure}),
 		// multimedia usa su Store: borrar un archivo borra la fila y escribe el

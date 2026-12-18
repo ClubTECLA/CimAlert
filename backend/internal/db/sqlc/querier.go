@@ -66,6 +66,12 @@ type Querier interface {
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
+	// Quita de todos los reportes las confirmaciones de los tags que se van a
+	// borrar del catálogo. Va antes de DeleteTags: así el trigger
+	// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
+	// conteo y el puntaje de cada reporte. Devuelve el reporte de cada fila
+	// borrada, para saber a cuántos reportes afectó.
+	DeleteIncidenteTagsByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error)
 	DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
@@ -79,6 +85,7 @@ type Querier interface {
 	DeleteRole(ctx context.Context, id int) (int64, error)
 	// Sesiones vencidas antes de @vencidas_antes o revocadas antes de @revocadas_antes.
 	DeleteSesionesViejas(ctx context.Context, arg DeleteSesionesViejasParams) (int64, error)
+	DeleteTags(ctx context.Context, arg DeleteTagsParams) error
 	// Quita los tags que el usuario había confirmado en el reporte y ya no
 	// vienen en tag_ids. Con un arreglo vacío quita todos los suyos (no uno NULL:
 	// con NULL no borraría nada). El trigger trg_update_tag_counts descuenta.
@@ -127,6 +134,9 @@ type Querier interface {
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)
 	GetUserWithRolByID(ctx context.Context, id uuid.UUID) (GetUserWithRolByIDRow, error)
+	// Sube la versión del catálogo de tags del incidente. Va en la misma
+	// transacción que el cambio, con el incidente bloqueado.
+	IncrementarVersionTags(ctx context.Context, id int) (int, error)
 	ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error)
 	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
 	// Catálogo para reconocer la categoría de cada fila al importar un dataset.
@@ -172,6 +182,9 @@ type Querier interface {
 	ListMultimediaPathsCreadas(ctx context.Context, arg ListMultimediaPathsCreadasParams) ([]string, error)
 	// De las rutas dadas, las que tienen fila en multimedia.
 	ListMultimediaPathsExistentes(ctx context.Context, paths []string) ([]string, error)
+	// Los reportes que tienen confirmado alguno de los tags, para avisar por
+	// SSE que cambiaron.
+	ListReportesByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error)
 	// Incluye los históricos: es el historial del usuario, no el mapa.
 	ListReportesByUserId(ctx context.Context, arg ListReportesByUserIdParams) ([]ListReportesByUserIdRow, error)
 	// sqlc no conoce PostGIS: el polígono viaja como texto GeoJSON y se convierte en el servidor.
@@ -186,6 +199,13 @@ type Querier interface {
 	ListReportesResumen(ctx context.Context, arg ListReportesResumenParams) ([]ListReportesResumenRow, error)
 	ListRoles(ctx context.Context) ([]Role, error)
 	ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]Tag, error)
+	// Los tags del incidente, bloqueados hasta el fin de la transacción y en
+	// orden de id. Las confirmaciones de tags en reportes toman un FOR SHARE
+	// sobre los mismos tags (LockTagsIncidenteCompartido), así que mientras se
+	// edita el catálogo ninguna confirmación de esos tags entra a medias: la que
+	// llegó antes ya está confirmada y se ve, y la que llega después espera y ve
+	// el catálogo nuevo (pesos nuevos, tags eliminados).
+	ListTagsByIncidenteIdForUpdate(ctx context.Context, incidenteID int) ([]Tag, error)
 	// Los tags de varios incidentes en una sola consulta, para no hacer una por
 	// incidente al listar.
 	ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int) ([]Tag, error)
@@ -202,6 +222,19 @@ type Querier interface {
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.
 	LockCambioRol(ctx context.Context) error
+	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
+	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
+	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
+	// catálogo (ListTagsByIncidenteIdForUpdate): si un admin está cambiando el
+	// peso o eliminando uno de esos tags, se espera a que termine, y el trigger
+	// descuenta del puntaje con el peso vigente.
+	LockTagsConfirmadosPorUsuario(ctx context.Context, addedBy uuid.UUID) error
+	// Bloquea (compartido) los tags del catálogo del incidente hasta el fin de la
+	// transacción, en orden de id. Editar el catálogo los bloquea en exclusiva
+	// (ListTagsByIncidenteIdForUpdate): así una confirmación no se cruza con un
+	// cambio de peso ni con el borrado de un tag, y los puntajes cuadran.
+	// Varias confirmaciones a la vez no se bloquean entre sí.
+	LockTagsIncidenteCompartido(ctx context.Context, incidenteID int) error
 	// Serializa los reemplazos de tags de un mismo usuario en un mismo reporte:
 	// sin esto, dos PUT simultáneos pueden dejar una mezcla de ambos conjuntos.
 	// Es un lock de transacción (se suelta en el commit o rollback) y no bloquea
@@ -209,6 +242,15 @@ type Querier interface {
 	LockTagsUsuario(ctx context.Context, arg LockTagsUsuarioParams) error
 	// Serializa por cuenta la emisión de PIN: la segunda petición espera aquí hasta que la primera termine.
 	LockUserByID(ctx context.Context, id uuid.UUID) error
+	// Recalcula desde cero el puntaje de los reportes que tienen alguno de los
+	// tags dados, con el peso actual de cada tag. Se usa después de cambiar el
+	// peso de un tag: el trigger suma y resta con el peso del momento, así que
+	// sin esto quitar una confirmación hecha con el peso anterior descuadraría el
+	// puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
+	// tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
+	// confirmación sume o reste mientras tanto. El producto se hace en BIGINT:
+	// peso * count en INTEGER se desbordaría antes de sumar.
+	RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error)
 	// password_changed_at solo se escribe en dos lugares: un flujo que probó el
 	// control del buzón (recuperación) y este vínculo con Google. Como en
 	// SetNewPasswordByUserID, $2 viene del reloj de la API.
@@ -233,6 +275,9 @@ type Querier interface {
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
+	// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
+	// el servicio ya lo haya comprobado.
+	UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error)
 	UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (UpdateUserRolRow, error)
 }
 

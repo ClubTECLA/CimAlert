@@ -10,6 +10,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 )
 
@@ -20,17 +21,21 @@ type store interface {
 	CreateTags(ctx context.Context, arg CreateTagsTxParams) ([]sqlc.Tag, error)
 	GetIncidenteById(ctx context.Context, id int) (sqlc.Incidente, error)
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]sqlc.Incidente, error)
-	UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, error)
+	UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, []uuid.UUID, error)
 	ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]sqlc.Tag, error)
 	ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int) ([]sqlc.Tag, error)
 }
 
 type Service struct {
-	store store
+	store      store
+	publicador realtime.Publicador
 }
 
-func NewService(store store) *Service {
-	return &Service{store: store}
+// NewService crea el servicio de incidentes. publicador avisa por SSE a los
+// clientes cuando editar el catálogo cambia los tags de reportes; puede ser
+// nil para no publicar nada.
+func NewService(store store, publicador realtime.Publicador) *Service {
+	return &Service{store: store, publicador: publicador}
 }
 
 // Valores por defecto de las columnas. Deben coincidir con los DEFAULT de la
@@ -42,12 +47,28 @@ const (
 )
 
 // Límites de las columnas (incidentes.nombre VARCHAR(100), tags.nombre
-// VARCHAR(50)) y de tags por petición (maxItems en el contrato).
+// VARCHAR(50)) y de tags por incidente.
+//
+// maxTags solo frena que un catálogo crezca: antes POST /tags limitaba 50 por
+// petición, no en total, así que puede haber catálogos más grandes. Esos se
+// pueden seguir editando con el PUT sin perder tags, siempre que no crezcan
+// (ver planearTags); POST /tags ya no les agrega más. maxTagsPorPut es solo
+// un tope de seguridad para el tamaño de la petición (maxItems en el
+// contrato).
 const (
 	maxNombreIncidente = 100
 	maxNombreTag       = 50
 	maxTags            = 50
+	maxTagsPorPut      = 1000
 )
+
+// maxPeso acota el peso de un tag (también lo exige el CHECK tags_peso_rango).
+// El puntaje de un reporte es la suma de peso * count de los tags de su
+// incidente, y count es INTEGER: con maxPeso, total_score (BIGINT) aguanta
+// catálogos de hasta unos 4 millones de tags (9.2e18 / (1000 * 2^31)), muy
+// por encima de lo que permiten maxTags y maxTagsPorPut, así que ni las
+// confirmaciones ni el recálculo al cambiar un peso pueden desbordarlo.
+const maxPeso = 1000
 
 var colorHex = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
@@ -139,8 +160,8 @@ func validarTags(nuevos []NuevoTag) ([]sqlc.CreateTagParams, error) {
 
 		peso := pesoPorDefecto
 		if t.Peso != nil {
-			if *t.Peso < 1 || *t.Peso > math.MaxInt32 {
-				return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, math.MaxInt32)
+			if *t.Peso < 1 || *t.Peso > maxPeso {
+				return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, maxPeso)
 			}
 			peso = *t.Peso
 		}
@@ -228,6 +249,9 @@ func (s *Service) AgregarTags(ctx context.Context, incidenteID int, userID uuid.
 	if err != nil {
 		return nil, err
 	}
+	if len(existentes)+len(tags) > maxTags {
+		return nil, fmt.Errorf("%w: un incidente no puede tener más de %d tags", ErrInvalido, maxTags)
+	}
 	usados := make(map[string]bool, len(existentes))
 	for _, t := range existentes {
 		usados[strings.ToLower(t.Nombre)] = true
@@ -244,8 +268,12 @@ func (s *Service) AgregarTags(ctx context.Context, incidenteID int, userID uuid.
 		ActorID:     userID,
 	})
 	if err != nil {
-		// Las dos comprobaciones de arriba pueden quedar viejas si otra
-		// petición crea el mismo tag o borra el incidente entre medio.
+		// Las comprobaciones de arriba pueden quedar viejas si otra petición
+		// cambia el catálogo entre medio: el store las repite dentro de la
+		// transacción, con el incidente bloqueado.
+		if db.IsNotFound(err) {
+			return nil, ErrNotFound
+		}
 		if db.IsUniqueViolation(err) {
 			return nil, ErrTagNameTaken
 		}
@@ -260,6 +288,11 @@ func (s *Service) AgregarTags(ctx context.Context, incidenteID int, userID uuid.
 // Actualizar reemplaza los datos de un incidente existente y deja constancia
 // en el historial, todo en una transacción. Devuelve el incidente con sus tags.
 // Valida igual que Crear para responder 400 antes de tocar la base.
+//
+// Si actual.Tags no es nil, también deja el catálogo de tags como viene (ver
+// planearTags): crea, edita y elimina en la misma transacción. Eliminar un tag
+// lo quita de los reportes que lo tenían, y cambiar su peso recalcula el
+// puntaje de esos reportes.
 func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, userID uuid.UUID) (Detalle, error) {
 	nombre := strings.TrimSpace(actual.Nombre)
 	if nombre == "" || utf8.RuneCountInString(nombre) > maxNombreIncidente {
@@ -281,7 +314,19 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 		return Detalle{}, fmt.Errorf("%w: color debe tener formato #RRGGBB", ErrInvalido)
 	}
 
-	detalle, err := s.store.UpdateIncidente(ctx, UpdateTxParams{
+	var tags *[]TagEditado
+	if actual.Tags != nil {
+		if actual.VersionTags == nil {
+			return Detalle{}, fmt.Errorf("%w: version_tags es obligatoria al mandar tags", ErrInvalido)
+		}
+		validados, err := validarTagsEditados(*actual.Tags)
+		if err != nil {
+			return Detalle{}, err
+		}
+		tags = &validados
+	}
+
+	detalle, reportes, err := s.store.UpdateIncidente(ctx, UpdateTxParams{
 		Incidente: sqlc.UpdateIncidenteParams{
 			ID:           id,
 			Nombre:       nombre,
@@ -291,16 +336,151 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 			EstaActivo:   actual.EstaActivo,
 			Color:        actual.Color,
 		},
-		ActorID: userID,
+		Tags:        tags,
+		VersionTags: actual.VersionTags,
+		ActorID:     userID,
 	})
 	if err != nil {
 		if db.IsNotFound(err) {
 			return Detalle{}, ErrNotFound
+		}
+		// Los nombres pedidos ya se validaron sin repetir, así que un UNIQUE
+		// roto en tags solo puede venir de una carrera con otra petición.
+		if db.IsUniqueViolationOn(err, "tags_incidente_id_nombre_key") {
+			return Detalle{}, ErrTagNameTaken
 		}
 		if db.IsUniqueViolation(err) {
 			return Detalle{}, ErrNameTaken
 		}
 		return Detalle{}, err
 	}
+
+	// Ya confirmado: los reportes que perdieron un tag o cuyo tag cambió de
+	// nombre se ven distintos, igual que tras ActualizarTags del reporte.
+	// Sin user_id: el stream lo recibe cualquier usuario con sesión y no debe
+	// saber qué administrador cambió el catálogo (queda en el historial).
+	if s.publicador != nil {
+		for _, r := range reportes {
+			s.publicador.Publicar(realtime.Evento{
+				Tipo:      realtime.EventoReporteActualizado,
+				ReporteID: r.String(),
+				Fecha:     realtime.AhoraMicro(),
+			})
+		}
+	}
 	return detalle, nil
+}
+
+// validarTagsEditados normaliza los tags pedidos al actualizar un incidente.
+// Rechaza lo mismo que validarTags (nombres vacíos, largos o repetidos sin
+// importar mayúsculas, pesos menores a 1) y además ids repetidos o no
+// positivos. Que cada id sea de este incidente lo comprueba planearTags,
+// dentro de la transacción.
+func validarTagsEditados(pedidos []TagEditado) ([]TagEditado, error) {
+	if len(pedidos) > maxTagsPorPut {
+		return nil, fmt.Errorf("%w: no se pueden mandar más de %d tags", ErrInvalido, maxTagsPorPut)
+	}
+
+	out := make([]TagEditado, 0, len(pedidos))
+	nombres := make(map[string]bool, len(pedidos))
+	ids := make(map[int]bool, len(pedidos))
+	for _, t := range pedidos {
+		nombre := strings.TrimSpace(t.Nombre)
+		if nombre == "" || utf8.RuneCountInString(nombre) > maxNombreTag {
+			return nil, fmt.Errorf("%w: cada tag debe tener entre 1 y %d caracteres", ErrInvalido, maxNombreTag)
+		}
+
+		clave := strings.ToLower(nombre)
+		if nombres[clave] {
+			return nil, fmt.Errorf("%w: tag %q repetido", ErrInvalido, nombre)
+		}
+		nombres[clave] = true
+
+		if t.Peso < 1 || t.Peso > maxPeso {
+			return nil, fmt.Errorf("%w: el peso de %q debe estar entre 1 y %d", ErrInvalido, nombre, maxPeso)
+		}
+
+		if t.ID != nil {
+			if *t.ID < 1 {
+				return nil, fmt.Errorf("%w: id de tag %d inválido", ErrInvalido, *t.ID)
+			}
+			if ids[*t.ID] {
+				return nil, fmt.Errorf("%w: el tag %d viene repetido", ErrInvalido, *t.ID)
+			}
+			ids[*t.ID] = true
+		}
+
+		out = append(out, TagEditado{ID: t.ID, Nombre: nombre, Peso: t.Peso})
+	}
+	return out, nil
+}
+
+// planearTags compara los tags que ya tiene el incidente con los pedidos
+// (ya validados) y decide qué hacer: los que traen ID y cambian de nombre o
+// de peso se modifican, los que no traen ID se crean, y los existentes que no
+// vienen se eliminan. Un ID que no es de este incidente es ErrInvalido.
+//
+// Un pedido sin ID cuyo nombre (sin importar mayúsculas) es el de un tag
+// existente que no viene por ID se toma como ese mismo tag, no como uno
+// nuevo. Así reintentar un PUT que ya se aplicó (el cliente aún no tiene el
+// id del tag creado) no elimina ese tag ni las confirmaciones que ya tenga.
+func planearTags(existentes []sqlc.Tag, pedidos []TagEditado) (planTags, error) {
+	// Hasta maxTags siempre; un catálogo que ya tenía más puede quedarse igual
+	// o bajar, pero no crecer.
+	if len(pedidos) > maxTags && len(pedidos) > len(existentes) {
+		return planTags{}, fmt.Errorf("%w: un incidente no puede tener más de %d tags (o más de los que ya tenía, si ya pasaba de %d)",
+			ErrInvalido, maxTags, maxTags)
+	}
+
+	porID := make(map[int]sqlc.Tag, len(existentes))
+	for _, t := range existentes {
+		porID[t.ID] = t
+	}
+
+	referenciados := make(map[int]bool, len(pedidos))
+	for _, p := range pedidos {
+		if p.ID == nil {
+			continue
+		}
+		if _, ok := porID[*p.ID]; !ok {
+			return planTags{}, fmt.Errorf("%w: el tag %d no es de este incidente", ErrInvalido, *p.ID)
+		}
+		referenciados[*p.ID] = true
+	}
+
+	porNombre := make(map[string]sqlc.Tag, len(existentes))
+	for _, t := range existentes {
+		clave := strings.ToLower(t.Nombre)
+		if _, repetido := porNombre[clave]; !referenciados[t.ID] && !repetido {
+			porNombre[clave] = t
+		}
+	}
+
+	var plan planTags
+	conservados := make(map[int]bool, len(pedidos))
+	for _, p := range pedidos {
+		var antes sqlc.Tag
+		var ok bool
+		if p.ID != nil {
+			antes, ok = porID[*p.ID]
+		} else {
+			antes, ok = porNombre[strings.ToLower(p.Nombre)]
+		}
+		if !ok {
+			plan.Crear = append(plan.Crear, sqlc.CreateTagParams{Nombre: p.Nombre, Peso: p.Peso})
+			continue
+		}
+
+		conservados[antes.ID] = true
+		if antes.Nombre != p.Nombre || antes.Peso != p.Peso {
+			plan.Modificar = append(plan.Modificar, tagModificado{Antes: antes, Nombre: p.Nombre, Peso: p.Peso})
+		}
+	}
+
+	for _, t := range existentes {
+		if !conservados[t.ID] {
+			plan.Borrar = append(plan.Borrar, t)
+		}
+	}
+	return plan, nil
 }

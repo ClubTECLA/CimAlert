@@ -1,6 +1,6 @@
 description: Tipo de incidente del catálogo, con sus etiquetas.
 type: object
-required: [id, nombre, etiqueta, tiempo_limite, radio, color, tags, esta_activo]
+required: [id, nombre, etiqueta, tiempo_limite, radio, color, tags, esta_activo, version_tags]
 properties:
   id:
     type: integer
@@ -35,3 +35,10 @@ properties:
   esta_activo:
     type: boolean
     description: Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos.
+  version_tags:
+    type: integer
+    minimum: 0
+    description: >-
+      Versión del catálogo de tags; sube cada vez que cambia (PUT con tags o
+      POST /incidentes/{id}/tags). Hay que mandarla en el PUT que cambia los tags.
+    example: 3

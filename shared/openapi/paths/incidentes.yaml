@@ -133,7 +133,18 @@ incidentePorId:
   put:
     operationId: actualizarIncidente
     summary: Actualizar un tipo de incidente
-    description: Actualiza la configuración de un tipo de incidente existente. Solo los administradores pueden modificarlo.
+    description: >-
+      Actualiza la configuración de un tipo de incidente existente. Solo los
+      administradores pueden modificarlo. Si se manda `tags`, es el catálogo
+      completo tal como debe quedar: los que traen id se editan, los que no
+      traen id se crean y los que ya existían y no vienen se eliminan. Al
+      eliminar un tag, los reportes que lo tenían se quedan sin él (y su
+      puntaje baja); al cambiar el peso de un tag, se recalcula el puntaje de
+      los reportes que lo tienen. Con `tags` también hay que mandar
+      `version_tags`, la del incidente que se leyó: si el catálogo cambió
+      desde entonces (otro administrador lo editó o la petición es un
+      reintento de una que ya se aplicó), responde 409 sin cambiar nada y hay
+      que volver a leer el incidente. Sin `tags`, el catálogo no se toca.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
@@ -153,7 +164,10 @@ incidentePorId:
             schema:
               $ref: '#/components/schemas/Incidente'
       '400':
-        description: Datos inválidos (p. ej. color mal formado)
+        description: >-
+          Datos inválidos (p. ej. color mal formado, tags repetidos en la
+          petición, tags sin version_tags o un id de tag que no es de este
+          incidente)
         content:
           application/json:
             schema:
@@ -177,7 +191,10 @@ incidentePorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '409':
-        description: Ya existe otro incidente con ese nombre
+        description: >-
+          Ya existe otro incidente con ese nombre, el incidente ya tiene un
+          tag con ese nombre, o los tags cambiaron desde la version_tags que
+          se mandó
         content:
           application/json:
             schema:
@@ -193,7 +210,7 @@ tagsIncidente:
   post:
     operationId: agregarTags
     summary: Agregar etiquetas a un tipo de incidente
-    description: Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo.
+    description: Agrega etiquetas al catálogo de un tipo de incidente existente. Solo los administradores pueden modificar el catálogo. Un tipo de incidente puede tener como máximo 50 etiquetas.
     tags: [Incidentes]
     security:
       - bearerAuth: [admin]
@@ -219,7 +236,7 @@ tagsIncidente:
               items:
                 $ref: '#/components/schemas/TagCatalogo'
       '400':
-        description: Datos inválidos (p. ej. tags repetidos en la petición)
+        description: Datos inválidos (p. ej. tags repetidos en la petición, o el catálogo pasaría de 50 tags)
         content:
           application/json:
             schema:
@@ -266,6 +283,8 @@ components:
       $ref: '../schemas/incidentes/crear_incidente_request.yaml'
     CrearTagRequest:
       $ref: '../schemas/tags/crear_tag_request.yaml'
+    EditarTagRequest:
+      $ref: '../schemas/tags/editar_tag_request.yaml'
     ActualizarIncidenteRequest:
       $ref: '../schemas/incidentes/actualizar_incidente_request.yaml'
     TagCatalogo:

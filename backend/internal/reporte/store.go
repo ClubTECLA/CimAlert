@@ -148,6 +148,13 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
 
+		// Antes de validar y de escribir: si un admin está editando el
+		// catálogo (pesos o tags eliminados), se espera a que termine y se
+		// valida contra el catálogo nuevo. Ver LockTagsIncidenteCompartido.
+		if err := q.LockTagsIncidenteCompartido(ctx, incidenteID); err != nil {
+			return err
+		}
+
 		validos, err := q.CountTagsByIncidenteId(ctx, sqlc.CountTagsByIncidenteIdParams{
 			IncidenteID: incidenteID,
 			TagIds:      tagIDs,
