@@ -210,7 +210,7 @@ Para volver a la versión anterior hay dos caminos:
    docker compose up -d --build
    ```
 
-   Corre cada comando solo si el anterior terminó bien (`--wait` espera a que Postgres pase su healthcheck). El `UPDATE` cierra todas las sesiones restauradas: el respaldo no sabe qué sesiones se cerraron o qué cuentas se suspendieron después de sacarlo, y sin él volverían a servir. Todos tendrán que iniciar sesión otra vez. Revisa también a mano las cuentas suspendidas o borradas después del respaldo.
+   Corre cada comando solo si el anterior terminó bien (`--wait` espera a que Postgres pase su healthcheck). El `UPDATE` cierra todas las sesiones restauradas: el respaldo no sabe qué sesiones se cerraron o qué cuentas se suspendieron después de sacarlo, y sin él volverían a servir. Todos tendrán que iniciar sesión otra vez. Antes del último `up`, cambia también `JWT_SECRET` y `RECOVERY_SECRET` en el `.env`: invalida los tokens de acceso que todavía no vencen y los códigos de recuperación de contraseña restaurados. Revisa a mano las cuentas suspendidas, borradas o con cambio de rol después del respaldo. Quien cambió su contraseña después del respaldo vuelve a tener la anterior y debe cambiarla otra vez.
 
 2. **Bajar la migración** con `migrate ... down 1` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
 
