@@ -72,19 +72,12 @@ export const etiquetaPrincipal = (categoria: CategoriaReporte): string | undefin
 export const elegirCategoria = (actual: CategoriaReporte[], categoria: CategoriaReporte): CategoriaReporte[] =>
   actual.length === 1 && actual[0] === categoria ? [] : [categoria];
 
-/**
- * Aplica `elegirCategoria` al formulario y mantiene coherentes las etiquetas: salen las de la
- * categoría que se deja (o se quita) y entra la etiqueta principal de la nueva.
- */
+//Aplica elegirCategoria y vacia las etiquetas, ninguna se marca sola ni pasa de una categoria a otra
 export function cambiarCategoria(
   form: { categorias: CategoriaReporte[]; tags: string[] },
   categoria: CategoriaReporte,
 ): { categorias: CategoriaReporte[]; tags: string[] } {
-  const categorias = elegirCategoria(form.categorias, categoria);
-  const salientes = form.categorias.filter((c) => !categorias.includes(c)).flatMap(etiquetasDe).map((e) => e.id);
-  const tags = form.tags.filter((t) => !salientes.includes(t));
-  const principal = categorias.length > 0 ? etiquetaPrincipal(categorias[0]) : undefined;
-  return { categorias, tags: principal && !tags.includes(principal) ? [...tags, principal] : tags };
+  return { categorias: elegirCategoria(form.categorias, categoria), tags: [] };
 }
 
 //Etiquetas que se ven con informacion adicional contraida

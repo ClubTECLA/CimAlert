@@ -245,11 +245,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
   };
 
-  /**
-   * Selección única: elegir otra categoría reemplaza a la anterior y tocar la elegida la quita. Se
-   * crea la etiqueta de la nueva ("Inundación", con el color de la categoría) y se van las
-   * etiquetas de la que se deja, para no dejar información adicional huérfana.
-   */
+  //Seleccion unica: otra categoria reemplaza a la anterior y las etiquetas marcadas se vacian
   const elegirCategoria = (categoria: CategoriaReporte): void => {
     setForm((prev) => ({ ...prev, ...cambiarCategoria(prev, categoria) }));
     setErrors((prev) => ({ ...prev, categoria: undefined }));

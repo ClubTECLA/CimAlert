@@ -7,7 +7,6 @@ import {
   categoriasVisibles,
   elegirCategoria,
   etiquetaDeCategoria,
-  etiquetasDe,
   etiquetasVisibles,
 } from './categorias';
 import type { CategoriaUI } from '@/features/categorias/categorias';
@@ -32,35 +31,19 @@ describe('elegirCategoria (selección única)', () => {
 });
 
 describe('cambiarCategoria', () => {
-  it('al elegir agrega la etiqueta principal de la categoría', () => {
-    expect(cambiarCategoria({ categorias: [], tags: [] }, 'luz')).toEqual({
-      categorias: ['luz'],
-      tags: ['sin luz'],
-    });
+  it('al elegir la primera categoría no marca ninguna etiqueta', () => {
+    expect(cambiarCategoria({ categorias: [], tags: [] }, 'luz')).toEqual({ categorias: ['luz'], tags: [] });
   });
 
-  it('al cambiar descarta las etiquetas de la anterior y conserva las ajenas a cualquier categoría', () => {
-    const r = cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón', 'otra'] }, 'drenaje');
-    expect(r.categorias).toEqual(['drenaje']);
-    expect(r.tags).toEqual(['otra', 'drenaje tapado']);
-  });
-
-  it('al deseleccionar quita las etiquetas de la categoría', () => {
-    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón'] }, 'luz')).toEqual({
-      categorias: [],
+  it('al cambiar de categoría vacía las etiquetas de la anterior', () => {
+    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón'] }, 'drenaje')).toEqual({
+      categorias: ['drenaje'],
       tags: [],
     });
   });
 
-  it('no duplica la etiqueta principal si ya estaba', () => {
-    const r = cambiarCategoria({ categorias: [], tags: ['sin luz'] }, 'luz');
-    expect(r.tags).toEqual(['sin luz']);
-  });
-
-  it('las etiquetas de la nueva categoría que ya estaban activas se conservan', () => {
-    const r = cambiarCategoria({ categorias: ['luz'], tags: ['sin luz'] }, 'inundacion');
-    expect(r.tags).toEqual(['inundación']);
-    expect(etiquetasDe('inundacion').map((e) => e.id)).toContain('inundación');
+  it('al deseleccionar quita la categoría y sus etiquetas', () => {
+    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz'] }, 'luz')).toEqual({ categorias: [], tags: [] });
   });
 });
 
