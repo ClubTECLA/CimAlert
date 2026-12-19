@@ -323,9 +323,10 @@ export const reportesMock: ReportesApi = {
   //Reemplaza las etiquetas del reporte por las de esos IDs; falla si el reporte no existe
   async actualizarTags(id, tagIds) {
     await delay(300);
-    if (!reportes.some((r) => r.id === id)) throw new Error(`Reporte ${id} no encontrado`);
     reportes = reportes.map((r) => (r.id === id ? { ...r, tags: nombresDeTags(tagIds) } : r));
-    return reportes.find((r) => r.id === id) as Reporte;
+    const actualizado = reportes.find((r) => r.id === id);
+    if (!actualizado) throw new Error(`Reporte ${id} no encontrado`);
+    return actualizado;
   },
 
   async apoyar(id) {

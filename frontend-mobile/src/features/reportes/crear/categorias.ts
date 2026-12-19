@@ -39,7 +39,6 @@ export function categoriasDelPicker(catalogo: readonly CategoriaUI[]): Categoria
   return [...delFigma, ...activas.filter((c) => !delFigma.includes(c))];
 }
 
-
 /**
  * Selección única: el backend solo admite una categoría por reporte. Tocar otra reemplaza a la
  * elegida; tocar la ya elegida la deselecciona (así se puede limpiar). Devuelve 0 o 1 elemento.

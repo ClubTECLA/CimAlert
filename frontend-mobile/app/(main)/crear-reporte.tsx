@@ -304,7 +304,11 @@ export default function CrearReporte() {
                 )}
               </View>
               {etiquetas.length === 0 ? (
-                <Text style={styles.etiquetasVacio}>Elige qué está pasando para ver etiquetas sugeridas.</Text>
+                <Text style={styles.etiquetasVacio}>
+                  {categoriaElegida
+                    ? 'Esta categoría no tiene etiquetas sugeridas.'
+                    : 'Elige qué está pasando para ver etiquetas sugeridas.'}
+                </Text>
               ) : (
                 <View style={styles.chips}>
                   {etiquetas.map((tag) => (

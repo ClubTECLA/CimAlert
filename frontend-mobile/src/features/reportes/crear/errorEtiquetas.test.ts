@@ -10,7 +10,7 @@ describe('errorDeEtiquetas', () => {
   it('con 400 (etiqueta que ya no es de la categoria) no se ofrece reintentar', () => {
     const error = errorDeEtiquetas(new ApiError(400, 'tag invalido'));
     expect(error.reintentable).toBe(false);
-    expect(error.mensaje).toContain('ya no estan disponibles');
+    expect(error.mensaje).toContain('ya no están disponibles');
   });
 
   it('con 401 (sesion expirada) no se ofrece reintentar', () => {
