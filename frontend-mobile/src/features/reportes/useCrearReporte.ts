@@ -3,11 +3,12 @@ import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
 import { cambiarCategoria, tituloReporte } from './crear/categorias';
+import { errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
+import { useActualizarTags, useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
 import { idSesionActual } from '@/lib/session';
 // ---------------------------------------------------------------------------
@@ -33,6 +34,12 @@ interface FormErrors {
 
 interface BorradorComentario {
   texto: string;
+  idSesion: number;
+}
+
+//Etiquetas marcadas al enviar, pendientes de guardarse en el reporte ya creado
+interface BorradorEtiquetas {
+  tagIds: number[];
   idSesion: number;
 }
 
@@ -78,6 +85,11 @@ export interface UseCrearReporteReturn {
   errorComentario: string | null;
   publicandoComentario: boolean;
   reintentarComentario: () => Promise<void>;
+  //El reporte se creo pero sus etiquetas no se guardaron
+  errorEtiquetas: ErrorEtiquetas | null;
+  enviandoEtiquetas: boolean;
+  //Reintenta guardar las etiquetas en el reporte ya creado, sin crear otro
+  reintentarEtiquetas: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +138,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const borradorComentario = useRef<BorradorComentario | null>(null);
   const [errorComentario, setErrorComentario] = useState<string | null>(null);
   const reintentandoComentario = useRef(false);
+  const actualizarTags = useActualizarTags();
+  const borradorEtiquetas = useRef<BorradorEtiquetas | null>(null);
+  const [errorEtiquetas, setErrorEtiquetas] = useState<ErrorEtiquetas | null>(null);
+  const reintentandoEtiquetas = useRef(false);
 
   const setComentario = (texto: string): void => {
     setForm((prev) => ({ ...prev, comentario: texto }));
@@ -159,6 +175,39 @@ export function useCrearReporte(): UseCrearReporteReturn {
       await publicarComentario(creado.id);
     } finally {
       reintentandoComentario.current = false;
+    }
+  };
+
+  //Guarda las etiquetas del borrador en el reporte; si cambio la sesion se descartan, igual que el comentario
+  const publicarEtiquetas = async (reporteId: string): Promise<void> => {
+    const borrador = borradorEtiquetas.current;
+    if (!borrador) return;
+
+    if (idSesionActual() !== borrador.idSesion) {
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(null);
+      return;
+    }
+
+    try {
+      const actualizado = await actualizarTags.mutateAsync({ reporteId, tagIds: borrador.tagIds });
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(null);
+      //La respuesta trae los nombres de las etiquetas: asi la pantalla de exito las muestra
+      setCreado((prev) => (prev && prev.id === reporteId ? { ...prev, tags: actualizado.tags } : prev));
+    } catch (err) {
+      console.error('[useCrearReporte] etiquetas error:', err);
+      setErrorEtiquetas(errorDeEtiquetas(err));
+    }
+  };
+
+  const reintentarEtiquetas = async (): Promise<void> => {
+    if (!creado || reintentandoEtiquetas.current) return;
+    reintentandoEtiquetas.current = true;
+    try {
+      await publicarEtiquetas(creado.id);
+    } finally {
+      reintentandoEtiquetas.current = false;
     }
   };
 
@@ -283,6 +332,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
   /** Envía los datos del formulario ya validado y guarda el reporte creado para la pantalla de éxito. */
   const crearNuevo = async (): Promise<Reporte | null> => {
     const categorias = form.categorias;
+    borradorEtiquetas.current = form.tags.length > 0 ? { tagIds: [...form.tags], idSesion: idSesionActual() } : null;
+    setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {
         titulo: tituloReporte(categorias[0], form.direccion),
@@ -300,6 +351,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     if (!falloFoto) {
       liberarFotoActual(form.fotoUri);
     }
+    await publicarEtiquetas(reporte.id);
     await publicarComentario(reporte.id);
     return reporte;
   };
@@ -363,6 +415,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
       setErrorComentario(null);
+      //Al confirmar un duplicado no se envian etiquetas, queda fuera de esta tarea
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(null);
 
       // Se registra la relación usuario-reporte.
       try {
@@ -466,5 +521,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     errorComentario,
     publicandoComentario: comentar.isPending,
     reintentarComentario,
+    errorEtiquetas,
+    enviandoEtiquetas: actualizarTags.isPending,
+    reintentarEtiquetas,
   };
 }

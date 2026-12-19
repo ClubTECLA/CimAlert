@@ -84,6 +84,18 @@ export function useComentar() {
   });
 }
 
+//Envia las etiquetas que confirmo el usuario e invalida el detalle para que se vean al abrir el reporte
+export function useActualizarTags() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reporteId, tagIds }: { reporteId: string; tagIds: number[] }) =>
+      reportesApi.actualizarTags(reporteId, tagIds),
+    onSuccess: async (_data, { reporteId }) => {
+      await queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
+    },
+  });
+}
+
 /** Registra al usuario como participante de un reporte duplicado e invalida las consultas relacionadas. */
 export function useConfirmarDuplicado() {
   const queryClient = useQueryClient();
