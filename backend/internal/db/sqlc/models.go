@@ -171,6 +171,7 @@ type Incidente struct {
 	Radio        *float64 `json:"radio"`
 	EstaActivo   bool     `json:"esta_activo"`
 	Color        string   `json:"color"`
+	VersionTags  int      `json:"version_tags"`
 }
 
 type IncidenteTag struct {
@@ -289,7 +290,7 @@ type ReporteTagCount struct {
 
 type ReportesScore struct {
 	ReporteID  uuid.UUID `json:"reporte_id"`
-	TotalScore int       `json:"total_score"`
+	TotalScore int64     `json:"total_score"`
 }
 
 type Role struct {
@@ -302,6 +303,12 @@ type Tag struct {
 	IncidenteID int    `json:"incidente_id"`
 	Nombre      string `json:"nombre"`
 	Peso        int    `json:"peso"`
+}
+
+type TagsPesoAntes007 struct {
+	TagID        int `json:"tag_id"`
+	PesoOriginal int `json:"peso_original"`
+	PesoAjustado int `json:"peso_ajustado"`
 }
 
 type TiposCentro struct {

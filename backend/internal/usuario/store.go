@@ -357,6 +357,11 @@ func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]str
 		if err := q.DeleteMultimediaByUserID(ctx, arg.UserID); err != nil {
 			return err
 		}
+		// Antes de quitar sus confirmaciones, como al confirmar tags: ver
+		// LockTagsConfirmadosPorUsuario.
+		if err := q.LockTagsConfirmadosPorUsuario(ctx, arg.UserID); err != nil {
+			return err
+		}
 		if err := q.DeleteIncidenteTagsByUserID(ctx, arg.UserID); err != nil {
 			return err
 		}

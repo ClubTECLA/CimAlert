@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.6] -
+### Versión en progreso
+
+### Agregado
+
+### Corregido
+- Se volvieron a quitar las fotos, videos y comentarios de los detalles de un reporte para la app móvil
+- Ahora el comentario se manda al momento de crear un reporte y no en los detalles de un reporte.
+
 ## [1.0.5] - 2026-12-14
 
 ### Agregado

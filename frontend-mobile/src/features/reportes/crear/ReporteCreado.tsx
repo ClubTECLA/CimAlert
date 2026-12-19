@@ -24,6 +24,9 @@ interface ReporteCreadoProps {
   onReintentarFoto?: () => void;
   onVer: () => void;
   onVolver: () => void;
+  errorComentario?: string | null;
+  publicandoComentario?: boolean;
+  onReintentarComentario?: () => void;
 }
 
 /** Une los nombres de las categorías en minúsculas, separados por comas y una «y» final. */
@@ -48,6 +51,9 @@ export function ReporteCreado({
   onReintentarFoto,
   onVer,
   onVolver,
+  errorComentario = null,
+  publicandoComentario = false,
+  onReintentarComentario,
 }: ReporteCreadoProps) {
   const insets = useSafeAreaInsets();
   const categoriaPrincipal = reporte.categorias[0];
@@ -127,6 +133,24 @@ export function ReporteCreado({
                   )}
                 </Pressable>
               )}
+            </View>
+          )}
+
+          {!!errorComentario && (
+            <View style={styles.avisoFoto} accessibilityLiveRegion="polite">
+              <Text style={styles.avisoFotoTexto}>{errorComentario}</Text>
+              <Pressable
+                onPress={onReintentarComentario}
+                disabled={publicandoComentario}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                {publicandoComentario ? (
+                  <ActivityIndicator color={colors.brandText} />
+                ) : (
+                  <Text style={styles.avisoFotoAccion}>Reintentar comentario</Text>
+                )}
+              </Pressable>
             </View>
           )}
 

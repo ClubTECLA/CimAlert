@@ -9,6 +9,10 @@ import {
   StyleSheet,
   Text,
   View,
+  TextInput,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +45,8 @@ const pares = <T,>(items: T[]): T[][] => {
   return filas;
 };
 
+const MAX_COMENTARIO = 500;
+
 /** Presenta el formulario de reporte (categoría única) y los pasos de duplicado y confirmación del reporte. */
 export default function CrearReporte() {
   const insets = useSafeAreaInsets();
@@ -67,6 +73,10 @@ export default function CrearReporte() {
     confirmarEsElMismo,
     seguirReportando,
     cancelarAvistamiento,
+    setComentario,
+    errorComentario,
+    publicandoComentario,
+    reintentarComentario,
   } = useCrearReporte();
   const setTarget = useMapaTargetStore((s) => s.setTarget);
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
@@ -81,6 +91,23 @@ export default function CrearReporte() {
   const [todasEtiquetas, setTodasEtiquetas] = useState(false);
   const [avisoEmergenciaCerrado, setAvisoEmergenciaCerrado] = useState(false);
   const slide = useRef(new Animated.Value(Dimensions.get('window').height)).current;
+  const scrollRef = useRef<ScrollView>(null);
+  const [tecladoVisible, setTecladoVisible] = useState(false);
+
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const mostrar = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setTecladoVisible(true));
+    const ocultar = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setTecladoVisible(false));
+
+    const abierto = Keyboard.addListener('keyboardDidShow', () => {
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    });
+    return () => {
+      mostrar.remove();
+      ocultar.remove();
+      abierto.remove();
+    };
+  }, []);
 
   useEffect(() => {
     Animated.timing(slide, { toValue: 0, duration: 260, useNativeDriver: true }).start();
@@ -113,6 +140,9 @@ export default function CrearReporte() {
           errorFoto={errorFoto}
           subiendoFoto={subiendoFoto}
           onReintentarFoto={reintentarFoto}
+          errorComentario={errorComentario}
+          publicandoComentario={publicandoComentario}
+          onReintentarComentario={() => void reintentarComentario()}
           onVer={() => {
             if (ocupado) return;
             setTarget({ lat: creado.lat, lng: creado.lng, nombre: creado.titulo, reporteId: creado.id });
@@ -198,121 +228,144 @@ export default function CrearReporte() {
         </View>
       ) : (
         /* ── Hoja "Reportar un incidente" ────────────────────────────────── */
-        <Animated.View style={[styles.sheet, { top: insets.top + 8, transform: [{ translateY: slide }] }]}>
-          <View style={styles.cabecera}>
-            <View>
-              <Text style={styles.titulo}>Reportar un incidente</Text>
-              <Text style={styles.subtitulo}>Tu reporte ayuda a toda la comunidad</Text>
-            </View>
-            <CerrarButton onPress={cerrar} />
-          </View>
-
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.contenido}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Ubicación */}
-            <Text style={styles.label}>Ubicación (Actual)</Text>
-            <View style={styles.mapaWrap}>
-              <UbicacionActual lat={form.lat} lng={form.lng} onLocationChange={setLocation} />
-            </View>
-            {!!errors.ubicacion && <Text style={styles.error}>{errors.ubicacion}</Text>}
-
-            {/* Categoría */}
-            <View style={[styles.filaLabel, styles.seccionCategoria]}>
-              <Text style={[styles.label, styles.tituloCategoria, errorCategoria && styles.labelError]}>
-                {errorCategoria ? '¿Qué está pasando? · OBLIGATORIO' : '¿Qué está pasando?'}
-              </Text>
-              <Pressable onPress={() => setExpandido(true)} accessibilityRole="button" hitSlop={8}>
-                <Text style={styles.verMas}>+ Ver mas</Text>
-              </Pressable>
-            </View>
-            <View style={[styles.grid, errorCategoria && styles.gridError]}>
-              {pares(visibles).map((fila, i) => (
-                <View key={i} style={styles.fila}>
-                  {fila.map((cat) => (
-                    <CategoriaCard
-                      key={cat}
-                      categoria={cat}
-                      {...datosDe(cat)}
-                      selected={form.categorias.includes(cat)}
-                      dimmed={errorCategoria}
-                      onPress={() => elegirCategoria(cat)}
-                    />
-                  ))}
-                  {fila.length === 1 && <View style={styles.huecoCategoria} />}
-                </View>
-              ))}
+        <KeyboardAvoidingView style={styles.tecladoWrap} behavior='padding' pointerEvents='box-none'>
+          <Animated.View style={[styles.sheet, { marginTop: insets.top + 8, transform: [{ translateY: slide }] }]}>
+            <View style={styles.cabecera}>
+              <View>
+                <Text style={styles.titulo}>Reportar un incidente</Text>
+                <Text style={styles.subtitulo}>Tu reporte ayuda a toda la comunidad</Text>
+              </View>
+              <CerrarButton onPress={cerrar} />
             </View>
 
-            {/* Foto */}
-            <Text style={[styles.label, styles.seccionFoto]}>toma o sube una foto (opcional)</Text>
-            <FotoReporte
-              fotoUri={form.fotoUri}
-              preparando={preparandoFoto}
-              error={errorSeleccionFoto}
-              sinPermisoCamara={sinPermisoCamara}
-              deshabilitado={isSubmitting}
-              onElegir={elegirFoto}
-              onQuitar={quitarFoto}
-            />
+            <ScrollView
+            ref={scrollRef}
+              style={styles.flex}
+              contentContainerStyle={styles.contenido}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
+              {/* Ubicación */}
+              <Text style={styles.label}>Ubicación (Actual)</Text>
+              <View style={styles.mapaWrap}>
+                <UbicacionActual lat={form.lat} lng={form.lng} onLocationChange={setLocation} />
+              </View>
+              {!!errors.ubicacion && <Text style={styles.error}>{errors.ubicacion}</Text>}
 
-            {/* Información adicional (etiquetas por categoría) */}
-            <View style={[styles.filaLabel, styles.seccionDescripcion]}>
-              <Text style={styles.label}>Información adicional</Text>
-              {hayMasEtiquetas && (
-                <Pressable onPress={() => setTodasEtiquetas((v) => !v)} accessibilityRole="button" hitSlop={8}>
-                  <Text style={styles.verMas}>{todasEtiquetas ? '− Ver menos' : '+ Ver mas'}</Text>
+              {/* Categoría */}
+              <View style={[styles.filaLabel, styles.seccionCategoria]}>
+                <Text style={[styles.label, styles.tituloCategoria, errorCategoria && styles.labelError]}>
+                  {errorCategoria ? '¿Qué está pasando? · OBLIGATORIO' : '¿Qué está pasando?'}
+                </Text>
+                <Pressable onPress={() => setExpandido(true)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={styles.verMas}>+ Ver mas</Text>
                 </Pressable>
-              )}
-            </View>
-            {etiquetas.length === 0 ? (
-              <Text style={styles.etiquetasVacio}>Elige qué está pasando para ver etiquetas sugeridas.</Text>
-            ) : (
-              <View style={styles.chips}>
-                {etiquetas.map(({ id, categoria }) => (
-                  <EtiquetaChip
-                    key={id}
-                    etiqueta={id}
-                    categoria={categoria}
-                    activa={form.tags.includes(id)}
-                    onPress={() => toggleTag(id)}
-                  />
+              </View>
+              <View style={[styles.grid, errorCategoria && styles.gridError]}>
+                {pares(visibles).map((fila, i) => (
+                  <View key={i} style={styles.fila}>
+                    {fila.map((cat) => (
+                      <CategoriaCard
+                        key={cat}
+                        categoria={cat}
+                        {...datosDe(cat)}
+                        selected={form.categorias.includes(cat)}
+                        dimmed={errorCategoria}
+                        onPress={() => elegirCategoria(cat)}
+                      />
+                    ))}
+                    {fila.length === 1 && <View style={styles.huecoCategoria} />}
+                  </View>
                 ))}
               </View>
-            )}
-          </ScrollView>
 
-          <View style={[styles.pie, { paddingBottom: Math.max(insets.bottom, 0) + 12 }]}>
-            {!!submitError && (
-              <Text style={[styles.error, styles.errorEnvio]} accessibilityLiveRegion="polite">
-                {submitError}
-              </Text>
-            )}
-            {!enLinea && !submitError && (
-              <Text style={styles.avisoSinConexion}>
-                Sin conexión: tu reporte no se podrá enviar hasta que vuelvas a estar en línea.
-              </Text>
-            )}
-            <Pressable
-              onPress={() => void submit()}
-              disabled={isSubmitting}
-              accessibilityRole="button"
-              accessibilityLabel="Enviar reporte"
-              style={[styles.enviar, isSubmitting && styles.enviarDeshabilitado]}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color={colors.white} />
+              {/* Foto */}
+              <Text style={[styles.label, styles.seccionFoto]}>toma o sube una foto (opcional)</Text>
+              <FotoReporte
+                fotoUri={form.fotoUri}
+                preparando={preparandoFoto}
+                error={errorSeleccionFoto}
+                sinPermisoCamara={sinPermisoCamara}
+                deshabilitado={isSubmitting}
+                onElegir={elegirFoto}
+                onQuitar={quitarFoto}
+              />
+
+              {/* Información adicional (etiquetas por categoría) */}
+              <View style={[styles.filaLabel, styles.seccionDescripcion]}>
+                <Text style={styles.label}>Información adicional</Text>
+                {hayMasEtiquetas && (
+                  <Pressable onPress={() => setTodasEtiquetas((v) => !v)} accessibilityRole="button" hitSlop={8}>
+                    <Text style={styles.verMas}>{todasEtiquetas ? '− Ver menos' : '+ Ver mas'}</Text>
+                  </Pressable>
+                )}
+              </View>
+              {etiquetas.length === 0 ? (
+                <Text style={styles.etiquetasVacio}>Elige qué está pasando para ver etiquetas sugeridas.</Text>
               ) : (
-                <>
-                  <SendIcon size={22} />
-                  <Text style={styles.enviarTexto}>Enviar reporte</Text>
-                </>
+                <View style={styles.chips}>
+                  {etiquetas.map(({ id, categoria }) => (
+                    <EtiquetaChip
+                      key={id}
+                      etiqueta={id}
+                      categoria={categoria}
+                      activa={form.tags.includes(id)}
+                      onPress={() => toggleTag(id)}
+                    />
+                  ))}
+                </View>
               )}
-            </Pressable>
-          </View>
-        </Animated.View>
+              {/* Comentarios */}
+              <Text style={[styles.label, styles.seccionComentario]}>Comentario (opcional)</Text>
+              <View style={styles.escribir}>
+                <TextInput
+                  value={form.comentario ?? ''}
+                  onChangeText={setComentario}
+                  placeholder="Escribe un comentario"
+                  placeholderTextColor={colors.textMuted}
+                  returnKeyType="done"
+                  submitBehavior="blurAndSubmit"
+                  maxLength={MAX_COMENTARIO}
+                  multiline
+                  textAlignVertical='top'
+                  style={styles.campo}
+                  editable={!isSubmitting}
+                />
+              </View>
+            </ScrollView>
+
+            <View style={[styles.pie, { paddingBottom: (tecladoVisible ? 0 : Math.max(insets.bottom, 0)) + 12}]}>
+              {!!submitError && (
+                <Text style={[styles.error, styles.errorEnvio]} accessibilityLiveRegion="polite">
+                  {submitError}
+                </Text>
+              )}
+              {!enLinea && !submitError && (
+                <Text style={styles.avisoSinConexion}>
+                  Sin conexión: tu reporte no se podrá enviar hasta que vuelvas a estar en línea.
+                </Text>
+              )}
+              <Pressable
+                onPress={() => void submit()}
+                disabled={isSubmitting}
+                accessibilityRole="button"
+                accessibilityLabel="Enviar reporte"
+                style={[styles.enviar, isSubmitting && styles.enviarDeshabilitado]}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <>
+                    <SendIcon size={22} />
+                    <Text style={styles.enviarTexto}>Enviar reporte</Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </Animated.View>
+        </KeyboardAvoidingView>
+
       )}
     </View>
   );
@@ -336,10 +389,7 @@ const styles = StyleSheet.create({
 
   // ── Hoja ─────────────────────────────────────────────────────────────────
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flex: 1,
     backgroundColor: colors.white,
     borderTopLeftRadius: 17.575,
     borderTopRightRadius: 17.575,
@@ -530,5 +580,27 @@ const styles = StyleSheet.create({
   expandidoLabel: {
     fontSize: 14.08,
     letterSpacing: 0.2835,
+  },
+  escribir: {
+    width: '100%',
+    marginTop: 8,
+  },
+  campo: {
+    width: '100%',
+    minHeight: 100,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  seccionComentario: {
+    marginTop: 24,
+  },
+  tecladoWrap: {
+    ...StyleSheet.absoluteFill,
   },
 });

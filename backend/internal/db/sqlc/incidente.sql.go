@@ -7,12 +7,14 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const createIncidente = `-- name: CreateIncidente :one
 INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
 `
 
 type CreateIncidenteParams struct {
@@ -42,6 +44,7 @@ func (q *Queries) CreateIncidente(ctx context.Context, arg CreateIncidenteParams
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
@@ -70,8 +73,55 @@ func (q *Queries) CreateTag(ctx context.Context, arg CreateTagParams) (Tag, erro
 	return i, err
 }
 
+const deleteIncidenteTagsByTagIds = `-- name: DeleteIncidenteTagsByTagIds :many
+DELETE FROM incidente_tags
+WHERE tag_id = ANY($1::int[])
+RETURNING reporte_id
+`
+
+// Quita de todos los reportes las confirmaciones de los tags que se van a
+// borrar del catálogo. Va antes de DeleteTags: así el trigger
+// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
+// conteo y el puntaje de cada reporte. Devuelve el reporte de cada fila
+// borrada, para saber a cuántos reportes afectó.
+func (q *Queries) DeleteIncidenteTagsByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteIncidenteTagsByTagIds, tagIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var reporte_id uuid.UUID
+		if err := rows.Scan(&reporte_id); err != nil {
+			return nil, err
+		}
+		items = append(items, reporte_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteTags = `-- name: DeleteTags :exec
+DELETE FROM tags
+WHERE incidente_id = $1
+AND id = ANY($2::int[])
+`
+
+type DeleteTagsParams struct {
+	IncidenteID int   `json:"incidente_id"`
+	TagIds      []int `json:"tag_ids"`
+}
+
+func (q *Queries) DeleteTags(ctx context.Context, arg DeleteTagsParams) error {
+	_, err := q.db.Exec(ctx, deleteTags, arg.IncidenteID, arg.TagIds)
+	return err
+}
+
 const getIncidenteById = `-- name: GetIncidenteById :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes WHERE id = $1
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1
 `
 
 func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, error) {
@@ -85,12 +135,13 @@ func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, erro
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
 
 const getIncidenteByIdForUpdate = `-- name: GetIncidenteByIdForUpdate :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes WHERE id = $1 FOR UPDATE
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error) {
@@ -104,12 +155,29 @@ func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incide
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
 	)
 	return i, err
 }
 
+const incrementarVersionTags = `-- name: IncrementarVersionTags :one
+UPDATE incidentes
+SET version_tags = version_tags + 1
+WHERE id = $1
+RETURNING version_tags
+`
+
+// Sube la versión del catálogo de tags del incidente. Va en la misma
+// transacción que el cambio, con el incidente bloqueado.
+func (q *Queries) IncrementarVersionTags(ctx context.Context, id int) (int, error) {
+	row := q.db.QueryRow(ctx, incrementarVersionTags, id)
+	var version_tags int
+	err := row.Scan(&version_tags)
+	return version_tags, err
+}
+
 const listIncidentes = `-- name: ListIncidentes :many
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color FROM incidentes
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes
 WHERE esta_activo OR $1::boolean
 ORDER BY nombre
 `
@@ -133,10 +201,38 @@ func (q *Queries) ListIncidentes(ctx context.Context, incluirInactivos bool) ([]
 			&i.Radio,
 			&i.EstaActivo,
 			&i.Color,
+			&i.VersionTags,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReportesByTagIds = `-- name: ListReportesByTagIds :many
+SELECT DISTINCT reporte_id FROM reporte_tag_counts
+WHERE tag_id = ANY($1::int[])
+`
+
+// Los reportes que tienen confirmado alguno de los tags, para avisar por
+// SSE que cambiaron.
+func (q *Queries) ListReportesByTagIds(ctx context.Context, tagIds []int) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listReportesByTagIds, tagIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var reporte_id uuid.UUID
+		if err := rows.Scan(&reporte_id); err != nil {
+			return nil, err
+		}
+		items = append(items, reporte_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -152,6 +248,44 @@ ORDER BY id
 
 func (q *Queries) ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]Tag, error) {
 	rows, err := q.db.Query(ctx, listTagsByIncidenteId, incidenteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Tag
+	for rows.Next() {
+		var i Tag
+		if err := rows.Scan(
+			&i.ID,
+			&i.IncidenteID,
+			&i.Nombre,
+			&i.Peso,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagsByIncidenteIdForUpdate = `-- name: ListTagsByIncidenteIdForUpdate :many
+SELECT id, incidente_id, nombre, peso FROM tags
+WHERE incidente_id = $1
+ORDER BY id
+FOR UPDATE
+`
+
+// Los tags del incidente, bloqueados hasta el fin de la transacción y en
+// orden de id. Las confirmaciones de tags en reportes toman un FOR SHARE
+// sobre los mismos tags (LockTagsIncidenteCompartido), así que mientras se
+// edita el catálogo ninguna confirmación de esos tags entra a medias: la que
+// llegó antes ya está confirmada y se ve, y la que llega después espera y ve
+// el catálogo nuevo (pesos nuevos, tags eliminados).
+func (q *Queries) ListTagsByIncidenteIdForUpdate(ctx context.Context, incidenteID int) ([]Tag, error) {
+	rows, err := q.db.Query(ctx, listTagsByIncidenteIdForUpdate, incidenteID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +342,38 @@ func (q *Queries) ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int
 	return items, nil
 }
 
+const recalcularScoresPorTags = `-- name: RecalcularScoresPorTags :execrows
+UPDATE reportes_scores rs
+SET total_score = s.total
+FROM (
+    SELECT rtc.reporte_id, SUM(t.peso::bigint * rtc.count)::bigint AS total
+    FROM reporte_tag_counts rtc
+    JOIN tags t ON t.id = rtc.tag_id
+    WHERE rtc.reporte_id IN (
+        SELECT reporte_id FROM reporte_tag_counts
+        WHERE tag_id = ANY($1::int[])
+    )
+    GROUP BY rtc.reporte_id
+) s
+WHERE rs.reporte_id = s.reporte_id
+`
+
+// Recalcula desde cero el puntaje de los reportes que tienen alguno de los
+// tags dados, con el peso actual de cada tag. Se usa después de cambiar el
+// peso de un tag: el trigger suma y resta con el peso del momento, así que
+// sin esto quitar una confirmación hecha con el peso anterior descuadraría el
+// puntaje. Devuelve cuántos reportes se recalcularon. Debe correr con los
+// tags bloqueados (ListTagsByIncidenteIdForUpdate), para que ninguna
+// confirmación sume o reste mientras tanto. El producto se hace en BIGINT:
+// peso * count en INTEGER se desbordaría antes de sumar.
+func (q *Queries) RecalcularScoresPorTags(ctx context.Context, tagIds []int) (int64, error) {
+	result, err := q.db.Exec(ctx, recalcularScoresPorTags, tagIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateIncidente = `-- name: UpdateIncidente :one
 UPDATE incidentes
 SET
@@ -218,7 +384,7 @@ SET
     esta_activo = $6,
     color = $7
 WHERE id = $1
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
 `
 
 type UpdateIncidenteParams struct {
@@ -250,6 +416,40 @@ func (q *Queries) UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams
 		&i.Radio,
 		&i.EstaActivo,
 		&i.Color,
+		&i.VersionTags,
+	)
+	return i, err
+}
+
+const updateTag = `-- name: UpdateTag :one
+UPDATE tags
+SET nombre = $1, peso = $2
+WHERE id = $3 AND incidente_id = $4
+RETURNING id, incidente_id, nombre, peso
+`
+
+type UpdateTagParams struct {
+	Nombre      string `json:"nombre"`
+	Peso        int    `json:"peso"`
+	ID          int    `json:"id"`
+	IncidenteID int    `json:"incidente_id"`
+}
+
+// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
+// el servicio ya lo haya comprobado.
+func (q *Queries) UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error) {
+	row := q.db.QueryRow(ctx, updateTag,
+		arg.Nombre,
+		arg.Peso,
+		arg.ID,
+		arg.IncidenteID,
+	)
+	var i Tag
+	err := row.Scan(
+		&i.ID,
+		&i.IncidenteID,
+		&i.Nombre,
+		&i.Peso,
 	)
 	return i, err
 }

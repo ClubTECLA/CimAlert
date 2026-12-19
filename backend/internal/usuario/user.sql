@@ -278,6 +278,18 @@ DELETE FROM comentarios WHERE user_id = $1;
 -- name: DeleteMultimediaByUserID :exec
 DELETE FROM multimedia WHERE user_id = $1;
 
+-- name: LockTagsConfirmadosPorUsuario :exec
+-- Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
+-- de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
+-- confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
+-- catálogo (ListTagsByIncidenteIdForUpdate): si un admin está cambiando el
+-- peso o eliminando uno de esos tags, se espera a que termine, y el trigger
+-- descuenta del puntaje con el peso vigente.
+SELECT id FROM tags
+WHERE id IN (SELECT tag_id FROM incidente_tags WHERE added_by = $1)
+ORDER BY id
+FOR SHARE;
+
 -- name: DeleteIncidenteTagsByUserID :exec
 DELETE FROM incidente_tags WHERE added_by = $1;
 

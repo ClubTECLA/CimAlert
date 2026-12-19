@@ -16,6 +16,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -159,7 +160,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 	gin.SetMode(gin.TestMode)
 	router := server.NewRouter(server.Handlers{
 		Reportes:    reporte.NewHandler(reportes),
-		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(testPool(t)))),
+		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(testPool(t)), nil)),
 		Comentarios: comentario.NewHandler(comentario.NewService(comentario.NewStore(testPool(t)))),
 		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, ""), usuario.NewRecuperacion(usuarios, mailer, []byte(testJWTSecret)), usuario.CookieConfig{Path: testCookiePath, Secure: true}),
 		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(testPool(t)), almacen, multimedia.OpcionesFoto{
@@ -1286,15 +1287,37 @@ func TestCreateTags(t *testing.T) {
 		}
 	})
 
-	// El servicio traduce este FOREIGN KEY por nombre a ErrIncidenteNotFound.
+	// CreateTags bloquea primero el incidente, así que uno que no existe es
+	// pgx.ErrNoRows (antes del INSERT); el servicio lo traduce a ErrNotFound.
 	t.Run("incidente inexistente", func(t *testing.T) {
 		_, err := incidentes.CreateTags(t.Context(), incidente.CreateTagsTxParams{
 			IncidenteID: 999999,
 			Tags:        []sqlc.CreateTagParams{{Nombre: "a", Peso: 1}},
 			ActorID:     actorID,
 		})
-		if !db.IsForeignKeyViolation(err, "tags_incidente_id_fkey") {
-			t.Fatalf("CreateTags() error = %v, quería el FOREIGN KEY tags_incidente_id_fkey", err)
+		if !db.IsNotFound(err) {
+			t.Fatalf("CreateTags() error = %v, quería pgx.ErrNoRows", err)
+		}
+	})
+
+	// Con el incidente bloqueado, CreateTags vuelve a revisar los nombres sin
+	// importar mayúsculas: el UNIQUE de la base sí las distingue.
+	t.Run("nombre repetido con otras mayúsculas", func(t *testing.T) {
+		d, err := incidentes.CreateIncidenteConTags(t.Context(), incidente.CreateTxParams{
+			Incidente: sqlc.CreateIncidenteParams{Nombre: nombreIncidente(), Color: "#757575", EstaActivo: true},
+			Tags:      []sqlc.CreateTagParams{{Nombre: "Profundo", Peso: 1}},
+			ActorID:   actorID,
+		})
+		if err != nil {
+			t.Fatalf("CreateIncidenteConTags() error = %v", err)
+		}
+		_, err = incidentes.CreateTags(t.Context(), incidente.CreateTagsTxParams{
+			IncidenteID: d.Incidente.ID,
+			Tags:        []sqlc.CreateTagParams{{Nombre: "profundo", Peso: 1}},
+			ActorID:     actorID,
+		})
+		if !errors.Is(err, incidente.ErrTagNameTaken) {
+			t.Fatalf("CreateTags() error = %v, quería %v", err, incidente.ErrTagNameTaken)
 		}
 	})
 }

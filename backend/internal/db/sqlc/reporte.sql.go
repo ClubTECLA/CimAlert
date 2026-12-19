@@ -787,6 +787,23 @@ func (q *Queries) ListTagsByReporteId(ctx context.Context, reporteID uuid.UUID) 
 	return items, nil
 }
 
+const lockTagsIncidenteCompartido = `-- name: LockTagsIncidenteCompartido :exec
+SELECT id FROM tags
+WHERE incidente_id = $1
+ORDER BY id
+FOR SHARE
+`
+
+// Bloquea (compartido) los tags del catálogo del incidente hasta el fin de la
+// transacción, en orden de id. Editar el catálogo los bloquea en exclusiva
+// (ListTagsByIncidenteIdForUpdate): así una confirmación no se cruza con un
+// cambio de peso ni con el borrado de un tag, y los puntajes cuadran.
+// Varias confirmaciones a la vez no se bloquean entre sí.
+func (q *Queries) LockTagsIncidenteCompartido(ctx context.Context, incidenteID int) error {
+	_, err := q.db.Exec(ctx, lockTagsIncidenteCompartido, incidenteID)
+	return err
+}
+
 const lockTagsUsuario = `-- name: LockTagsUsuario :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text || ':' || $2::uuid::text, 0))
 `

@@ -220,6 +220,8 @@ components:
       $ref: './schemas/tags/tag_catalogo.yaml'
     CrearTagRequest:
       $ref: './schemas/tags/crear_tag_request.yaml'
+    EditarTagRequest:
+      $ref: './schemas/tags/editar_tag_request.yaml'
     Location:
       $ref: './schemas/locations/location.yaml'
     CrearReporteRequest:

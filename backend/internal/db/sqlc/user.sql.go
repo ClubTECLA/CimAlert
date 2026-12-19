@@ -719,6 +719,24 @@ func (q *Queries) LockCambioRol(ctx context.Context) error {
 	return err
 }
 
+const lockTagsConfirmadosPorUsuario = `-- name: LockTagsConfirmadosPorUsuario :exec
+SELECT id FROM tags
+WHERE id IN (SELECT tag_id FROM incidente_tags WHERE added_by = $1)
+ORDER BY id
+FOR SHARE
+`
+
+// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
+// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
+// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
+// catálogo (ListTagsByIncidenteIdForUpdate): si un admin está cambiando el
+// peso o eliminando uno de esos tags, se espera a que termine, y el trigger
+// descuenta del puntaje con el peso vigente.
+func (q *Queries) LockTagsConfirmadosPorUsuario(ctx context.Context, addedBy uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockTagsConfirmadosPorUsuario, addedBy)
+	return err
+}
+
 const lockUserByID = `-- name: LockUserByID :exec
 SELECT
     id

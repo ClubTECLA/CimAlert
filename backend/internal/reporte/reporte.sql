@@ -134,6 +134,17 @@ SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(reporte_id)::uuid::text |
 -- name: GetIncidenteIdByReporteId :one
 SELECT incidente_id FROM reporte WHERE id = $1;
 
+-- name: LockTagsIncidenteCompartido :exec
+-- Bloquea (compartido) los tags del catálogo del incidente hasta el fin de la
+-- transacción, en orden de id. Editar el catálogo los bloquea en exclusiva
+-- (ListTagsByIncidenteIdForUpdate): así una confirmación no se cruza con un
+-- cambio de peso ni con el borrado de un tag, y los puntajes cuadran.
+-- Varias confirmaciones a la vez no se bloquean entre sí.
+SELECT id FROM tags
+WHERE incidente_id = $1
+ORDER BY id
+FOR SHARE;
+
 -- name: CountTagsByIncidenteId :one
 -- Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 -- todos, alguno es de otro incidente o no existe.
