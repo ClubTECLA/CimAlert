@@ -1,0 +1,16 @@
+type: object
+description: Dependencia a la que puede asignarse un reporte.
+required: [id, nombre]
+properties:
+  id:
+    type: integer
+    description: ID de la dependencia.
+    example: 1
+  nombre:
+    type: string
+    description: Nombre de la dependencia.
+    example: Protección Civil
+  esta_activa:
+    type: boolean
+    description: Si la dependencia está activa y admite asignaciones.
+    example: true

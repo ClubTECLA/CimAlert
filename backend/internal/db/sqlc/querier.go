@@ -100,6 +100,8 @@ type Querier interface {
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
 	GetDefaultRole(ctx context.Context) (Role, error)
+	GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error)
+	GetDependenciaById(ctx context.Context, id int) (Dependencia, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
@@ -229,6 +231,7 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
+	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)

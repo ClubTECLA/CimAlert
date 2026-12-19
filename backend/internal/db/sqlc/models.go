@@ -147,6 +147,12 @@ type DatasetHistorico struct {
 	Sha256    string    `json:"sha256"`
 }
 
+type Dependencia struct {
+	ID         int    `json:"id"`
+	Nombre     string `json:"nombre"`
+	EstaActiva bool   `json:"esta_activa"`
+}
+
 type Historial struct {
 	ID        int64      `json:"id"`
 	ActorID   *uuid.UUID `json:"actor_id"`
@@ -263,6 +269,7 @@ type Reporte struct {
 	EstadoActual  Estado    `json:"estado_actual"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	DependenciaID *int      `json:"dependencia_id"`
 }
 
 type ReporteHistoricoPeso struct {

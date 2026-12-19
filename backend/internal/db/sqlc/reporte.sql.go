@@ -85,19 +85,25 @@ func (q *Queries) CreateLocation(ctx context.Context, arg CreateLocationParams) 
 }
 
 const createReporte = `-- name: CreateReporte :one
-INSERT INTO reporte (incidente_id, es_oficial, direccion)
-VALUES ($1, $2, $3)
-RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at
+INSERT INTO reporte (incidente_id, es_oficial, direccion, dependencia_id)
+VALUES ($1, $2, $3, $4)
+RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at, dependencia_id
 `
 
 type CreateReporteParams struct {
-	IncidenteID int     `json:"incidente_id"`
-	EsOficial   bool    `json:"es_oficial"`
-	Direccion   *string `json:"direccion"`
+	IncidenteID   int     `json:"incidente_id"`
+	EsOficial     bool    `json:"es_oficial"`
+	Direccion     *string `json:"direccion"`
+	DependenciaID *int    `json:"dependencia_id"`
 }
 
 func (q *Queries) CreateReporte(ctx context.Context, arg CreateReporteParams) (Reporte, error) {
-	row := q.db.QueryRow(ctx, createReporte, arg.IncidenteID, arg.EsOficial, arg.Direccion)
+	row := q.db.QueryRow(ctx, createReporte,
+		arg.IncidenteID,
+		arg.EsOficial,
+		arg.Direccion,
+		arg.DependenciaID,
+	)
 	var i Reporte
 	err := row.Scan(
 		&i.ID,
@@ -109,6 +115,7 @@ func (q *Queries) CreateReporte(ctx context.Context, arg CreateReporteParams) (R
 		&i.EstadoActual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DependenciaID,
 	)
 	return i, err
 }
@@ -235,6 +242,32 @@ func (q *Queries) ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 	return exists, err
 }
 
+const getDependenciaActivaById = `-- name: GetDependenciaActivaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1 AND esta_activa
+`
+
+func (q *Queries) GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error) {
+	row := q.db.QueryRow(ctx, getDependenciaActivaById, id)
+	var i Dependencia
+	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
+	return i, err
+}
+
+const getDependenciaById = `-- name: GetDependenciaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1
+`
+
+func (q *Queries) GetDependenciaById(ctx context.Context, id int) (Dependencia, error) {
+	row := q.db.QueryRow(ctx, getDependenciaById, id)
+	var i Dependencia
+	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
+	return i, err
+}
+
 const getEstadoReporteForUpdate = `-- name: GetEstadoReporteForUpdate :one
 SELECT estado_actual FROM reporte WHERE id = $1 FOR UPDATE
 `
@@ -286,7 +319,7 @@ func (q *Queries) GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.
 }
 
 const getReporteById = `-- name: GetReporteById :one
-SELECT r.id, r.incidente_id, r.direccion, r.avistamientos, r.es_historico, r.es_oficial, r.estado_actual, r.created_at, r.updated_at, i.etiqueta AS incidente_etiqueta
+SELECT r.id, r.incidente_id, r.direccion, r.avistamientos, r.es_historico, r.es_oficial, r.estado_actual, r.created_at, r.updated_at, r.dependencia_id, i.etiqueta AS incidente_etiqueta
 FROM reporte r
 JOIN incidentes i ON i.id = r.incidente_id
 WHERE r.id = $1
@@ -311,6 +344,7 @@ func (q *Queries) GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteB
 		&i.Reporte.EstadoActual,
 		&i.Reporte.CreatedAt,
 		&i.Reporte.UpdatedAt,
+		&i.Reporte.DependenciaID,
 		&i.IncidenteEtiqueta,
 	)
 	return i, err
@@ -436,8 +470,8 @@ func (q *Queries) ListMultimediaByReporteId(ctx context.Context, reporteID uuid.
 }
 
 const listReportesByUserId = `-- name: ListReportesByUserId :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM users_reports ur
 JOIN reporte r ON r.id = ur.reporte_id
 JOIN puntos_origen p ON p.reporte_id = r.id
@@ -458,6 +492,7 @@ type ListReportesByUserIdRow struct {
 	EstadoActual      Estado    `json:"estado_actual"`
 	Avistamientos     int       `json:"avistamientos"`
 	EsOficial         bool      `json:"es_oficial"`
+	DependenciaID     *int      `json:"dependencia_id"`
 	Latitude          float64   `json:"latitude"`
 	Longitude         float64   `json:"longitude"`
 	Direccion         *string   `json:"direccion"`
@@ -481,6 +516,7 @@ func (q *Queries) ListReportesByUserId(ctx context.Context, arg ListReportesByUs
 			&i.EstadoActual,
 			&i.Avistamientos,
 			&i.EsOficial,
+			&i.DependenciaID,
 			&i.Latitude,
 			&i.Longitude,
 			&i.Direccion,
@@ -498,8 +534,8 @@ func (q *Queries) ListReportesByUserId(ctx context.Context, arg ListReportesByUs
 }
 
 const listReportesEnArea = `-- name: ListReportesEnArea :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -514,6 +550,7 @@ type ListReportesEnAreaRow struct {
 	EstadoActual      Estado    `json:"estado_actual"`
 	Avistamientos     int       `json:"avistamientos"`
 	EsOficial         bool      `json:"es_oficial"`
+	DependenciaID     *int      `json:"dependencia_id"`
 	Latitude          float64   `json:"latitude"`
 	Longitude         float64   `json:"longitude"`
 	Direccion         *string   `json:"direccion"`
@@ -539,6 +576,7 @@ func (q *Queries) ListReportesEnArea(ctx context.Context, poligono string) ([]Li
 			&i.EstadoActual,
 			&i.Avistamientos,
 			&i.EsOficial,
+			&i.DependenciaID,
 			&i.Latitude,
 			&i.Longitude,
 			&i.Direccion,
@@ -556,7 +594,7 @@ func (q *Queries) ListReportesEnArea(ctx context.Context, poligono string) ([]Li
 }
 
 const listReportesPorUbicacion = `-- name: ListReportesPorUbicacion :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial,
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
        p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta,
        r.created_at,
        ST_Distance(p.geom, ST_MakePoint($1::float8, $2::float8)::geography)::float8 AS distancia_m
@@ -588,6 +626,7 @@ type ListReportesPorUbicacionRow struct {
 	EstadoActual      Estado    `json:"estado_actual"`
 	Avistamientos     int       `json:"avistamientos"`
 	EsOficial         bool      `json:"es_oficial"`
+	DependenciaID     *int      `json:"dependencia_id"`
 	Latitude          float64   `json:"latitude"`
 	Longitude         float64   `json:"longitude"`
 	Direccion         *string   `json:"direccion"`
@@ -623,6 +662,7 @@ func (q *Queries) ListReportesPorUbicacion(ctx context.Context, arg ListReportes
 			&i.EstadoActual,
 			&i.Avistamientos,
 			&i.EsOficial,
+			&i.DependenciaID,
 			&i.Latitude,
 			&i.Longitude,
 			&i.Direccion,
@@ -641,8 +681,8 @@ func (q *Queries) ListReportesPorUbicacion(ctx context.Context, arg ListReportes
 }
 
 const listReportesResumen = `-- name: ListReportesResumen :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -667,6 +707,7 @@ type ListReportesResumenRow struct {
 	EstadoActual      Estado    `json:"estado_actual"`
 	Avistamientos     int       `json:"avistamientos"`
 	EsOficial         bool      `json:"es_oficial"`
+	DependenciaID     *int      `json:"dependencia_id"`
 	Latitude          float64   `json:"latitude"`
 	Longitude         float64   `json:"longitude"`
 	Direccion         *string   `json:"direccion"`
@@ -694,6 +735,7 @@ func (q *Queries) ListReportesResumen(ctx context.Context, arg ListReportesResum
 			&i.EstadoActual,
 			&i.Avistamientos,
 			&i.EsOficial,
+			&i.DependenciaID,
 			&i.Latitude,
 			&i.Longitude,
 			&i.Direccion,
@@ -763,12 +805,43 @@ func (q *Queries) LockTagsUsuario(ctx context.Context, arg LockTagsUsuarioParams
 	return err
 }
 
+const updateDependenciaReporte = `-- name: UpdateDependenciaReporte :one
+UPDATE reporte
+SET dependencia_id = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at, dependencia_id
+`
+
+type UpdateDependenciaReporteParams struct {
+	ID            uuid.UUID `json:"id"`
+	DependenciaID *int      `json:"dependencia_id"`
+}
+
+func (q *Queries) UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error) {
+	row := q.db.QueryRow(ctx, updateDependenciaReporte, arg.ID, arg.DependenciaID)
+	var i Reporte
+	err := row.Scan(
+		&i.ID,
+		&i.IncidenteID,
+		&i.Direccion,
+		&i.Avistamientos,
+		&i.EsHistorico,
+		&i.EsOficial,
+		&i.EstadoActual,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DependenciaID,
+	)
+	return i, err
+}
+
 const updateEstadoReporte = `-- name: UpdateEstadoReporte :one
 UPDATE reporte
 SET estado_actual = $2,
     updated_at = now()
 WHERE id = $1
-RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at
+RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at, dependencia_id
 `
 
 type UpdateEstadoReporteParams struct {
@@ -789,6 +862,7 @@ func (q *Queries) UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoRepor
 		&i.EstadoActual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DependenciaID,
 	)
 	return i, err
 }

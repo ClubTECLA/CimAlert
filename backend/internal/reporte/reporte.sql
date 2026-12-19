@@ -1,6 +1,6 @@
 -- name: CreateReporte :one
-INSERT INTO reporte (incidente_id, es_oficial, direccion)
-VALUES ($1, $2, sqlc.narg(direccion))
+INSERT INTO reporte (incidente_id, es_oficial, direccion, dependencia_id)
+VALUES ($1, $2, sqlc.narg(direccion), sqlc.narg(dependencia_id))
 RETURNING *;
 
 -- name: CreateLocation :one
@@ -35,8 +35,8 @@ SELECT latitude, longitude
 FROM puntos_origen WHERE reporte_id = $1;
 
 -- name: ListReportesResumen :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -67,7 +67,7 @@ RETURNING *;
 -- sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 -- cast explícito; sin él se generaría como interface{}.
 -- ST_DWithin usa el índice GiST de puntos_origen.geom.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial,
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
        p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta,
        r.created_at,
        ST_Distance(p.geom, ST_MakePoint(sqlc.arg(lng)::float8, sqlc.arg(lat)::float8)::geography)::float8 AS distancia_m
@@ -85,8 +85,8 @@ LIMIT sqlc.arg(limite)::int;
 
 -- name: ListReportesByUserId :many
 -- Incluye los históricos: es el historial del usuario, no el mapa.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM users_reports ur
 JOIN reporte r ON r.id = ur.reporte_id
 JOIN puntos_origen p ON p.reporte_id = r.id
@@ -174,8 +174,8 @@ RETURNING id, incidente_id;
 -- sqlc no conoce PostGIS: el polígono viaja como texto GeoJSON y se convierte en el servidor.
 -- ST_Covers sobre geography aprovecha el índice GiST de puntos_origen.geom.
 -- Mismas columnas que ListReportesResumen para reutilizar el resumen del mapa.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -185,3 +185,20 @@ ORDER BY r.created_at;
 
 -- name: ExisteReporte :one
 SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1);
+
+-- name: UpdateDependenciaReporte :one
+UPDATE reporte
+SET dependencia_id = sqlc.narg(dependencia_id),
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: GetDependenciaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1;
+
+-- name: GetDependenciaActivaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1 AND esta_activa;

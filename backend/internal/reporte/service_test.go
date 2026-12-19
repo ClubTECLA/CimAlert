@@ -51,10 +51,13 @@ type fakeReporteStore struct {
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
 	enArea       []sqlc.ListReportesEnAreaRow
+	dependencias map[int]sqlc.Dependencia
 
-	lastArg     CreateTxParams
-	lastListArg sqlc.ListReportesResumenParams
-	listCalled  bool
+	lastArg                 CreateTxParams
+	lastListArg             sqlc.ListReportesResumenParams
+	listCalled              bool
+	lastAsignarDependenciaArg AsignarDependenciaTxParams
+	asignarDependenciaCalled  bool
 
 	lastCercanosArg   sqlc.ListReportesPorUbicacionParams
 	lastDelUsuarioArg sqlc.ListReportesByUserIdParams
@@ -88,6 +91,7 @@ func newFakeReporteStore() *fakeReporteStore {
 		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
 		locations:    map[uuid.UUID][]sqlc.Location{},
 		userReportes: map[uuid.UUID]sqlc.UsersReport{},
+		dependencias: map[int]sqlc.Dependencia{},
 	}
 }
 
@@ -97,10 +101,11 @@ func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) 
 		return sqlc.Reporte{}, f.createErr
 	}
 	r := sqlc.Reporte{
-		ID:          uuid.New(),
-		IncidenteID: arg.Reporte.IncidenteID,
-		EsOficial:   arg.Reporte.EsOficial,
-		Direccion:   arg.Reporte.Direccion,
+		ID:            uuid.New(),
+		IncidenteID:   arg.Reporte.IncidenteID,
+		EsOficial:     arg.Reporte.EsOficial,
+		Direccion:     arg.Reporte.Direccion,
+		DependenciaID: arg.Reporte.DependenciaID,
 		// El DEFAULT de la columna estado_actual.
 		EstadoActual: sqlc.EstadoPendiente,
 	}
@@ -884,6 +889,34 @@ func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) e
 	delete(f.byID, id)
 	delete(f.multimedia, id)
 	return nil
+}
+
+func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok || !d.EstaActiva {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {
+	f.lastAsignarDependenciaArg = arg
+	f.asignarDependenciaCalled = true
+	r, ok := f.byID[arg.ReporteID]
+	if !ok {
+		return sqlc.Reporte{}, pgx.ErrNoRows
+	}
+	r.DependenciaID = arg.DependenciaID
+	f.byID[arg.ReporteID] = r
+	return r, nil
 }
 
 // fakeArchivos implementa Archivos en memoria: guarda las rutas que se

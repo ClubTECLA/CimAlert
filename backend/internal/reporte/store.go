@@ -206,3 +206,27 @@ func (s *Store) EliminarReporte(ctx context.Context, id, actorID uuid.UUID) erro
 			map[string]int{"incidente_id": borrado.IncidenteID})
 	})
 }
+
+// AsignarDependenciaReporte asigna (o desasigna, con dependenciaID nil) la
+// dependencia de un reporte y registra el cambio en el historial, en la misma
+// transacción. Devuelve pgx.ErrNoRows si el reporte no existe.
+func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {
+	var reporte sqlc.Reporte
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		var err error
+		if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
+			ID:            arg.ReporteID,
+			DependenciaID: arg.DependenciaID,
+		}); err != nil {
+			return err
+		}
+		return historial.Registrar(ctx, q, arg.ActorID, "reporte.asignar_dependencia", "reporte", arg.ReporteID.String(),
+			map[string]any{"dependencia_id": arg.DependenciaID})
+	})
+	if err != nil {
+		return sqlc.Reporte{}, err
+	}
+
+	return reporte, nil
+}
