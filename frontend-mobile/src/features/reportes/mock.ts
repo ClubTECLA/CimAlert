@@ -298,7 +298,8 @@ export const reportesMock: ReportesApi = {
       id: Math.random().toString(36).substring(2),
       titulo: req.titulo,
       categorias: req.categorias,
-      tags: nombresDeTags(req.tags),
+      //Como el backend, crear no guarda etiquetas, llegan despues con actualizarTags
+      tags: [],
       lat: req.lat,
       lng: req.lng,
       status: 'pendiente',
@@ -317,6 +318,14 @@ export const reportesMock: ReportesApi = {
     if (!reportes.some((r) => r.id === reporteId)) throw new Error(`Reporte ${reporteId} no encontrado`);
     reportes = reportes.map((r) => (r.id === reporteId ? { ...r, image_url: uri } : r));
     return uri;
+  },
+
+  //Reemplaza las etiquetas del reporte por las de esos IDs; falla si el reporte no existe
+  async actualizarTags(id, tagIds) {
+    await delay(300);
+    if (!reportes.some((r) => r.id === id)) throw new Error(`Reporte ${id} no encontrado`);
+    reportes = reportes.map((r) => (r.id === id ? { ...r, tags: nombresDeTags(tagIds) } : r));
+    return reportes.find((r) => r.id === id) as Reporte;
   },
 
   async apoyar(id) {

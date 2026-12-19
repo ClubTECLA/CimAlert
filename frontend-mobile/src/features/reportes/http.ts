@@ -84,6 +84,14 @@ export const reportesHttp: ReportesApi = {
     );
     return urlMultimedia(archivo.path, env.apiUrl);
   },
+  //Las etiquetas van aparte de crear: el backend las recibe en PUT y responde 400 si alguna no es de la categoria
+  actualizarTags: async (id, tagIds) => {
+    const reporte = await http<ReporteApi>(`/reportes/${id}/tags`, {
+      method: 'PUT',
+      body: JSON.stringify({ tag_ids: tagIds }),
+    });
+    return mapearDetalle(reporte, await catalogoParaLeer(), env.apiUrl);
+  },
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),
   confirmarDuplicado: async (id) => {

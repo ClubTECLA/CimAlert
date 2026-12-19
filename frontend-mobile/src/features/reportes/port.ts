@@ -25,6 +25,8 @@ export interface ReportesApi {
   /** Sube la foto (JPEG ya reducido) a un reporte y devuelve su URL pública. Solo el creador del
    * reporte puede subirla, una por usuario: por eso va aparte de `crear` y no existe en `confirmarAvistamiento`. */
   subirFoto(reporteId: string, uri: string): Promise<string>;
+  //Reemplaza las etiquetas que confirma el usuario en el reporte (PUT /reportes/{id}/tags) y devuelve el reporte con sus etiquetas
+  actualizarTags(id: string, tagIds: number[]): Promise<Reporte>;
   apoyar(id: string): Promise<void>;
   /** Registra al usuario autenticado como participante del reporte existente.
    * Se utiliza antes de subir una foto al confirmar que es un duplicado.*/
