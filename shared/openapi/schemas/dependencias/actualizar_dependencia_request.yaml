@@ -1,0 +1,14 @@
+description: Datos para actualizar una dependencia existente.
+type: object
+required: [nombre]
+properties:
+  nombre:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Nombre de la dependencia.
+    example: Protección Civil
+  esta_activa:
+    type: boolean
+    description: Si la dependencia está activa y admite asignaciones.
+    example: true

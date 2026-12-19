@@ -10,6 +10,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/area"
 	"github.com/ClubTECLA/cimalert/backend/internal/centro"
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
@@ -97,6 +98,7 @@ type Handlers struct {
 	Centros     *centro.Handler
 	Areas       *area.Handler
 	Riesgo      *riesgo.Handler
+	Dependencias *dependencia.Handler
 }
 
 // Cada funcionalidad llama Handler a su handler, y dos campos embebidos no
@@ -111,6 +113,7 @@ type (
 	centros     = centro.Handler
 	areas       = area.Handler
 	riesgos     = riesgo.Handler
+	dependencias = dependencia.Handler
 )
 
 // api junta los handlers de cada funcionalidad en la interfaz que genera
@@ -125,6 +128,7 @@ type api struct {
 	*centros
 	*areas
 	*riesgos
+	*dependencias
 }
 
 // Assertion en tiempo de compilación: si el contrato gana un endpoint y
@@ -153,7 +157,7 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 
 	// Una sola tabla con las reglas de todos los errores que pueden devolver
 	// los handlers.
-	tabla := httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, riesgo.ReglasHTTP, area.ReglasHTTP)
+	tabla := httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, riesgo.ReglasHTTP, area.ReglasHTTP, dependencia.ReglasHTTP)
 
 	// Registra acciones con el RequestLogger
 	// El logger debe ser lo primero en utilizarse para que se registren los panics con su request_id

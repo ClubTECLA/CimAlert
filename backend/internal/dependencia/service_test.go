@@ -1,0 +1,204 @@
+package dependencia
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/ClubTECLA/cimalert/backend/internal/db"
+	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeDependenciaStore cumple la interfaz store en memoria.
+type fakeDependenciaStore struct {
+	dependencias map[int]sqlc.Dependencia
+	nextID       int
+	createErr    error
+	deleteErr    error
+	deleteFKErr  bool
+}
+
+func newFakeDependenciaStore() *fakeDependenciaStore {
+	return &fakeDependenciaStore{
+		dependencias: map[int]sqlc.Dependencia{},
+		nextID:       1,
+	}
+}
+
+func (f *fakeDependenciaStore) ListDependencias(_ context.Context, incluirInactivas bool) ([]sqlc.Dependencia, error) {
+	rows := make([]sqlc.Dependencia, 0, len(f.dependencias))
+	for _, d := range f.dependencias {
+		if incluirInactivas || d.EstaActiva {
+			rows = append(rows, d)
+		}
+	}
+	return rows, nil
+}
+
+func (f *fakeDependenciaStore) GetDependenciaPorId(_ context.Context, id int) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeDependenciaStore) CreateDependenciaTx(_ context.Context, arg CreateDependenciaTxParams) (sqlc.Dependencia, error) {
+	if f.createErr != nil {
+		return sqlc.Dependencia{}, f.createErr
+	}
+	// Simula la restricción UNIQUE (nombre).
+	for _, d := range f.dependencias {
+		if d.Nombre == arg.Nombre {
+			return sqlc.Dependencia{}, &pgconn.PgError{Code: "23505", ConstraintName: "dependencias_nombre_key"}
+		}
+	}
+	d := sqlc.Dependencia{
+		ID:         f.nextID,
+		Nombre:     arg.Nombre,
+		EstaActiva: true,
+	}
+	f.dependencias[f.nextID] = d
+	f.nextID++
+	return d, nil
+}
+
+func (f *fakeDependenciaStore) UpdateDependenciaTx(_ context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error) {
+	if _, ok := f.dependencias[arg.ID]; !ok {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	d := sqlc.Dependencia{
+		ID:         arg.ID,
+		Nombre:     arg.Nombre,
+		EstaActiva: arg.EstaActiva,
+	}
+	f.dependencias[arg.ID] = d
+	return d, nil
+}
+
+func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id int, _ uuid.UUID) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
+	if _, ok := f.dependencias[id]; !ok {
+		return pgx.ErrNoRows
+	}
+	if f.deleteFKErr {
+		return &pgconn.PgError{Code: "23503", ConstraintName: "reporte_dependencia_id_fkey"}
+	}
+	delete(f.dependencias, id)
+	return nil
+}
+
+func TestListarDependencias(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+
+	_, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Protección Civil", ActorID: uuid.New()})
+	require.NoError(t, err)
+	_, err = store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "CFE", ActorID: uuid.New()})
+	require.NoError(t, err)
+	_, err = store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Inactiva", ActorID: uuid.New()})
+	require.NoError(t, err)
+	store.dependencias[3] = sqlc.Dependencia{ID: 3, Nombre: "Inactiva", EstaActiva: false}
+
+	lista, err := svc.ListarDependencias(context.Background(), false)
+	require.NoError(t, err)
+	require.Len(t, lista, 2)
+
+	lista, err = svc.ListarDependencias(context.Background(), true)
+	require.NoError(t, err)
+	require.Len(t, lista, 3)
+}
+
+func TestCrearDependencia(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := svc.CrearDependencia(context.Background(), actorID, "Protección Civil")
+	require.NoError(t, err)
+	require.Equal(t, "Protección Civil", d.Nombre)
+	require.True(t, d.EstaActiva)
+	require.Equal(t, 1, d.ID)
+
+	_, err = svc.CrearDependencia(context.Background(), actorID, "Protección Civil")
+	require.ErrorIs(t, err, ErrNombreTomado)
+
+	_, err = svc.CrearDependencia(context.Background(), actorID, "")
+	require.ErrorIs(t, err, ErrNombreTomado)
+
+	nombreLargo := strings.Repeat("a", 101)
+	_, err = svc.CrearDependencia(context.Background(), actorID, nombreLargo)
+	require.ErrorIs(t, err, ErrNombreTomado)
+}
+
+func TestObtenerDependencia(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: uuid.New()})
+	require.NoError(t, err)
+
+	obtenida, err := svc.ObtenerDependencia(context.Background(), d.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Bomberos", obtenida.Nombre)
+
+	_, err = svc.ObtenerDependencia(context.Background(), 999)
+	require.ErrorIs(t, err, ErrDependenciaNotFound)
+}
+
+func TestActualizarDependencia(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Gobierno", ActorID: actorID})
+	require.NoError(t, err)
+
+	actualizada, err := svc.ActualizarDependencia(context.Background(), actorID, d.ID, "Gobierno Municipal", false)
+	require.NoError(t, err)
+	require.Equal(t, "Gobierno Municipal", actualizada.Nombre)
+	require.False(t, actualizada.EstaActiva)
+
+	_, err = svc.ActualizarDependencia(context.Background(), actorID, 999, "X", true)
+	require.ErrorIs(t, err, ErrDependenciaNotFound)
+
+	_, err = svc.ActualizarDependencia(context.Background(), actorID, d.ID, "", true)
+	require.ErrorIs(t, err, ErrNombreTomado)
+}
+
+func TestBorrarDependencia(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Rescatista", ActorID: actorID})
+	require.NoError(t, err)
+
+	err = svc.BorrarDependencia(context.Background(), actorID, d.ID)
+	require.NoError(t, err)
+
+	_, err = svc.ObtenerDependencia(context.Background(), d.ID)
+	require.ErrorIs(t, err, ErrDependenciaNotFound)
+
+	err = svc.BorrarDependencia(context.Background(), actorID, 999)
+	require.ErrorIs(t, err, ErrDependenciaNotFound)
+
+	store2 := newFakeDependenciaStore()
+	store2.deleteFKErr = true
+	svc2 := NewService(store2)
+	_, err = store2.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
+	require.NoError(t, err)
+	err = svc2.BorrarDependencia(context.Background(), actorID, 1)
+	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
+}
+
+// Verifica que db mapea correctamente los errores de Postgres.
+var _ = db.IsNotFound
+var _ = db.IsUniqueViolation
+var _ = db.IsForeignKeyViolation

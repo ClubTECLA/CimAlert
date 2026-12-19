@@ -32,6 +32,7 @@ type Querier interface {
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
+	CreateDependencia(ctx context.Context, nombre string) (Dependencia, error)
 	CreateGoogleAuthProvider(ctx context.Context, arg CreateGoogleAuthProviderParams) error
 	CreateHistorialEvento(ctx context.Context, arg CreateHistorialEventoParams) error
 	CreateIncidente(ctx context.Context, arg CreateIncidenteParams) (Incidente, error)
@@ -66,6 +67,7 @@ type Querier interface {
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
+	DeleteDependencia(ctx context.Context, id int) error
 	DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
@@ -102,6 +104,7 @@ type Querier interface {
 	GetDefaultRole(ctx context.Context) (Role, error)
 	GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error)
 	GetDependenciaById(ctx context.Context, id int) (Dependencia, error)
+	GetDependenciaPorId(ctx context.Context, id int) (Dependencia, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
@@ -159,6 +162,7 @@ type Querier interface {
 	ListConteoCategorias(ctx context.Context, arg ListConteoCategoriasParams) ([]ListConteoCategoriasRow, error)
 	// Un renglón por archivo importado, con cuántos de sus reportes siguen ahí.
 	ListDatasetsHistoricos(ctx context.Context) ([]ListDatasetsHistoricosRow, error)
+	ListDependencias(ctx context.Context, incluirInactivas bool) ([]Dependencia, error)
 	// Lo que se exporta: los reportes históricos con las columnas del formato de
 	// importación (sin personas afectadas ni fallecidos: los reportes de la app no
 	// los tienen) más el origen y el sha256 del archivo si es importado. Mismo
@@ -231,6 +235,7 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
+	UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error)
 	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error

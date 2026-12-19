@@ -1,0 +1,259 @@
+coleccionDependencias:
+  get:
+    operationId: listarDependencias
+    summary: Listar dependencias
+    description: Lista todas las dependencias disponibles para asignar a reportes.
+    tags: [Dependencias]
+    security: []
+    parameters:
+      - name: incluir_inactivas
+        in: query
+        description: Si es true, incluye también las dependencias inactivas.
+        schema:
+          type: boolean
+          default: false
+    responses:
+      '200':
+        description: Lista de dependencias
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Dependencia'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+  post:
+    operationId: crearDependencia
+    summary: Crear una dependencia
+    description: Registra una nueva dependencia. Solo los administradores pueden crear dependencias.
+    tags: [Dependencias]
+    security:
+      - bearerAuth: [admin]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CrearDependenciaRequest'
+    responses:
+      '201':
+        description: Dependencia creada con exito.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dependencia'
+      '400':
+        description: Datos inválidos
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: Ya existe una dependencia con ese nombre
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+dependenciaPorId:
+  get:
+    operationId: obtenerDependencia
+    summary: Obtener una dependencia
+    description: Devuelve una dependencia por su ID.
+    tags: [Dependencias]
+    security: []
+    parameters:
+      - name: dependenciaId
+        in: path
+        required: true
+        description: ID de la dependencia.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    responses:
+      '200':
+        description: Dependencia encontrada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dependencia'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Dependencia no encontrada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+  patch:
+    operationId: actualizarDependencia
+    summary: Actualizar una dependencia
+    description: >-
+      Actualiza el nombre y/o el estado activo de una dependencia existente.
+      Solo los administradores pueden hacerlo.
+    tags: [Dependencias]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: dependenciaId
+        in: path
+        required: true
+        description: ID de la dependencia.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ActualizarDependenciaRequest'
+    responses:
+      '200':
+        description: Dependencia actualizada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dependencia'
+      '400':
+        description: Datos inválidos
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Dependencia no encontrada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: Ya existe una dependencia con ese nombre
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+  delete:
+    operationId: borrarDependencia
+    summary: Borrar una dependencia
+    description: >-
+      Borra una dependencia. Solo los administradores pueden hacerlo.
+      No se puede borrar si hay reportes asignados a ella.
+    tags: [Dependencias]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: dependenciaId
+        in: path
+        required: true
+        description: ID de la dependencia.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    responses:
+      '204':
+        description: Dependencia borrada con exito.
+      '400':
+        description: No se puede borrar porque tiene reportes asignados
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Dependencia no encontrada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    Dependencia:
+      $ref: '../schemas/dependencias/dependencia.yaml'
+    CrearDependenciaRequest:
+      $ref: '../schemas/dependencias/crear_dependencia_request.yaml'
+    ActualizarDependenciaRequest:
+      $ref: '../schemas/dependencias/actualizar_dependencia_request.yaml'
+    ErrorResponse:
+      $ref: '../schemas/error_response.yaml'

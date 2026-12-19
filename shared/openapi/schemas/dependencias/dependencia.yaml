@@ -1,0 +1,24 @@
+type: object
+description: Dependencia a la que puede asignarse un reporte.
+required:
+  - id
+  - nombre
+  - esta_activa
+properties:
+  id:
+    type: integer
+    description: ID de la dependencia.
+    example: 1
+  nombre:
+    type: string
+    maxLength: 100
+    description: Nombre de la dependencia.
+    example: Protección Civil
+  esta_activa:
+    type: boolean
+    description: Si la dependencia está activa y admite asignaciones.
+    example: true
+  created_at:
+    type: string
+    format: date-time
+    description: Fecha de registro de la dependencia.

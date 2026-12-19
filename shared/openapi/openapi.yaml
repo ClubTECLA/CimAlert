@@ -26,6 +26,8 @@ tags:
     description: Consulta de centros y registro de nuevos centros con su ubicación.
   - name: Tipos de centro
     description: Consulta y registro de categorías del catálogo de tipos de centro.
+  - name: Dependencias
+    description: Catálogo de dependencias a las que puede asignarse un reporte.
   - name: Áreas
     description: Búsqueda de reportes y centros dentro de un polígono dibujado en el mapa.
   - name: Riesgo
@@ -105,6 +107,10 @@ paths:
     $ref: './paths/centros.yaml#/coleccionCentros'
   /centro/{centroId}:
     $ref: './paths/centros.yaml#/centrosPorId'
+  /dependencias:
+    $ref: './paths/dependencias.yaml#/coleccionDependencias'
+  /dependencias/{dependenciaId}:
+    $ref: './paths/dependencias.yaml#/dependenciaPorId'
   /areas/buscar:
     $ref: './paths/areas.yaml#/buscarArea'
   /riesgo/mapa-calor:
@@ -261,7 +267,11 @@ components:
     AsignarDependenciaReporteRequest:
       $ref: './schemas/reportes/asignar_dependencia_reporte_request.yaml'
     Dependencia:
-      $ref: './schemas/reportes/dependencia.yaml'
+      $ref: './schemas/dependencias/dependencia.yaml'
+    CrearDependenciaRequest:
+      $ref: './schemas/dependencias/crear_dependencia_request.yaml'
+    ActualizarDependenciaRequest:
+      $ref: './schemas/dependencias/actualizar_dependencia_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
     UsuarioRol:
