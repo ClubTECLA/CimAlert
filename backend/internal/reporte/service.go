@@ -2,6 +2,7 @@ package reporte
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
 	"slices"
@@ -35,6 +36,9 @@ type store interface {
 	CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
 	EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error
+
+	// Dependencia asignada al reporte.
+	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error)
 }
 
 // Archivos es lo que este servicio necesita del servicio multimedia: borrar
@@ -92,9 +96,10 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 
 	r, err := s.store.CreateReporte(ctx, CreateTxParams{
 		Reporte: sqlc.CreateReporteParams{
-			IncidenteID: nuevo.IncidenteID,
-			EsOficial:   nuevo.EsOficial,
-			Direccion:   direccion,
+			IncidenteID:   nuevo.IncidenteID,
+			EsOficial:     nuevo.EsOficial,
+			Direccion:     direccion,
+			DependenciaID: nuevo.DependenciaID,
 		},
 		UserID:    nuevo.UserID,
 		Latitude:  nuevo.Latitude,
@@ -102,6 +107,12 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	})
 	if db.IsForeignKeyViolation(err, "reporte_incidente_id_fkey") {
 		return Detalle{}, ErrIncidenteNotFound
+	}
+	if db.IsForeignKeyViolation(err, "reporte_dependencia_id_fkey") {
+		return Detalle{}, ErrDependenciaNotFound
+	}
+	if errors.Is(err, ErrDependenciaInactiva) || errors.Is(err, ErrDependenciaNotFound) {
+		return Detalle{}, err
 	}
 	if err != nil {
 		return Detalle{}, err
@@ -192,6 +203,7 @@ func toResumen(r sqlc.ListReportesResumenRow) Resumen {
 		EstadoActual:  r.EstadoActual,
 		Avistamientos: r.Avistamientos,
 		EsOficial:     r.EsOficial,
+		DependenciaID: r.DependenciaID,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
 	}
@@ -256,6 +268,7 @@ func (s *Service) ListarCercanos(ctx context.Context, lng, lat, radio float64, i
 				EstadoActual:      r.EstadoActual,
 				Avistamientos:     r.Avistamientos,
 				EsOficial:         r.EsOficial,
+				DependenciaID:     r.DependenciaID,
 				Latitude:          r.Latitude,
 				Longitude:         r.Longitude,
 				Direccion:         r.Direccion,
@@ -369,6 +382,36 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 
 	err := s.store.CambiarHistorico(ctx, CambiarHistoricoTxParams{
 		ID: id, EsHistorico: esHistorico, ActorID: userID,
+	})
+	if db.IsNotFound(err) {
+		return Detalle{}, ErrNotFound
+	}
+	if err != nil {
+		return Detalle{}, err
+	}
+
+	s.publicar(realtime.Evento{
+		Tipo:      realtime.EventoReporteActualizado,
+		ReporteID: id.String(),
+		UserID:    userID.String(),
+		Fecha:     realtime.AhoraMicro(),
+	})
+
+	return s.Obtener(ctx, id)
+}
+
+// AsignarDependencia asigna (o desasigna, con dependenciaID nil) la
+// dependencia de un reporte. Solo los roles distintos de ciudadano pueden
+// hacerlo. La dependencia debe existir y estar activa.
+func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id uuid.UUID, dependenciaID *int) (Detalle, error) {
+	if !PuedeGestionar(rol) {
+		return Detalle{}, ErrAsignarDependenciaNoPermitido
+	}
+
+	_, err := s.store.AsignarDependenciaReporte(ctx, AsignarDependenciaTxParams{
+		ReporteID:      id,
+		DependenciaID:  dependenciaID,
+		ActorID:        userID,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound

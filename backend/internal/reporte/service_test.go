@@ -51,10 +51,13 @@ type fakeReporteStore struct {
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
 	enArea       []sqlc.ListReportesEnAreaRow
+	dependencias map[int]sqlc.Dependencia
 
-	lastArg     CreateTxParams
-	lastListArg sqlc.ListReportesResumenParams
-	listCalled  bool
+	lastArg                 CreateTxParams
+	lastListArg             sqlc.ListReportesResumenParams
+	listCalled              bool
+	lastAsignarDependenciaArg AsignarDependenciaTxParams
+	asignarDependenciaCalled  bool
 
 	lastCercanosArg   sqlc.ListReportesPorUbicacionParams
 	lastDelUsuarioArg sqlc.ListReportesByUserIdParams
@@ -88,6 +91,7 @@ func newFakeReporteStore() *fakeReporteStore {
 		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
 		locations:    map[uuid.UUID][]sqlc.Location{},
 		userReportes: map[uuid.UUID]sqlc.UsersReport{},
+		dependencias: map[int]sqlc.Dependencia{},
 	}
 }
 
@@ -97,10 +101,11 @@ func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) 
 		return sqlc.Reporte{}, f.createErr
 	}
 	r := sqlc.Reporte{
-		ID:          uuid.New(),
-		IncidenteID: arg.Reporte.IncidenteID,
-		EsOficial:   arg.Reporte.EsOficial,
-		Direccion:   arg.Reporte.Direccion,
+		ID:            uuid.New(),
+		IncidenteID:   arg.Reporte.IncidenteID,
+		EsOficial:     arg.Reporte.EsOficial,
+		Direccion:     arg.Reporte.Direccion,
+		DependenciaID: arg.Reporte.DependenciaID,
 		// El DEFAULT de la columna estado_actual.
 		EstadoActual: sqlc.EstadoPendiente,
 	}
@@ -615,15 +620,16 @@ func TestReporteService_AgregarAvistamiento_NoEncontrado(t *testing.T) {
 
 func TestReporteService_ListarCercanos_SinFiltros(t *testing.T) {
 	store := newFakeReporteStore()
-	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DistanciaM: 12.5}}
+	dependenciaID := 7
+	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DependenciaID: &dependenciaID, DistanciaM: 12.5}}
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
 	rows, err := svc.ListarCercanos(context.Background(), -117.0382, 32.5149, 2000, nil, nil, nil, 200)
 	if err != nil {
 		t.Fatalf("ListarCercanos() error = %v", err)
 	}
-	if len(rows) != 1 || rows[0].DistanciaM != 12.5 {
-		t.Fatalf("ListarCercanos() = %+v, want la fila de la store", rows)
+	if len(rows) != 1 || rows[0].DistanciaM != 12.5 || rows[0].DependenciaID == nil || *rows[0].DependenciaID != 7 {
+		t.Fatalf("ListarCercanos() = %+v, want la fila de la store con dependencia_id=7", rows)
 	}
 	a := store.lastCercanosArg
 	if a.Lng != -117.0382 || a.Lat != 32.5149 || a.Radio != 2000 || a.Limite != 200 {
@@ -884,6 +890,38 @@ func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) e
 	delete(f.byID, id)
 	delete(f.multimedia, id)
 	return nil
+}
+
+func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok || !d.EstaActiva {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	return f.GetDependenciaById(context.Background(), id)
+}
+
+func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {
+	f.lastAsignarDependenciaArg = arg
+	f.asignarDependenciaCalled = true
+	r, ok := f.byID[arg.ReporteID]
+	if !ok {
+		return sqlc.Reporte{}, pgx.ErrNoRows
+	}
+	r.DependenciaID = arg.DependenciaID
+	f.byID[arg.ReporteID] = r
+	return r, nil
 }
 
 // fakeArchivos implementa Archivos en memoria: guarda las rutas que se

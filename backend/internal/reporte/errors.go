@@ -8,20 +8,23 @@ import (
 )
 
 var (
-	ErrNotFound             = errors.New("reporte not found")
-	ErrIncidenteNotFound    = errors.New("incidente not found")
-	ErrAreaIncompleta       = errors.New("area incompleta")
-	ErrAreaInvalida         = errors.New("area invalida")
-	ErrCoordenadaInvalida   = errors.New("coordenada fuera de la zona permitida")
-	ErrEstadoInvalido       = errors.New("estado invalido")
-	ErrTransicionInvalida   = errors.New("transicion invalida")
-	ErrOficialNoPermitido   = errors.New("rol no puede crear reportes oficiales")
-	ErrEstadoNoPermitido    = errors.New("rol no puede cambiar el estado de reportes")
-	ErrHistoricoNoPermitido = errors.New("rol no puede marcar reportes como históricos")
-	ErrTagInvalido          = errors.New("tag no es del incidente del reporte")
-	ErrDemasiadosTags       = errors.New("demasiados tags")
-	ErrEliminarNoPermitido  = errors.New("usuario no puede eliminar el reporte")
-	ErrReporteYaConfirmado  = errors.New("el usuario ya confirmo este reporte")
+	ErrNotFound                 = errors.New("reporte not found")
+	ErrIncidenteNotFound        = errors.New("incidente not found")
+	ErrDependenciaNotFound      = errors.New("dependencia not found")
+	ErrDependenciaInactiva      = errors.New("dependencia inactiva")
+	ErrAreaIncompleta           = errors.New("area incompleta")
+	ErrAreaInvalida             = errors.New("area invalida")
+	ErrCoordenadaInvalida       = errors.New("coordenada fuera de la zona permitida")
+	ErrEstadoInvalido           = errors.New("estado invalido")
+	ErrTransicionInvalida       = errors.New("transicion invalida")
+	ErrOficialNoPermitido       = errors.New("rol no puede crear reportes oficiales")
+	ErrEstadoNoPermitido        = errors.New("rol no puede cambiar el estado de reportes")
+	ErrHistoricoNoPermitido     = errors.New("rol no puede marcar reportes como históricos")
+	ErrTagInvalido              = errors.New("tag no es del incidente del reporte")
+	ErrDemasiadosTags           = errors.New("demasiados tags")
+	ErrEliminarNoPermitido      = errors.New("usuario no puede eliminar el reporte")
+	ErrReporteYaConfirmado      = errors.New("el usuario ya confirmo este reporte")
+	ErrAsignarDependenciaNoPermitido = errors.New("rol no puede asignar dependencia al reporte")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -41,4 +44,7 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrDemasiadosTags, Status: http.StatusBadRequest, Message: "demasiados tags"},
 	{Err: ErrEliminarNoPermitido, Status: http.StatusForbidden, Message: "solo un rol distinto de ciudadano puede eliminar reportes"},
 	{Err: ErrReporteYaConfirmado, Status: http.StatusConflict, Message: "el usuario ya confirmo este reporte"},
+	{Err: ErrDependenciaNotFound, Status: http.StatusNotFound, Message: "dependencia no encontrada"},
+	{Err: ErrDependenciaInactiva, Status: http.StatusBadRequest, Message: "la dependencia indicada no está activa"},
+	{Err: ErrAsignarDependenciaNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede asignar una dependencia al reporte"},
 }

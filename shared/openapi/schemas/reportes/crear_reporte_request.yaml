@@ -29,3 +29,8 @@ properties:
     maxLength: 255
     description: Dirección legible del punto; arma el título del reporte.
     example: Calle Flores Magón 8267 · Zona Centro
+  dependencia_id:
+    type: integer
+    nullable: true
+    description: ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Opcional; nulo deja el reporte sin dependencia.
+    example: 1

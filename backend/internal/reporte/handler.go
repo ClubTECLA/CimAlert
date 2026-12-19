@@ -44,6 +44,11 @@ func toReporte(r Detalle) httpapi.Reporte {
 		EstadoActual:  httpapi.EstadoReporte(r.Reporte.EstadoActual),
 		Id:            r.Reporte.ID,
 		IncidenteId:   r.Reporte.IncidenteID,
+		DependenciaId: r.Reporte.DependenciaID,
+		// Dependencia (nombre) no viaja en esta fila: GetReporteById no hace
+		// join con dependencias. Se resuelve consultando el catálogo de
+		// dependencias si el cliente lo necesita.
+		Dependencia:   nil,
 		Titulo:        r.Titulo,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
@@ -88,18 +93,22 @@ func (h *Handler) CrearReporte(ctx context.Context, request httpapi.CrearReporte
 	esOficial := b.EsOficial != nil && *b.EsOficial
 
 	nuevoReporte := Nuevo{
-		UserID:      userID,
-		Rol:         rol,
-		IncidenteID: b.IncidenteId,
-		Latitude:    b.Latitude,
-		Longitude:   b.Longitude,
-		EsOficial:   esOficial,
-		Direccion:   b.Direccion,
+		UserID:        userID,
+		Rol:           rol,
+		IncidenteID:   b.IncidenteId,
+		Latitude:      b.Latitude,
+		Longitude:     b.Longitude,
+		EsOficial:     esOficial,
+		Direccion:     b.Direccion,
+		DependenciaID: b.DependenciaId,
 	}
 	r, err := h.svc.Crear(ctx, nuevoReporte)
 	if err != nil {
 		if errors.Is(err, ErrIncidenteNotFound) {
 			return httpapi.CrearReporte400JSONResponse{Message: "incidente no encontrado"}, nil
+		}
+		if errors.Is(err, ErrDependenciaNotFound) {
+			return httpapi.CrearReporte400JSONResponse{Message: "dependencia no encontrada"}, nil
 		}
 		return nil, err
 
@@ -128,6 +137,7 @@ func ToReporteResumen(r Resumen) httpapi.ReporteResumen {
 		EstadoActual:  httpapi.EstadoReporte(r.EstadoActual),
 		Avistamientos: r.Avistamientos,
 		EsOficial:     r.EsOficial,
+		DependenciaId: r.DependenciaID,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
 	}
@@ -161,6 +171,7 @@ func toReporteCercano(r Cercano) httpapi.ReporteCercano {
 		CreatedAt:     r.CreatedAt,
 		Id:            r.ID,
 		IncidenteId:   r.IncidenteID,
+		DependenciaId: r.DependenciaID,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
 		Titulo:        r.Titulo,
@@ -319,4 +330,27 @@ func (h *Handler) EliminarReporte(ctx context.Context, request httpapi.EliminarR
 		return nil, err
 	}
 	return httpapi.EliminarReporte204Response{}, nil
+}
+
+// AsignarDependenciaReporte asigna (o desasigna, con dependencia_id nulo) la
+// dependencia de un reporte. Solo los roles distintos de ciudadano pueden
+// hacerlo; la dependencia debe existir y estar activa.
+func (h *Handler) AsignarDependenciaReporte(ctx context.Context, request httpapi.AsignarDependenciaReporteRequestObject) (httpapi.AsignarDependenciaReporteResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	rol, _ := middleware.RolFromContext(ctx)
+
+	var dependenciaId *int
+	if request.Body != nil {
+		dependenciaId = request.Body.DependenciaId
+	}
+
+	r, err := h.svc.AsignarDependencia(ctx, rol, userID, request.ReporteId, dependenciaId)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.AsignarDependenciaReporte200JSONResponse(toReporte(r)), nil
 }

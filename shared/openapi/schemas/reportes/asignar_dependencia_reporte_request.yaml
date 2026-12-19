@@ -1,0 +1,8 @@
+description: Datos para asignar (o desasignar) la dependencia de un reporte.
+type: object
+properties:
+  dependencia_id:
+    type: integer
+    description: ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
+    example: 1
+    nullable: true

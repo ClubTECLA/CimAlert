@@ -1,0 +1,39 @@
+-- Tabla de dependencias asignables a reportes (proteccion civil, gobierno, cfe, etc).
+CREATE TABLE public.dependencias (
+    id integer NOT NULL,
+    nombre character varying(100) NOT NULL,
+    esta_activa boolean DEFAULT true NOT NULL
+);
+
+CREATE SEQUENCE public.dependencias_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.dependencias_id_seq OWNED BY public.dependencias.id;
+
+ALTER TABLE ONLY public.dependencias ALTER COLUMN id SET DEFAULT nextval('public.dependencias_id_seq'::regclass);
+
+ALTER TABLE ONLY public.dependencias
+    ADD CONSTRAINT dependencias_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.dependencias
+    ADD CONSTRAINT dependencias_nombre_key UNIQUE (nombre);
+
+-- Columna opcional en reporte para asignar una dependencia. NULL = sin asignar.
+ALTER TABLE public.reporte ADD COLUMN dependencia_id integer;
+
+ALTER TABLE ONLY public.reporte
+    ADD CONSTRAINT reporte_dependencia_id_fkey FOREIGN KEY (dependencia_id) REFERENCES public.dependencias(id);
+
+CREATE INDEX idx_reporte_dependencia_id ON public.reporte USING btree (dependencia_id);
+
+-- Semilla inicial de dependencias.
+INSERT INTO public.dependencias (nombre) VALUES
+    ('Protección Civil'),
+    ('Gobierno Municipal'),
+    ('CFE'),
+    ('Bomberos');

@@ -180,6 +180,63 @@ reportePorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+dependenciaReporte:
+  patch:
+    operationId: asignarDependenciaReporte
+    summary: Asignar la dependencia de un reporte
+    description: >-
+      Asigna una dependencia específica al reporte (proteccion civil, gobierno,
+      cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de
+      ciudadano. Enviar dependencia_id nulo desasigna la dependencia actual.
+    tags: [Reportes]
+    security:
+    - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AsignarDependenciaReporteRequest'
+    responses:
+      '200':
+        description: Dependencia asignada; devuelve el reporte actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reporte'
+      '400':
+        description: Datos inválidos o dependencia inexistente
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario es ciudadano
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Reporte o dependencia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 avistamientosReporte:
   patch:
     operationId: agregarAvistamiento
@@ -584,5 +641,9 @@ components:
       $ref: '../schemas/error_response.yaml'
     EstadoReporte:
       $ref: '../schemas/reportes/estado_reporte.yaml'
+    AsignarDependenciaReporteRequest:
+      $ref: '../schemas/reportes/asignar_dependencia_reporte_request.yaml'
+    Dependencia:
+      $ref: '../schemas/reportes/dependencia.yaml'
     ReporteCercano:
       $ref: '../schemas/reportes/reporte_cercano.yaml'
