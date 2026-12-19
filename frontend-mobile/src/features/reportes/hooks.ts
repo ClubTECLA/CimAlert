@@ -8,6 +8,7 @@ import { categoriasORespaldo, type CategoriaUI } from '../categorias/categorias'
 import { detalleApiKey } from './claves';
 import { crearConFoto } from './foto/crearConFoto';
 import type { CrearReporteRequest } from '@/types/api';
+import type { TagCatalogo } from './mappers';
 
 export const reportesKeys = {
   all: ['reportes'] as const,
@@ -120,13 +121,24 @@ export function useReporteDetalle(reporteId: string) {
 // El catálogo casi no cambia (misma key y staleTime que el cruce de `http.ts`: una sola petición).
 const CATALOGO_STALE_MS = 10 * 60_000;
 
-/** Categorías del catálogo del backend (etiqueta y color incluidos). Mientras no carga, o si falla,
- * devuelve el respaldo local para que la hoja de filtros no espere un spinner. */
-export function useCategorias(): CategoriaUI[] {
-  const { data } = useQuery({
+//Consulta del catalogo (GET /incidentes), una sola peticion compartida por todos los hooks
+function useCatalogo() {
+  return useQuery({
     queryKey: ['incidentes'],
     queryFn: () => reportesApi.incidentes(),
     staleTime: CATALOGO_STALE_MS,
   });
+}
+
+/** Categorías del catálogo del backend (etiqueta y color incluidos). Mientras no carga, o si falla,
+ * devuelve el respaldo local para que la hoja de filtros no espere un spinner. */
+export function useCategorias(): CategoriaUI[] {
+  const { data } = useCatalogo();
   return useMemo(() => categoriasORespaldo(data), [data]);
+}
+
+//Etiquetas del catalogo para una categoria; vacia si el catalogo no carga o no tiene etiquetas
+export function useEtiquetasDe(categoria: string | undefined): TagCatalogo[] {
+  const { data } = useCatalogo();
+  return useMemo(() => data?.find((i) => i.nombre === categoria)?.tags ?? [], [data, categoria]);
 }
