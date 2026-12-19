@@ -87,6 +87,19 @@ export function cambiarCategoria(
   return { categorias, tags: principal && !tags.includes(principal) ? [...tags, principal] : tags };
 }
 
+//Etiquetas que se ven con informacion adicional contraida
+export const ETIQUETAS_VISIBLES = 4;
+
+//Contraida muestra las primeras y las marcadas que queden fuera, con todas el catalogo completo
+export function etiquetasVisibles<T extends { id: number }>(
+  catalogo: readonly T[],
+  marcadas: readonly number[],
+  todas: boolean,
+): T[] {
+  if (todas) return [...catalogo];
+  return catalogo.filter((t, i) => i < ETIQUETAS_VISIBLES || marcadas.includes(t.id));
+}
+
 /**
  * Categorías de la grilla compacta. Si la elegida no está entre las visibles (se eligió desde
  * "+ Ver mas"), toma el último lugar para que siga viéndose seleccionada.

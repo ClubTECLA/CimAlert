@@ -8,6 +8,7 @@ import {
   elegirCategoria,
   etiquetaDeCategoria,
   etiquetasDe,
+  etiquetasVisibles,
 } from './categorias';
 import type { CategoriaUI } from '@/features/categorias/categorias';
 
@@ -60,6 +61,26 @@ describe('cambiarCategoria', () => {
     const r = cambiarCategoria({ categorias: ['luz'], tags: ['sin luz'] }, 'inundacion');
     expect(r.tags).toEqual(['inundación']);
     expect(etiquetasDe('inundacion').map((e) => e.id)).toContain('inundación');
+  });
+});
+
+describe('etiquetasVisibles', () => {
+  const catalogo = [1, 2, 3, 4, 5, 6].map((id) => ({ id, nombre: `t${id}`, peso: 1 }));
+
+  it('contraída muestra las primeras ETIQUETAS_VISIBLES', () => {
+    expect(etiquetasVisibles(catalogo, [], false).map((t) => t.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('contraída también muestra las marcadas que quedan fuera', () => {
+    expect(etiquetasVisibles(catalogo, [6], false).map((t) => t.id)).toEqual([1, 2, 3, 4, 6]);
+  });
+
+  it('con "Ver mas" muestra todo el catálogo', () => {
+    expect(etiquetasVisibles(catalogo, [], true)).toHaveLength(6);
+  });
+
+  it('sin catálogo no muestra nada', () => {
+    expect(etiquetasVisibles([], [], false)).toEqual([]);
   });
 });
 
