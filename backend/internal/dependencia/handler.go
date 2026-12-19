@@ -74,12 +74,7 @@ func (h *Handler) ActualizarDependencia(ctx context.Context, request httpapi.Act
 		return nil, httperr.ErrNoAutenticado
 	}
 
-	estaActiva := true
-	if request.Body.EstaActiva != nil {
-		estaActiva = *request.Body.EstaActiva
-	}
-
-	d, err := h.svc.ActualizarDependencia(ctx, userID, request.DependenciaId, request.Body.Nombre, estaActiva)
+	d, err := h.svc.ActualizarDependencia(ctx, userID, request.DependenciaId, request.Body.Nombre, request.Body.EstaActiva)
 	if err != nil {
 		return nil, err
 	}

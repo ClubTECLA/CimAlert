@@ -68,13 +68,15 @@ func (f *fakeDependenciaStore) CreateDependenciaTx(_ context.Context, arg Create
 }
 
 func (f *fakeDependenciaStore) UpdateDependenciaTx(_ context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error) {
-	if _, ok := f.dependencias[arg.ID]; !ok {
+	d, ok := f.dependencias[arg.ID]
+	if !ok {
 		return sqlc.Dependencia{}, pgx.ErrNoRows
 	}
-	d := sqlc.Dependencia{
-		ID:         arg.ID,
-		Nombre:     arg.Nombre,
-		EstaActiva: arg.EstaActiva,
+	if arg.Nombre != nil {
+		d.Nombre = *arg.Nombre
+	}
+	if arg.EstaActiva != nil {
+		d.EstaActiva = *arg.EstaActiva
 	}
 	f.dependencias[arg.ID] = d
 	return d, nil
@@ -130,11 +132,11 @@ func TestCrearDependencia(t *testing.T) {
 	require.ErrorIs(t, err, ErrNombreTomado)
 
 	_, err = svc.CrearDependencia(context.Background(), actorID, "")
-	require.ErrorIs(t, err, ErrNombreTomado)
+	require.ErrorIs(t, err, ErrNombreInvalido)
 
 	nombreLargo := strings.Repeat("a", 101)
 	_, err = svc.CrearDependencia(context.Background(), actorID, nombreLargo)
-	require.ErrorIs(t, err, ErrNombreTomado)
+	require.ErrorIs(t, err, ErrNombreInvalido)
 }
 
 func TestObtenerDependencia(t *testing.T) {
@@ -160,16 +162,28 @@ func TestActualizarDependencia(t *testing.T) {
 	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Gobierno", ActorID: actorID})
 	require.NoError(t, err)
 
-	actualizada, err := svc.ActualizarDependencia(context.Background(), actorID, d.ID, "Gobierno Municipal", false)
+	nombre := "Gobierno Municipal"
+	estaActiva := false
+	actualizada, err := svc.ActualizarDependencia(context.Background(), actorID, d.ID, &nombre, &estaActiva)
 	require.NoError(t, err)
 	require.Equal(t, "Gobierno Municipal", actualizada.Nombre)
 	require.False(t, actualizada.EstaActiva)
 
-	_, err = svc.ActualizarDependencia(context.Background(), actorID, 999, "X", true)
+	// PATCH parcial: omitir nombre/esta_activa no debe cambiar ni reactivar.
+	soloNombre := "Gobierno Municipal 2"
+	actualizada, err = svc.ActualizarDependencia(context.Background(), actorID, d.ID, &soloNombre, nil)
+	require.NoError(t, err)
+	require.Equal(t, "Gobierno Municipal 2", actualizada.Nombre)
+	require.False(t, actualizada.EstaActiva)
+
+	nombreX := "X"
+	activo := true
+	_, err = svc.ActualizarDependencia(context.Background(), actorID, 999, &nombreX, &activo)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 
-	_, err = svc.ActualizarDependencia(context.Background(), actorID, d.ID, "", true)
-	require.ErrorIs(t, err, ErrNombreTomado)
+	vacio := ""
+	_, err = svc.ActualizarDependencia(context.Background(), actorID, d.ID, &vacio, &activo)
+	require.ErrorIs(t, err, ErrNombreInvalido)
 }
 
 func TestBorrarDependencia(t *testing.T) {

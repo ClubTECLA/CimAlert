@@ -13,10 +13,11 @@ type CreateDependenciaTxParams struct {
 }
 
 // ActualizarDependenciaTxParams agrupa los datos para actualizar una dependencia.
+// Nombre/EstaActiva nil significan "no cambiar".
 type ActualizarDependenciaTxParams struct {
 	ID         int
-	Nombre     string
-	EstaActiva bool
+	Nombre     *string
+	EstaActiva *bool
 	ActorID    uuid.UUID
 }
 

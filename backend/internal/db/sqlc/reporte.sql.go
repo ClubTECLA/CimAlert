@@ -787,6 +787,22 @@ func (q *Queries) ListTagsByReporteId(ctx context.Context, reporteID uuid.UUID) 
 	return items, nil
 }
 
+const lockDependenciaById = `-- name: LockDependenciaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1
+FOR UPDATE
+`
+
+// Bloquea la fila de la dependencia durante la transacción para que el
+// administrador no pueda desactivarla entre el chequeo y la asignación.
+func (q *Queries) LockDependenciaById(ctx context.Context, id int) (Dependencia, error) {
+	row := q.db.QueryRow(ctx, lockDependenciaById, id)
+	var i Dependencia
+	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
+	return i, err
+}
+
 const lockTagsIncidenteCompartido = `-- name: LockTagsIncidenteCompartido :exec
 SELECT id FROM tags
 WHERE incidente_id = $1

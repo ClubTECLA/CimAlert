@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createDependencia = `-- name: CreateDependencia :one
@@ -22,14 +24,17 @@ func (q *Queries) CreateDependencia(ctx context.Context, nombre string) (Depende
 	return i, err
 }
 
-const deleteDependencia = `-- name: DeleteDependencia :exec
+const deleteDependencia = `-- name: DeleteDependencia :execrows
 DELETE FROM dependencias
 WHERE id = $1
 `
 
-func (q *Queries) DeleteDependencia(ctx context.Context, id int) error {
-	_, err := q.db.Exec(ctx, deleteDependencia, id)
-	return err
+func (q *Queries) DeleteDependencia(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDependencia, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getDependenciaPorId = `-- name: GetDependenciaPorId :one
@@ -74,16 +79,16 @@ func (q *Queries) ListDependencias(ctx context.Context, incluirInactivas bool) (
 
 const updateDependencia = `-- name: UpdateDependencia :one
 UPDATE dependencias
-SET nombre = $2,
-    esta_activa = $3
+SET nombre = COALESCE($2, nombre),
+    esta_activa = COALESCE($3, esta_activa)
 WHERE id = $1
 RETURNING id, nombre, esta_activa
 `
 
 type UpdateDependenciaParams struct {
-	ID         int    `json:"id"`
-	Nombre     string `json:"nombre"`
-	EstaActiva bool   `json:"esta_activa"`
+	ID         int         `json:"id"`
+	Nombre     *string     `json:"nombre"`
+	EstaActiva pgtype.Bool `json:"esta_activa"`
 }
 
 func (q *Queries) UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error) {

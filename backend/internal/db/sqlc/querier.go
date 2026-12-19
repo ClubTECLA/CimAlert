@@ -67,7 +67,7 @@ type Querier interface {
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
-	DeleteDependencia(ctx context.Context, id int) error
+	DeleteDependencia(ctx context.Context, id int) (int64, error)
 	// Quita de todos los reportes las confirmaciones de los tags que se van a
 	// borrar del catálogo. Va antes de DeleteTags: así el trigger
 	// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
@@ -228,6 +228,9 @@ type Querier interface {
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.
 	LockCambioRol(ctx context.Context) error
+	// Bloquea la fila de la dependencia durante la transacción para que el
+	// administrador no pueda desactivarla entre el chequeo y la asignación.
+	LockDependenciaById(ctx context.Context, id int) (Dependencia, error)
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
 	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del

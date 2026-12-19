@@ -1066,7 +1066,7 @@ export interface components {
              * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Opcional; nulo deja el reporte sin dependencia.
              * @example 1
              */
-            dependencia_id?: number;
+            dependencia_id?: number | null;
         };
         /** @description Comentario de un usuario en un reporte. */
         comentario: {
@@ -1749,7 +1749,7 @@ export interface components {
              * @description Nombre de la dependencia.
              * @example Protección Civil
              */
-            nombre: string;
+            nombre?: string;
             /**
              * @description Si la dependencia está activa y admite asignaciones.
              * @example true

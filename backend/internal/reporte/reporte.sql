@@ -213,3 +213,11 @@ WHERE id = $1;
 SELECT id, nombre, esta_activa
 FROM dependencias
 WHERE id = $1 AND esta_activa;
+
+-- name: LockDependenciaById :one
+-- Bloquea la fila de la dependencia durante la transacción para que el
+-- administrador no pueda desactivarla entre el chequeo y la asignación.
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1
+FOR UPDATE;

@@ -36,6 +36,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
@@ -173,6 +174,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		Centros: centro.NewHandler(centros),
 		Areas:   area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
+		Dependencias: dependencia.NewHandler(dependencia.NewService(dependencia.NewStore(testPool(t)))),
 	}, testJWTSecret, usuarios.GetAuthState, routerOpts...)
 
 	return &testClient{t: t, router: router, multimedia: almacen, mailer: mailer, verificador: verificador}
@@ -1521,4 +1523,67 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 			t.Fatalf("vuelta %d: tags del usuario = %v, quería %v o %v", i, got, uno, otro)
 		}
 	}
+}
+
+// TestDependenciasCatalogo verifica que el router sirve el catálogo con el
+// handler que arma server.New (no con un embedding nil), y que los PATCH
+// parciales no reactivan una dependencia inactiva.
+func TestDependenciasCatalogo(t *testing.T) {
+	c := newTestClient(t)
+
+	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/dependencias", nil)
+	lista := decode[httpapi.ListarDependencias200JSONResponse](t, rec)
+	if len(lista) == 0 {
+		t.Fatal("GET /v1/dependencias devolvió una lista vacía; falta wiring del handler")
+	}
+
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	nombre := "Dependencia de prueba " + uuid.NewString()[:8]
+	creada := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": nombre}))
+	if creada.Nombre != nombre || !creada.EstaActiva {
+		t.Fatalf("dependencia creada = %+v, quería %q activa", creada, nombre)
+	}
+
+	ruta := "/v1/dependencias/" + strconv.Itoa(creada.Id)
+
+	// Desactivar por estado, luego renombrar sin esta_activa: sigue inactiva.
+	actualizada := decode[httpapi.ActualizarDependencia200JSONResponse](t,
+		admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": false}))
+	if actualizada.EstaActiva {
+		t.Fatal("PATCH esta_activa=false no desactivó la dependencia")
+	}
+	nombre2 := nombre + " renombrada"
+	actualizada = decode[httpapi.ActualizarDependencia200JSONResponse](t,
+		admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"nombre": nombre2}))
+	if actualizada.Nombre != nombre2 || actualizada.EstaActiva {
+		t.Fatalf("PATCH nombre = %+v, quería nombre=%q y esta_activa=false", actualizada, nombre2)
+	}
+
+	// Una dependencia inactiva no admite nuevos links ni al crear ni al
+	// asignar; el estado se valida dentro de la transacción que escribe.
+	reporte := admin.crearReporte()
+	admin.expect(http.StatusBadRequest, http.MethodPost, "/v1/reportes", map[string]any{
+		"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382,
+		"dependencia_id": creada.Id,
+	})
+	admin.expect(http.StatusBadRequest, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id})
+
+	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": true})
+	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id}))
+	if asignado.DependenciaId == nil || *asignado.DependenciaId != creada.Id {
+		t.Fatalf("asignar dependencia = %+v, quería dependencia_id=%d", asignado.DependenciaId, creada.Id)
+	}
+
+	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
+	admin.expect(http.StatusOK, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil})
+
+	// Borrar dos veces: la segunda debe ser 404 y no dejar historial nuevo.
+	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
+	admin.expect(http.StatusNotFound, http.MethodDelete, ruta, nil)
 }

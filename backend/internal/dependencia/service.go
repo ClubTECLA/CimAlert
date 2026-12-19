@@ -67,7 +67,7 @@ func (s *Service) ObtenerDependencia(ctx context.Context, id int) (Dependencia, 
 func (s *Service) CrearDependencia(ctx context.Context, actorID uuid.UUID, nombre string) (Dependencia, error) {
 	nombre = strings.TrimSpace(nombre)
 	if nombre == "" || utf8.RuneCountInString(nombre) > maxNombre {
-		return Dependencia{}, ErrNombreTomado // nombre inválido se trata como tomado para no revelar detalles
+		return Dependencia{}, ErrNombreInvalido
 	}
 
 	d, err := s.store.CreateDependenciaTx(ctx, CreateDependenciaTxParams{
@@ -84,16 +84,20 @@ func (s *Service) CrearDependencia(ctx context.Context, actorID uuid.UUID, nombr
 }
 
 // ActualizarDependencia actualiza una dependencia existente. Solo se puede
-// cambiar el nombre y el estado activo.
-func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, id int, nombre string, estaActiva bool) (Dependencia, error) {
-	nombre = strings.TrimSpace(nombre)
-	if nombre == "" || utf8.RuneCountInString(nombre) > maxNombre {
-		return Dependencia{}, ErrNombreTomado
+// cambiar el nombre y el estado activo. Los campos nil no se modifican.
+func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, id int, nombre *string, estaActiva *bool) (Dependencia, error) {
+	var nombreNorm *string
+	if nombre != nil {
+		n := strings.TrimSpace(*nombre)
+		if n == "" || utf8.RuneCountInString(n) > maxNombre {
+			return Dependencia{}, ErrNombreInvalido
+		}
+		nombreNorm = &n
 	}
 
 	d, err := s.store.UpdateDependenciaTx(ctx, ActualizarDependenciaTxParams{
 		ID:         id,
-		Nombre:     nombre,
+		Nombre:     nombreNorm,
 		EstaActiva: estaActiva,
 		ActorID:    actorID,
 	})

@@ -21,6 +21,26 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{Queries: sqlc.New(pool), pool: pool}
 }
 
+// validarDependenciaActiva comprueba, dentro de la transacción que va a
+// escribir, que la dependencia existe y sigue activa. El FOR UPDATE evita que
+// un administrador la desactive entre esta comprobación y el INSERT/UPDATE.
+func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaID *int) error {
+	if dependenciaID == nil {
+		return nil
+	}
+	d, err := q.LockDependenciaById(ctx, *dependenciaID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrDependenciaNotFound
+		}
+		return err
+	}
+	if !d.EstaActiva {
+		return ErrDependenciaInactiva
+	}
+	return nil
+}
+
 // CreateReporte inserts and returns a report, saving its initial location
 // and association with arg.UserID in the same transaction.
 // It returns a zero-value report and propagates errors from starting the
@@ -30,6 +50,9 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Rep
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		var err error
+		if err := validarDependenciaActiva(ctx, q, arg.Reporte.DependenciaID); err != nil {
+			return err
+		}
 		if reporte, err = q.CreateReporte(ctx, arg.Reporte); err != nil {
 			return err
 		}
@@ -222,6 +245,9 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		var err error
+		if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
+			return err
+		}
 		if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
 			ID:            arg.ReporteID,
 			DependenciaID: arg.DependenciaID,

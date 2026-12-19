@@ -8,6 +8,8 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,10 +51,14 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		var err error
+		var estaActiva pgtype.Bool
+		if arg.EstaActiva != nil {
+			estaActiva = pgtype.Bool{Bool: *arg.EstaActiva, Valid: true}
+		}
 		if dependencia, err = q.UpdateDependencia(ctx, sqlc.UpdateDependenciaParams{
 			ID:         arg.ID,
 			Nombre:     arg.Nombre,
-			EstaActiva: arg.EstaActiva,
+			EstaActiva: estaActiva,
 		}); err != nil {
 			return err
 		}
@@ -71,8 +77,12 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 // historial, en la misma transacción. Devuelve pgx.ErrNoRows si no existe.
 func (s *Store) DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		if err := q.DeleteDependencia(ctx, id); err != nil {
-			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
+		affected, err := q.DeleteDependencia(ctx, id)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return pgx.ErrNoRows
 		}
 		return historial.Registrar(ctx, q, actorID, "dependencia.borrar", "dependencia",
 			strconv.Itoa(id), nil)

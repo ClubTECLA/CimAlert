@@ -620,15 +620,16 @@ func TestReporteService_AgregarAvistamiento_NoEncontrado(t *testing.T) {
 
 func TestReporteService_ListarCercanos_SinFiltros(t *testing.T) {
 	store := newFakeReporteStore()
-	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DistanciaM: 12.5}}
+	dependenciaID := 7
+	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DependenciaID: &dependenciaID, DistanciaM: 12.5}}
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
 	rows, err := svc.ListarCercanos(context.Background(), -117.0382, 32.5149, 2000, nil, nil, nil, 200)
 	if err != nil {
 		t.Fatalf("ListarCercanos() error = %v", err)
 	}
-	if len(rows) != 1 || rows[0].DistanciaM != 12.5 {
-		t.Fatalf("ListarCercanos() = %+v, want la fila de la store", rows)
+	if len(rows) != 1 || rows[0].DistanciaM != 12.5 || rows[0].DependenciaID == nil || *rows[0].DependenciaID != 7 {
+		t.Fatalf("ListarCercanos() = %+v, want la fila de la store con dependencia_id=7", rows)
 	}
 	a := store.lastCercanosArg
 	if a.Lng != -117.0382 || a.Lat != 32.5149 || a.Radio != 2000 || a.Limite != 200 {
@@ -905,6 +906,10 @@ func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id int) (
 		return sqlc.Dependencia{}, pgx.ErrNoRows
 	}
 	return d, nil
+}
+
+func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+	return f.GetDependenciaById(context.Background(), id)
 }
 
 func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {

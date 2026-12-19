@@ -16,11 +16,11 @@ RETURNING *;
 
 -- name: UpdateDependencia :one
 UPDATE dependencias
-SET nombre = sqlc.arg(nombre),
-    esta_activa = sqlc.arg(esta_activa)
+SET nombre = COALESCE(sqlc.narg(nombre), nombre),
+    esta_activa = COALESCE(sqlc.narg(esta_activa), esta_activa)
 WHERE id = $1
 RETURNING *;
 
--- name: DeleteDependencia :exec
+-- name: DeleteDependencia :execrows
 DELETE FROM dependencias
 WHERE id = $1;

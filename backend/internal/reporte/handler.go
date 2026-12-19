@@ -107,6 +107,9 @@ func (h *Handler) CrearReporte(ctx context.Context, request httpapi.CrearReporte
 		if errors.Is(err, ErrIncidenteNotFound) {
 			return httpapi.CrearReporte400JSONResponse{Message: "incidente no encontrado"}, nil
 		}
+		if errors.Is(err, ErrDependenciaNotFound) {
+			return httpapi.CrearReporte400JSONResponse{Message: "dependencia no encontrada"}, nil
+		}
 		return nil, err
 
 	}

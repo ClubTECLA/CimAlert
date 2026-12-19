@@ -2,6 +2,7 @@ package reporte
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
 	"slices"
@@ -37,8 +38,6 @@ type store interface {
 	EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error
 
 	// Dependencia asignada al reporte.
-	GetDependenciaById(ctx context.Context, id int) (sqlc.Dependencia, error)
-	GetDependenciaActivaById(ctx context.Context, id int) (sqlc.Dependencia, error)
 	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error)
 }
 
@@ -111,6 +110,9 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	}
 	if db.IsForeignKeyViolation(err, "reporte_dependencia_id_fkey") {
 		return Detalle{}, ErrDependenciaNotFound
+	}
+	if errors.Is(err, ErrDependenciaInactiva) || errors.Is(err, ErrDependenciaNotFound) {
+		return Detalle{}, err
 	}
 	if err != nil {
 		return Detalle{}, err
@@ -266,6 +268,7 @@ func (s *Service) ListarCercanos(ctx context.Context, lng, lat, radio float64, i
 				EstadoActual:      r.EstadoActual,
 				Avistamientos:     r.Avistamientos,
 				EsOficial:         r.EsOficial,
+				DependenciaID:     r.DependenciaID,
 				Latitude:          r.Latitude,
 				Longitude:         r.Longitude,
 				Direccion:         r.Direccion,
@@ -403,15 +406,6 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id uuid.UUID, dependenciaID *int) (Detalle, error) {
 	if !PuedeGestionar(rol) {
 		return Detalle{}, ErrAsignarDependenciaNoPermitido
-	}
-
-	if dependenciaID != nil {
-		if _, err := s.store.GetDependenciaActivaById(ctx, *dependenciaID); err != nil {
-			if db.IsNotFound(err) {
-				return Detalle{}, ErrDependenciaNotFound
-			}
-			return Detalle{}, err
-		}
 	}
 
 	_, err := s.store.AsignarDependenciaReporte(ctx, AsignarDependenciaTxParams{
