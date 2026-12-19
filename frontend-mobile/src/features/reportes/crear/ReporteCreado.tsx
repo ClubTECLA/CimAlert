@@ -12,6 +12,7 @@ import { useCategorias } from '../hooks';
 import { etiquetaLabel } from './categorias';
 import { codigoReporte } from './codigo';
 import type { ErrorFoto } from '../foto/crearConFoto';
+import type { ErrorEtiquetas } from './errorEtiquetas';
 
 interface ReporteCreadoProps {
   reporte: Reporte;
@@ -27,6 +28,10 @@ interface ReporteCreadoProps {
   errorComentario?: string | null;
   publicandoComentario?: boolean;
   onReintentarComentario?: () => void;
+  //El reporte se creo pero sus etiquetas no se guardaron
+  errorEtiquetas?: ErrorEtiquetas | null;
+  enviandoEtiquetas?: boolean;
+  onReintentarEtiquetas?: () => void;
 }
 
 /** Une los nombres de las categorías en minúsculas, separados por comas y una «y» final. */
@@ -54,6 +59,9 @@ export function ReporteCreado({
   errorComentario = null,
   publicandoComentario = false,
   onReintentarComentario,
+  errorEtiquetas = null,
+  enviandoEtiquetas = false,
+  onReintentarEtiquetas,
 }: ReporteCreadoProps) {
   const insets = useSafeAreaInsets();
   const categoriaPrincipal = reporte.categorias[0];
@@ -130,6 +138,27 @@ export function ReporteCreado({
                     <ActivityIndicator color={colors.etiquetaAdvertenciaText} />
                   ) : (
                     <Text style={styles.avisoFotoAccion}>Reintentar subir la foto</Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {errorEtiquetas && (
+            <View style={styles.avisoFoto} accessibilityLiveRegion="polite">
+              <Text style={styles.avisoFotoTexto}>{errorEtiquetas.mensaje}</Text>
+              {errorEtiquetas.reintentable && onReintentarEtiquetas && (
+                <Pressable
+                  onPress={onReintentarEtiquetas}
+                  disabled={enviandoEtiquetas}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: enviandoEtiquetas, busy: enviandoEtiquetas }}
+                >
+                  {enviandoEtiquetas ? (
+                    <ActivityIndicator color={colors.etiquetaAdvertenciaText} />
+                  ) : (
+                    <Text style={styles.avisoFotoAccion}>Reintentar etiquetas</Text>
                   )}
                 </Pressable>
               )}
