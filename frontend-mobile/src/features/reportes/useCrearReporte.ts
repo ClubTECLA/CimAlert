@@ -16,7 +16,8 @@ import { idSesionActual } from '@/lib/session';
 
 interface FormState {
   categorias: CategoriaReporte[];
-  tags: string[];
+  //IDs de las etiquetas del catalogo marcadas
+  tags: number[];
   lat: number | null;
   lng: number | null;
   direccion: string | null;
@@ -63,7 +64,7 @@ export interface UseCrearReporteReturn {
   reintentarFoto: () => Promise<void>;
   /** Elige la categoría (reemplaza a la anterior) o, si ya era la elegida, la deselecciona. */
   elegirCategoria: (categoria: CategoriaReporte) => void;
-  toggleTag: (tag: string) => void;
+  toggleTag: (tagId: number) => void;
   setLocation: (lat: number, lng: number, address: string) => void;
   /** Valida y, si hay un reporte parecido cerca, deja `duplicado` listo en vez de enviar. */
   submit: () => Promise<void>;
@@ -251,10 +252,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
     setErrors((prev) => ({ ...prev, categoria: undefined }));
   };
 
-  const toggleTag = (tag: string): void => {
+  const toggleTag = (tagId: number): void => {
     setForm((prev) => ({
       ...prev,
-      tags: prev.tags.includes(tag) ? prev.tags.filter((t) => t !== tag) : [...prev.tags, tag],
+      tags: prev.tags.includes(tagId) ? prev.tags.filter((t) => t !== tagId) : [...prev.tags, tagId],
     }));
   };
 

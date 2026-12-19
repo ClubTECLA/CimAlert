@@ -39,31 +39,6 @@ export function categoriasDelPicker(catalogo: readonly CategoriaUI[]): Categoria
   return [...delFigma, ...activas.filter((c) => !delFigma.includes(c))];
 }
 
-// Etiquetas predefinidas de "Información adicional", por categoría (Figma 16/17: chips con un punto
-// del color de su categoría). La primera de cada lista es la "etiqueta de categoría": se agrega sola
-// al elegir la categoría. Lo demás es provisional hasta definir el catálogo con diseño y backend.
-// Cada etiqueta pertenece a una sola categoría (de ahí su color); se guarda tal cual en `Reporte.tags`.
-export const ETIQUETAS_POR_CATEGORIA: Partial<Record<CategoriaReporte, string[]>> = {
-  inundacion: ['inundación', 'tráfico', 'vehículo atrapado', 'casas afectadas'],
-  deslave: ['deslave', 'bloqueo', 'casas en riesgo'],
-  arbol: ['árbol caído', 'cables', 'poste caído'],
-  socavon: ['hundimiento', 'profundo', 'peligroso'],
-  luz: ['sin luz', 'apagón', 'cables expuestos'],
-  drenaje: ['drenaje tapado', 'desborde', 'mal olor'],
-};
-
-export interface EtiquetaDeCategoria {
-  id: string;
-  categoria: CategoriaReporte;
-}
-
-/** Devuelve las etiquetas con su categoría de origen, o una lista vacía si no hay etiquetas. */
-export const etiquetasDe = (categoria: CategoriaReporte): EtiquetaDeCategoria[] =>
-  (ETIQUETAS_POR_CATEGORIA[categoria] ?? []).map((id) => ({ id, categoria }));
-
-/** Etiqueta que se crea sola al elegir la categoría. */
-export const etiquetaPrincipal = (categoria: CategoriaReporte): string | undefined =>
-  ETIQUETAS_POR_CATEGORIA[categoria]?.[0];
 
 /**
  * Selección única: el backend solo admite una categoría por reporte. Tocar otra reemplaza a la
@@ -74,9 +49,9 @@ export const elegirCategoria = (actual: CategoriaReporte[], categoria: Categoria
 
 //Aplica elegirCategoria y vacia las etiquetas, ninguna se marca sola ni pasa de una categoria a otra
 export function cambiarCategoria(
-  form: { categorias: CategoriaReporte[]; tags: string[] },
+  form: { categorias: CategoriaReporte[]; tags: number[] },
   categoria: CategoriaReporte,
-): { categorias: CategoriaReporte[]; tags: string[] } {
+): { categorias: CategoriaReporte[]; tags: number[] } {
   return { categorias: elegirCategoria(form.categorias, categoria), tags: [] };
 }
 

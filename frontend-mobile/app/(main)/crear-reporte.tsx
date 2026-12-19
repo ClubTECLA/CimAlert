@@ -20,7 +20,7 @@ import { SendIcon } from '@/components/icons/SendIcon';
 import { useMapaTargetStore } from '@/features/mapa/mapaTargetStore';
 import { useEnLinea } from '@/lib/red';
 import { resolverCategoria } from '@/features/categorias/categorias';
-import { useCategorias } from '@/features/reportes/hooks';
+import { useCategorias, useEtiquetasDe } from '@/features/reportes/hooks';
 import { useCrearReporte } from '@/features/reportes/useCrearReporte';
 import { AvisoEmergencia } from '@/features/reportes/crear/AvisoEmergencia';
 import { CategoriaCard } from '@/features/reportes/crear/CategoriaCard';
@@ -33,8 +33,7 @@ import { UbicacionActual } from '@/features/reportes/crear/UbicacionActual';
 import {
   categoriasDelPicker,
   categoriasVisibles,
-  etiquetaPrincipal,
-  etiquetasDe,
+  etiquetasVisibles,
 } from '@/features/reportes/crear/categorias';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
@@ -82,6 +81,8 @@ export default function CrearReporte() {
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
   const catalogo = useCategorias();
   const picker = useMemo(() => categoriasDelPicker(catalogo), [catalogo]);
+  const categoriaElegida = form.categorias[0];
+  const delCatalogo = useEtiquetasDe(categoriaElegida);
   const datosDe = (cat: string) => {
     const { etiqueta, color } = resolverCategoria(cat, catalogo);
     return { etiqueta, color };
@@ -164,15 +165,10 @@ export default function CrearReporte() {
   const errorCategoria = !!errors.categoria;
   // Si la elegida viene de "+ Ver mas" y no cabe en la grilla, ocupa el último lugar de la grilla.
   const visibles = categoriasVisibles(form.categorias, picker);
-  // Información adicional: solo hay etiquetas de la categoría elegida (con su color). Contraída, la
-  // etiqueta por defecto más las que el usuario haya activado; con "Ver mas", el resto de las
-  // etiquetas de esa misma categoría.
-  const deLasElegidas = form.categorias.flatMap(etiquetasDe);
-  const contraidas = deLasElegidas.filter(
-    ({ id, categoria }) => form.tags.includes(id) || id === etiquetaPrincipal(categoria),
-  );
-  const hayMasEtiquetas = contraidas.length < deLasElegidas.length;
-  const etiquetas = todasEtiquetas && hayMasEtiquetas ? deLasElegidas : contraidas;
+  //Informacion adicional: contraida muestra las primeras y las marcadas; con Ver mas, todas
+  const contraidas = etiquetasVisibles(delCatalogo, form.tags, false);
+  const hayMasEtiquetas = contraidas.length < delCatalogo.length;
+  const etiquetas = todasEtiquetas && hayMasEtiquetas ? delCatalogo : contraidas;
 
   return (
     <View style={styles.root}>
@@ -305,13 +301,13 @@ export default function CrearReporte() {
                 <Text style={styles.etiquetasVacio}>Elige qué está pasando para ver etiquetas sugeridas.</Text>
               ) : (
                 <View style={styles.chips}>
-                  {etiquetas.map(({ id, categoria }) => (
+                  {etiquetas.map((tag) => (
                     <EtiquetaChip
-                      key={id}
-                      etiqueta={id}
-                      categoria={categoria}
-                      activa={form.tags.includes(id)}
-                      onPress={() => toggleTag(id)}
+                      key={tag.id}
+                      etiqueta={tag.nombre}
+                      categoria={categoriaElegida}
+                      activa={form.tags.includes(tag.id)}
+                      onPress={() => toggleTag(tag.id)}
                     />
                   ))}
                 </View>

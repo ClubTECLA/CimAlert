@@ -298,7 +298,7 @@ export const reportesMock: ReportesApi = {
       id: Math.random().toString(36).substring(2),
       titulo: req.titulo,
       categorias: req.categorias,
-      tags: req.tags,
+      tags: nombresDeTags(req.tags),
       lat: req.lat,
       lng: req.lng,
       status: 'pendiente',

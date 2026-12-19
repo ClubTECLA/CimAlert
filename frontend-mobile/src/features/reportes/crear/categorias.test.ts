@@ -36,14 +36,14 @@ describe('cambiarCategoria', () => {
   });
 
   it('al cambiar de categoría vacía las etiquetas de la anterior', () => {
-    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón'] }, 'drenaje')).toEqual({
+    expect(cambiarCategoria({ categorias: ['luz'], tags: [101, 102] }, 'drenaje')).toEqual({
       categorias: ['drenaje'],
       tags: [],
     });
   });
 
   it('al deseleccionar quita la categoría y sus etiquetas', () => {
-    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz'] }, 'luz')).toEqual({ categorias: [], tags: [] });
+    expect(cambiarCategoria({ categorias: ['luz'], tags: [101] }, 'luz')).toEqual({ categorias: [], tags: [] });
   });
 });
 
