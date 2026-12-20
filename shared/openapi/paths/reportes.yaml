@@ -367,7 +367,10 @@ tagsReporte:
       reporte. La lista enviada reemplaza las etiquetas anteriores; una lista
       vacía las elimina. Los conteos y el puntaje se recalculan automáticamente.
       La operación es idempotente y cada etiqueta debe pertenecer al tipo de
-      incidente del reporte; si no, responde 400.
+      incidente del reporte; si no, responde 400. Un ciudadano solo puede
+      editar sus propias etiquetas si el reporte no tiene dependencia asignada;
+      si el reporte tiene dependencia, solo un gestor de esa dependencia puede
+      editar etiquetas (403).
     tags: [Reportes]
     parameters:
       - $ref: '#/components/parameters/ReporteId'
@@ -392,6 +395,12 @@ tagsReporte:
               $ref: '#/components/schemas/ErrorResponse'
       '401':
         description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario es ciudadano y el reporte tiene una dependencia asignada; solo un gestor de esa dependencia puede editar etiquetas
         content:
           application/json:
             schema:
