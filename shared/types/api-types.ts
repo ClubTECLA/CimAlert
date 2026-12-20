@@ -107,7 +107,7 @@ export interface paths {
         head?: never;
         /**
          * Asignar la dependencia de un reporte
-         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
+         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Un gestor solo puede asignar la dependencia de su propia dependencia; si el reporte pertenece a otra dependencia recibe 403. Los administradores están exentos de esta restricción. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
          */
         patch: operations["asignarDependenciaReporte"];
         trace?: never;
@@ -1016,7 +1016,7 @@ export interface components {
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             /** @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado. */
-            dependencia_id?: number;
+            dependencia_id: number | null;
             /**
              * Format: double
              * @description Centroide del reporte (tabla puntos_origen).
@@ -1164,7 +1164,7 @@ export interface components {
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             /** @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado. */
-            dependencia_id?: number;
+            dependencia_id: number | null;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
              * Format: double
@@ -2378,7 +2378,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario es ciudadano */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte. Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;
