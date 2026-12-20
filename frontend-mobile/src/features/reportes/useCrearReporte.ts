@@ -274,7 +274,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     reintentando.current = true;
     try {
       const imageUrl = await subirFoto.mutateAsync({ id: creado.id, uri: form.fotoUri });
-      setCreado({ ...creado, image_url: imageUrl });
+      //Se actualiza sobre el estado actual para no perder lo que cambio mientras, como las etiquetas
+      setCreado((prev) => (prev ? { ...prev, image_url: imageUrl } : prev));
       setErrorFoto(null);
       liberarFotoActual(form.fotoUri);
     } catch (err) {
@@ -283,7 +284,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
       if (err instanceof ApiError && err.status === 409) {
         const actual = await reportesApi.detalle(creado.id).catch(() => null);
         if (actual?.image_url) {
-          setCreado({ ...creado, image_url: actual.image_url });
+          const url = actual.image_url;
+          setCreado((prev) => (prev ? { ...prev, image_url: url } : prev));
           setErrorFoto(null);
           liberarFotoActual(form.fotoUri);
           return;
