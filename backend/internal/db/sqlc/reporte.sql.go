@@ -350,6 +350,31 @@ func (q *Queries) GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteB
 	return i, err
 }
 
+const getReporteForUpdate = `-- name: GetReporteForUpdate :one
+SELECT id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at, dependencia_id
+FROM reporte
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetReporteForUpdate(ctx context.Context, id uuid.UUID) (Reporte, error) {
+	row := q.db.QueryRow(ctx, getReporteForUpdate, id)
+	var i Reporte
+	err := row.Scan(
+		&i.ID,
+		&i.IncidenteID,
+		&i.Direccion,
+		&i.Avistamientos,
+		&i.EsHistorico,
+		&i.EsOficial,
+		&i.EstadoActual,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DependenciaID,
+	)
+	return i, err
+}
+
 const listComentariosByReporteId = `-- name: ListComentariosByReporteId :many
 SELECT
     c.id,

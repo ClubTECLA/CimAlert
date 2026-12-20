@@ -209,6 +209,12 @@ SELECT id, nombre, esta_activa
 FROM dependencias
 WHERE id = $1;
 
+-- name: GetReporteForUpdate :one
+SELECT *
+FROM reporte
+WHERE id = $1
+FOR UPDATE;
+
 -- name: GetDependenciaActivaById :one
 SELECT id, nombre, esta_activa
 FROM dependencias

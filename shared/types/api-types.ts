@@ -1063,7 +1063,7 @@ export interface components {
              */
             direccion?: string;
             /**
-             * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Opcional; nulo deja el reporte sin dependencia.
+             * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
              * @example 1
              */
             dependencia_id?: number | null;

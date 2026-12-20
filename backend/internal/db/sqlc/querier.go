@@ -124,6 +124,7 @@ type Querier interface {
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
+	GetReporteForUpdate(ctx context.Context, id uuid.UUID) (Reporte, error)
 	GetRolByID(ctx context.Context, id int) (Role, error)
 	GetRolByIDForUpdate(ctx context.Context, id int) (Role, error)
 	GetRolByNombre(ctx context.Context, nombre string) (Role, error)

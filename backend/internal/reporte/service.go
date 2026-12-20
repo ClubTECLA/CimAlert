@@ -81,6 +81,9 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	if nuevo.EsOficial && !PuedeGestionar(nuevo.Rol) {
 		return Detalle{}, ErrOficialNoPermitido
 	}
+	if nuevo.DependenciaID != nil && !PuedeGestionar(nuevo.Rol) {
+		return Detalle{}, ErrAsignarDependenciaNoPermitido
+	}
 	if !s.zona.Contiene(nuevo.Latitude, nuevo.Longitude) {
 		return Detalle{}, ErrCoordenadaInvalida
 	}
