@@ -1,6 +1,7 @@
 import type { Polygon } from "geojson";
 import { pointInPolygon } from "@/lib/geo";
 import type { ApiEstadoReporte, ApiReporteResumen } from "@/types/api-types";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // Un solo filtro de incidentes para el mapa y la lista del panel "Incidentes": lo que muestra la lista es lo que hay
 // en el mapa. Se edita entero desde el panel "Capas y filtros", y las pestañas y chips de la lista son atajos sobre él.
@@ -61,7 +62,7 @@ function statusLabels(statuses: ApiEstadoReporte[]): string[] {
     if (!statuses.length) return ["Ningún estado"];
     if (tabOf(statuses) === "activos" && statuses.length === OPEN_STATUSES.length) return [];
     if (statuses.length === ALL_STATUSES.length) return ["Todos los estados"];
-    return statuses;
+    return statuses.map(estadoLabel);
 }
 
 /** Nombres de lo que difiere de DEFAULT_FILTERS ("Resuelto", "2 categorías ocultas", "Oficiales"); vacío si no hay filtro. */

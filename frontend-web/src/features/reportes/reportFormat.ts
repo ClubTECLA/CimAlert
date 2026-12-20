@@ -140,3 +140,13 @@ export function pinOfficialFirst<T extends { created_at: string }>(items: T[], i
         return officialA ? -order : order;
     });
 }
+
+const ESTADO_LABELS: Record<ApiEstadoReporte, string> = {
+    Pendiente: "Recibido",
+    Probable: "Probable",
+    Verificado: "Asignado",
+    Resuelto: "Resuelto",
+    Descartado: "Descartado",
+};
+
+export const estadoLabel = (estado: ApiEstadoReporte) => ESTADO_LABELS[estado];

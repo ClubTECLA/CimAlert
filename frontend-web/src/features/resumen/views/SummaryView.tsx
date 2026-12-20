@@ -56,7 +56,7 @@ export default function SummaryView() {
             <div className="flex min-h-0 w-full flex-1 flex-col gap-4 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
                 <div className="flex gap-2.5 p-0.5">
                     <Metric value={reportes ? activos.length : "—"} label="Incidentes activos" color="text-ink" />
-                    <Metric value={reportes ? porRevisar : "—"} label="Pendientes" color="text-warning" />
+                    <Metric value={reportes ? porRevisar : "—"} label="Recibidos" color="text-warning" />
                 </div>
 
                 <SegmentedTabs format="row" activeTab={tab} onChange={setTab}>

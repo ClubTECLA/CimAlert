@@ -63,11 +63,11 @@ describe("activeFilterLabels", () => {
             .toEqual(["Resuelto", "2 categorías ocultas", "Oficiales", "Últimas 24 horas"]);
         expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ALL_STATUSES })).toEqual(["Todos los estados"]);
         expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente"], hiddenCategories: [3] }))
-            .toEqual(["Pendiente", "1 categoría oculta"]);
+            .toEqual(["Recibido", "1 categoría oculta"]);
     });
 
     it("con algún cerrado y solo algunos estados los nombra, en vez de decir que son todos", () => {
-        expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente", "Resuelto"] })).toEqual(["Pendiente", "Resuelto"]);
+        expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente", "Resuelto"] })).toEqual(["Recibido", "Resuelto"]);
     });
 
     it("avisa si no hay ningún estado marcado, y no si están los de entrada en otro orden", () => {

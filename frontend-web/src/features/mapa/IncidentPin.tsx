@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { IconType } from "react-icons";
 import { LuCheck, LuX } from "react-icons/lu";
-import { confirmaciones, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE } from "@/features/reportes/reportFormat";
+import { confirmaciones, estadoLabel, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE } from "@/features/reportes/reportFormat";
 import type { ApiEstadoReporte, ApiIncidente, ApiReporteResumen } from "@/types/api-types";
 import { categoryIcon } from "@/features/categorias/categories";
 
@@ -24,7 +24,7 @@ export default function IncidentPin({ reporte, incidente, isNew = false, selecte
     const color = incidentColor(reporte.estado_actual, incidente?.color);
     const pending = reporte.estado_actual === "Pendiente" && !selected;
     const ClosedIcon = CLOSED_ICONS[reporte.estado_actual];
-    const label = `${reporte.titulo}, ${reporte.estado_actual}, ${confirmaciones(reporte.avistamientos)}`;
+    const label = `${reporte.titulo}, ${estadoLabel(reporte.estado_actual)}, ${confirmaciones(reporte.avistamientos)}`;
 
     return (
         <span title={label} data-selected={selected || undefined} className={`relative flex items-center justify-center ${selected ? "size-16" : "size-12"}`}>
