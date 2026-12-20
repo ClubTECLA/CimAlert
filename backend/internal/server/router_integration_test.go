@@ -1742,24 +1742,22 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	estadoOK(gestorSinDep, nil)     // gestor sin dep sobre reporte sin dependencia
 
 	// --- ActualizarTags (PUT /tags) ---------------------------------------
+	// Cualquier usuario autenticado puede reemplazar sus propias
+	// confirmaciones de tags en cualquier reporte, con o sin dependencia.
 	tagsOK := func(c *testClient, id uuid.UUID) {
 		c.expect(http.StatusOK, http.MethodPut,
 			"/v1/reportes/"+id.String()+"/tags", map[string]any{"tag_ids": []int{}})
 	}
-	tagsNo := func(c *testClient, id uuid.UUID) {
-		c.expect(http.StatusForbidden, http.MethodPut,
-			"/v1/reportes/"+id.String()+"/tags", map[string]any{"tag_ids": []int{}})
-	}
 	tagsOK(gestorA, repA) // gestor A sobre reporte de A
-	tagsNo(gestorB, repA) // gestor B no toca reporte de A
-	tagsNo(gestorSinDep, repA)
-	tagsNo(ciudadano, repA)
+	tagsOK(gestorB, repA) // gestor B sobre reporte de A (cualquier autenticado puede)
+	tagsOK(gestorSinDep, repA)
+	tagsOK(ciudadano, repA) // ciudadano sobre reporte de A
 	tagsOK(gestorB, repB) // gestor B sobre reporte de B
-	tagsNo(gestorA, repB) // gestor A no toca reporte de B
+	tagsOK(gestorA, repB) // gestor A sobre reporte de B (cualquier autenticado puede)
 	tagsOK(gestorA, repSinDep)
 	tagsOK(gestorB, repSinDep)
 	tagsOK(gestorSinDep, repSinDep)
-	tagsNo(ciudadano, repSinDep)
+	tagsOK(ciudadano, repSinDep) // ciudadano sobre reporte sin dependencia
 
 	// --- Eliminar (DELETE) ------------------------------------------------
 	elim := func(c *testClient, depID *int) uuid.UUID {
