@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import { pointInPolygon } from "@/lib/geo";
-import type { ApiEstadoReporte, ApiReporteResumen } from "@/types/api-types";
+import type { ApiEstadoReporte, ApiExportarReportesQuery, ApiReporteResumen } from "@/types/api-types";
 
 // Un solo filtro de incidentes para el mapa y la lista del panel "Incidentes": lo que muestra la lista es lo que hay
 // en el mapa. Se edita entero desde el panel "Capas y filtros", y las pestañas y chips de la lista son atajos sobre él.
@@ -96,4 +96,24 @@ export function filterReportes(reportes: ApiReporteResumen[], { hiddenCategories
         && (period === "ahora" || Date.parse(reporte.created_at ?? "") >= now - PERIOD_MS[period])
         && (!polygon || pointInPolygon([reporte.longitude, reporte.latitude], polygon))
     );
+}
+
+/**
+ * El filtro como parámetros de GET /reportes/exportar, para descargar lo mismo que se ve en la lista. null si el filtro
+ * no deja ver nada (sin estados o con todas las categorías ocultas): en la API una lista vacía es "sin filtro" y
+ * exportaría todo. El área dibujada no tiene equivalente en la API y no se aplica.
+ */
+export function exportQuery(
+    { hiddenCategories, statuses, onlyOfficial, period }: ReportFilters,
+    categoryIds: number[],
+    now = Date.now(),
+): Omit<ApiExportarReportesQuery, "formato"> | null {
+    const visible = categoryIds.filter((id) => !hiddenCategories.includes(id));
+    if (!statuses.length || (hiddenCategories.length && !visible.length)) return null;
+    return {
+        estado: statuses,
+        ...(hiddenCategories.length ? { incidente_id: visible } : {}),
+        ...(onlyOfficial ? { solo_oficiales: true } : {}),
+        ...(period !== "ahora" ? { desde: new Date(now - PERIOD_MS[period]).toISOString() } : {}),
+    };
 }
