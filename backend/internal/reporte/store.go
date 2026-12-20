@@ -248,12 +248,15 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 			return err
 		}
 
-		// Autorización por dependencia dentro de la misma transacción.
-		reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, arg.ReporteID)
+		// Bloquear la fila del reporte para evitar que dos operaciones
+		// simultáneas se pisuen, antes de verificar permisos.
+		reporte, err := q.GetReporteForUpdate(ctx, arg.ReporteID)
 		if err != nil {
-			return err
+			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
-		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.UserID, reporteDependenciaID)
+
+		// Autorización por dependencia dentro de la misma transacción.
+		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.UserID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}
@@ -311,13 +314,16 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 // pgx.ErrNoRows si el reporte no existe.
 func (s *Store) EliminarReporte(ctx context.Context, rol string, id, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Autorización por dependencia dentro de la misma transacción, antes
-		// de borrar.
-		reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, id)
+		// Bloquear la fila del reporte para evitar que dos operaciones
+		// simultáneas se pisuen, antes de verificar permisos y de borrar.
+		reporte, err := q.GetReporteForUpdate(ctx, id)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
-		puede, err := puedeTocarReporteTx(ctx, q, rol, actorID, reporteDependenciaID)
+
+		// Autorización por dependencia dentro de la misma transacción, antes
+		// de borrar.
+		puede, err := puedeTocarReporteTx(ctx, q, rol, actorID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}
