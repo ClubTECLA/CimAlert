@@ -38,7 +38,7 @@ export function pasosDeSeguimiento(
     enviado,
     {
       id: 'revision',
-      titulo: asignado ? 'Asignado' : 'recibido',
+      titulo: asignado ? 'Asignado' : 'Recibido',
       subtitulo: asignado ? 'El equipo lo está revisando' : 'Aún sin revisar',
       hora: asignado ? hora(actualizado) : '–',
       estado: 'activo',
