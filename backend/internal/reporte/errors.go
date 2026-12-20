@@ -22,6 +22,10 @@ var (
 	ErrDemasiadosTags       = errors.New("demasiados tags")
 	ErrEliminarNoPermitido  = errors.New("usuario no puede eliminar el reporte")
 	ErrReporteYaConfirmado  = errors.New("el usuario ya confirmo este reporte")
+	ErrExportarNoPermitido  = errors.New("rol no puede exportar reportes")
+	ErrPeriodoInvalido      = errors.New("periodo invalido")
+	ErrIncidenteInvalido    = errors.New("incidente_id fuera de rango")
+	ErrDemasiadosReportes   = errors.New("demasiados reportes para exportar")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -41,4 +45,8 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrDemasiadosTags, Status: http.StatusBadRequest, Message: "demasiados tags"},
 	{Err: ErrEliminarNoPermitido, Status: http.StatusForbidden, Message: "solo un rol distinto de ciudadano puede eliminar reportes"},
 	{Err: ErrReporteYaConfirmado, Status: http.StatusConflict, Message: "el usuario ya confirmo este reporte"},
+	{Err: ErrExportarNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede exportar reportes"},
+	{Err: ErrPeriodoInvalido, Status: http.StatusBadRequest, Message: "el periodo es inválido: desde no puede ser posterior a hasta"},
+	{Err: ErrIncidenteInvalido, Status: http.StatusBadRequest, Message: "incidente_id inválido: fuera del rango de los ids"},
+	{Err: ErrDemasiadosReportes, Status: http.StatusUnprocessableEntity, Message: "hay más de 50,000 reportes con estos filtros; acota por fecha, categoría o estado"},
 }

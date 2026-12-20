@@ -555,6 +555,88 @@ func (q *Queries) ListReportesEnArea(ctx context.Context, poligono string) ([]Li
 	return items, nil
 }
 
+const listReportesExportar = `-- name: ListReportesExportar :many
+SELECT r.id, r.created_at, i.etiqueta AS categoria, r.estado_actual, r.direccion,
+       p.latitude, p.longitude, r.avistamientos, r.es_oficial, r.es_historico
+FROM reporte r
+JOIN puntos_origen p ON p.reporte_id = r.id
+JOIN incidentes i ON i.id = r.incidente_id
+WHERE ($1::bool OR NOT r.es_historico)
+AND (NOT $2::bool OR r.es_oficial)
+AND ($3::int[] IS NULL OR r.incidente_id = ANY($3::int[]))
+AND ($4::text[] IS NULL OR r.estado_actual = ANY($4::text[]::estado[]))
+AND ($5::timestamptz IS NULL OR r.created_at >= $5::timestamptz)
+AND ($6::timestamptz IS NULL OR r.created_at <= $6::timestamptz)
+ORDER BY r.created_at DESC, r.id
+LIMIT $7::int
+`
+
+type ListReportesExportarParams struct {
+	IncluirHistoricos bool       `json:"incluir_historicos"`
+	SoloOficiales     bool       `json:"solo_oficiales"`
+	IncidenteIds      []int      `json:"incidente_ids"`
+	Estados           []string   `json:"estados"`
+	Desde             *time.Time `json:"desde"`
+	Hasta             *time.Time `json:"hasta"`
+	Limite            int        `json:"limite"`
+}
+
+type ListReportesExportarRow struct {
+	ID            uuid.UUID `json:"id"`
+	CreatedAt     time.Time `json:"created_at"`
+	Categoria     string    `json:"categoria"`
+	EstadoActual  Estado    `json:"estado_actual"`
+	Direccion     *string   `json:"direccion"`
+	Latitude      float64   `json:"latitude"`
+	Longitude     float64   `json:"longitude"`
+	Avistamientos int       `json:"avistamientos"`
+	EsOficial     bool      `json:"es_oficial"`
+	EsHistorico   bool      `json:"es_historico"`
+}
+
+// Lo que se exporta desde el panel web. Sin datos de usuarios, comentarios ni
+// multimedia: el archivo sale del sistema. Los históricos incluyen los
+// importados de un dataset, así que solo entran si se piden.
+// estados viaja como text[]: pgx no sabe codificar el arreglo del enum estado.
+func (q *Queries) ListReportesExportar(ctx context.Context, arg ListReportesExportarParams) ([]ListReportesExportarRow, error) {
+	rows, err := q.db.Query(ctx, listReportesExportar,
+		arg.IncluirHistoricos,
+		arg.SoloOficiales,
+		arg.IncidenteIds,
+		arg.Estados,
+		arg.Desde,
+		arg.Hasta,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReportesExportarRow
+	for rows.Next() {
+		var i ListReportesExportarRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.Categoria,
+			&i.EstadoActual,
+			&i.Direccion,
+			&i.Latitude,
+			&i.Longitude,
+			&i.Avistamientos,
+			&i.EsOficial,
+			&i.EsHistorico,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReportesPorUbicacion = `-- name: ListReportesPorUbicacion :many
 SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial,
        p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta,

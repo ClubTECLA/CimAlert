@@ -194,5 +194,24 @@ WHERE NOT r.es_historico
 AND ST_Covers(ST_GeomFromGeoJSON(sqlc.arg(poligono)::text)::geography, p.geom)
 ORDER BY r.created_at;
 
+-- name: ListReportesExportar :many
+-- Lo que se exporta desde el panel web. Sin datos de usuarios, comentarios ni
+-- multimedia: el archivo sale del sistema. Los históricos incluyen los
+-- importados de un dataset, así que solo entran si se piden.
+SELECT r.id, r.created_at, i.etiqueta AS categoria, r.estado_actual, r.direccion,
+       p.latitude, p.longitude, r.avistamientos, r.es_oficial, r.es_historico
+FROM reporte r
+JOIN puntos_origen p ON p.reporte_id = r.id
+JOIN incidentes i ON i.id = r.incidente_id
+WHERE (sqlc.arg(incluir_historicos)::bool OR NOT r.es_historico)
+AND (NOT sqlc.arg(solo_oficiales)::bool OR r.es_oficial)
+AND (sqlc.narg(incidente_ids)::int[] IS NULL OR r.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
+-- estados viaja como text[]: pgx no sabe codificar el arreglo del enum estado.
+AND (sqlc.narg(estados)::text[] IS NULL OR r.estado_actual = ANY(sqlc.narg(estados)::text[]::estado[]))
+AND (sqlc.narg(desde)::timestamptz IS NULL OR r.created_at >= sqlc.narg(desde)::timestamptz)
+AND (sqlc.narg(hasta)::timestamptz IS NULL OR r.created_at <= sqlc.narg(hasta)::timestamptz)
+ORDER BY r.created_at DESC, r.id
+LIMIT sqlc.arg(limite)::int;
+
 -- name: ExisteReporte :one
 SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1);

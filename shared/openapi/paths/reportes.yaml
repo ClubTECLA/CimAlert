@@ -525,6 +525,80 @@ listarMisReportes:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+exportarReportes:
+  get:
+    operationId: exportarReportes
+    summary: Exportar reportes
+    tags: [Reportes]
+    description: >-
+      Descarga los reportes que cumplen el filtro en CSV o XLSX, del más reciente al más antiguo. Solo para roles
+      distintos de ciudadano. Columnas: ID, Fecha (hora de Tijuana), Categoría, Estado, Dirección, Latitud, Longitud,
+      Avistamientos, Oficial e Histórico; no incluye datos de usuarios, comentarios ni fotos. Sin incluir_historicos
+      salen solo los activos, como en el mapa. El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto
+      que empieza con =, +, - o @ lleva ' adelante para que no se tome como fórmula. Hasta 50,000 reportes; si el filtro
+      deja más, responde 422 y hay que acotarlo. Solo lectura: no registra nada en el historial.
+    # ?formato=xlsx&incidente_id=1&incidente_id=4&estado=Verificado&desde=..&hasta=..
+    parameters:
+      - $ref: '#/components/parameters/FormatoArchivo'
+      - { name: incidente_id, in: query, required: false, style: form, explode: true,
+        description: 'Tipos de incidente a incluir. Se repite para pedir varios (`incidente_id=1&incidente_id=4`); sin él entran todos.',
+        schema: { type: array, items: { type: integer } } }
+      - { name: estado, in: query, required: false, style: form, explode: true,
+        description: 'Estados a incluir. Se repite para pedir varios (`estado=Pendiente&estado=Verificado`); sin él entran todos.',
+        schema: { type: array, items: { $ref: '#/components/schemas/EstadoReporte' } } }
+      - { name: desde, in: query, required: false, description: Solo los reportes creados en esta fecha o después (RFC 3339)., schema: { type: string, format: date-time } }
+      - { name: hasta, in: query, required: false, description: 'Solo los reportes creados en esta fecha o antes (RFC 3339). Con desde, no puede ser anterior a él.', schema: { type: string, format: date-time } }
+      - { name: solo_oficiales, in: query, required: false, description: Solo los avisos oficiales., schema: { type: boolean, default: false } }
+      - { name: incluir_historicos, in: query, required: false, description: 'Incluye también los reportes históricos, tanto los de la app como los importados de un dataset.', schema: { type: boolean, default: false } }
+    responses:
+      '200':
+        description: Archivo con los reportes
+        headers:
+          Content-Disposition:
+            required: true
+            schema:
+              type: string
+              example: attachment; filename="reportes-2026-12-20.csv"
+        content:
+          text/csv:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema:
+              type: string
+              format: binary
+      '400':
+        description: Datos inválidos (formato o estado desconocido, desde posterior a hasta o incidente_id fuera de rango)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: Un ciudadano no puede exportar reportes
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '422':
+        description: El filtro deja más de 50,000 reportes
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 confirmarDuplicado:
   post:
     operationId: confirmarReporteDuplicado
@@ -567,6 +641,8 @@ confirmarDuplicado:
 
 components:
   parameters:
+    FormatoArchivo:
+      $ref: '../openapi.yaml#/components/parameters/FormatoArchivo'
     ReporteId:
       $ref: '../openapi.yaml#/components/parameters/ReporteId'
   schemas:

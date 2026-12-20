@@ -2,6 +2,7 @@ package reporte
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"math"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/exportacion"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
 	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
@@ -31,6 +33,7 @@ type store interface {
 	ListReportesPorUbicacion(ctx context.Context, arg sqlc.ListReportesPorUbicacionParams) ([]sqlc.ListReportesPorUbicacionRow, error)
 	ListReportesByUserId(ctx context.Context, arg sqlc.ListReportesByUserIdParams) ([]sqlc.ListReportesByUserIdRow, error)
 	ListReportesEnArea(ctx context.Context, poligono string) ([]sqlc.ListReportesEnAreaRow, error)
+	ListReportesExportar(ctx context.Context, arg sqlc.ListReportesExportarParams) ([]sqlc.ListReportesExportarRow, error)
 	CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxParams) (sqlc.Reporte, error)
 	CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
@@ -52,13 +55,14 @@ type Service struct {
 	archivos   Archivos
 	zona       geo.Poligono
 	publicador realtime.Publicador
+	ahora      func() time.Time
 }
 
 // NewService crea un servicio de reportes con la store, el cliente de
 // archivos, la zona donde se permite crear reportes y un publicador de
 // eventos SSE (puede ser nil para no publicar nada).
 func NewService(store store, archivos Archivos, zona geo.Poligono, publicador realtime.Publicador) *Service {
-	return &Service{store: store, archivos: archivos, zona: zona, publicador: publicador}
+	return &Service{store: store, archivos: archivos, zona: zona, publicador: publicador, ahora: time.Now}
 }
 
 // publicar envía un evento por SSE si hay un publicador configurado.
@@ -477,6 +481,70 @@ func (s *Service) borrarArchivo(ctx context.Context, path string) {
 	if err := s.archivos.Borrar(ctx, path); err != nil {
 		slog.WarnContext(ctx, "couldn't delete a deleted report's file", "path", path, "error", err)
 	}
+}
+
+// Exportar arma el archivo con los reportes que cumplen el filtro, del más
+// reciente al más antiguo. Solo lo puede hacer un rol que gestiona reportes
+// (PuedeGestionar). Si hay más de LimiteExportar devuelve
+// ErrDemasiadosReportes, nunca un archivo incompleto.
+func (s *Service) Exportar(ctx context.Context, rol string, filtro FiltroExportar, formato exportacion.Formato) (exportacion.Archivo, error) {
+	if !PuedeGestionar(rol) {
+		return exportacion.Archivo{}, ErrExportarNoPermitido
+	}
+	if filtro.Desde != nil && filtro.Hasta != nil && filtro.Desde.After(*filtro.Hasta) {
+		return exportacion.Archivo{}, ErrPeriodoInvalido
+	}
+	for _, id := range filtro.IncidenteIDs {
+		// incidentes.id es integer (int4): un id fuera de rango no puede
+		// existir, y pgx no lo sabría codificar (sería un 500 en vez de un 400).
+		if id < math.MinInt32 || id > math.MaxInt32 {
+			return exportacion.Archivo{}, ErrIncidenteInvalido
+		}
+	}
+
+	// En la consulta nil es "sin filtro"; un arreglo vacío no dejaría pasar nada.
+	var incidenteIDs []int
+	if len(filtro.IncidenteIDs) > 0 {
+		incidenteIDs = filtro.IncidenteIDs
+	}
+	var estados []string
+	for _, e := range filtro.Estados {
+		estados = append(estados, string(e))
+	}
+
+	filas, err := s.store.ListReportesExportar(ctx, sqlc.ListReportesExportarParams{
+		IncluirHistoricos: filtro.IncluirHistoricos,
+		SoloOficiales:     filtro.SoloOficiales,
+		IncidenteIds:      incidenteIDs,
+		Estados:           estados,
+		Desde:             filtro.Desde,
+		Hasta:             filtro.Hasta,
+		// Uno de más, para saber si el límite se pasó.
+		Limite: LimiteExportar + 1,
+	})
+	if err != nil {
+		return exportacion.Archivo{}, err
+	}
+	if len(filas) > LimiteExportar {
+		return exportacion.Archivo{}, ErrDemasiadosReportes
+	}
+
+	escribir, contentType := escribirCSV, exportacion.ContentTypeCSV
+	if formato == exportacion.FormatoXLSX {
+		escribir, contentType = escribirXLSX, exportacion.ContentTypeXLSX
+	} else {
+		formato = exportacion.FormatoCSV
+	}
+	contenido, err := escribir(filas)
+	if err != nil {
+		return exportacion.Archivo{}, err
+	}
+	fecha := s.ahora().In(exportacion.ZonaTijuana).Format("2006-01-02")
+	return exportacion.Archivo{
+		Nombre:      fmt.Sprintf("reportes-%s.%s", fecha, formato),
+		ContentType: contentType,
+		Contenido:   contenido,
+	}, nil
 }
 
 // ListarEnArea devuelve los reportes cuyo punto cae dentro del polígono

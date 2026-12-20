@@ -1,14 +1,17 @@
 package reporte
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/exportacion"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
 	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
@@ -51,6 +54,7 @@ type fakeReporteStore struct {
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
 	enArea       []sqlc.ListReportesEnAreaRow
+	exportar     []sqlc.ListReportesExportarRow
 
 	lastArg     CreateTxParams
 	lastListArg sqlc.ListReportesResumenParams
@@ -59,6 +63,8 @@ type fakeReporteStore struct {
 	lastCercanosArg   sqlc.ListReportesPorUbicacionParams
 	lastDelUsuarioArg sqlc.ListReportesByUserIdParams
 	lastEnAreaArg     string
+	lastExportarArg   sqlc.ListReportesExportarParams
+	exportarCalled    bool
 
 	lastCambiarEstadoArg CambiarEstadoTxParams
 	cambiarEstadoCalled  bool
@@ -214,6 +220,17 @@ func (f *fakeReporteStore) ListReportesEnArea(_ context.Context, poligono string
 		return nil, f.listErr
 	}
 	return f.enArea, nil
+}
+
+// ListReportesExportar no filtra (eso lo hace el SQL y lo prueba el test de
+// integración), pero sí respeta el LIMIT.
+func (f *fakeReporteStore) ListReportesExportar(_ context.Context, arg sqlc.ListReportesExportarParams) ([]sqlc.ListReportesExportarRow, error) {
+	f.exportarCalled = true
+	f.lastExportarArg = arg
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return f.exportar[:min(len(f.exportar), arg.Limite)], nil
 }
 
 func (f *fakeReporteStore) CreateUserReporte(
@@ -1090,5 +1107,143 @@ func TestReporteService_ListarEnArea_ErrorDeStore(t *testing.T) {
 	}
 	if _, err := svc.ListarEnArea(t.Context(), poligono); !errors.Is(err, store.listErr) {
 		t.Fatalf("ListarEnArea() error = %v, want %v", err, store.listErr)
+	}
+}
+
+func TestReporteService_Exportar_SoloRolesQueGestionan(t *testing.T) {
+	for rol, want := range map[string]error{
+		"":                 ErrExportarNoPermitido, // token anterior al claim "rol"
+		"ciudadano":        ErrExportarNoPermitido,
+		"admin":            nil,
+		"moderador":        nil,
+		"analista":         nil,
+		"proteccion_civil": nil,
+		"rescatista":       nil,
+		"rol_nuevo":        nil,
+	} {
+		store := newFakeReporteStore()
+		svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+		if _, err := svc.Exportar(t.Context(), rol, FiltroExportar{}, exportacion.FormatoCSV); !errors.Is(err, want) {
+			t.Errorf("Exportar(rol %q) error = %v, want %v", rol, err, want)
+		}
+		if store.exportarCalled != (want == nil) {
+			t.Errorf("Exportar(rol %q): consultó la base = %v, want %v", rol, store.exportarCalled, want == nil)
+		}
+	}
+}
+
+func TestReporteService_Exportar_PasaElFiltro(t *testing.T) {
+	desde := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	hasta := desde.AddDate(0, 1, 0)
+
+	tests := []struct {
+		name   string
+		filtro FiltroExportar
+		want   sqlc.ListReportesExportarParams
+	}{
+		// Las listas vacías llegan como nil: un arreglo vacío no dejaría pasar nada.
+		{"sin filtro", FiltroExportar{IncidenteIDs: []int{}, Estados: []sqlc.Estado{}},
+			sqlc.ListReportesExportarParams{Limite: LimiteExportar + 1}},
+		{"completo", FiltroExportar{
+			IncidenteIDs: []int{2, 6}, Estados: []sqlc.Estado{sqlc.EstadoPendiente, sqlc.EstadoResuelto},
+			Desde: &desde, Hasta: &hasta, SoloOficiales: true, IncluirHistoricos: true,
+		}, sqlc.ListReportesExportarParams{
+			IncidenteIds: []int{2, 6}, Estados: []string{"Pendiente", "Resuelto"},
+			Desde: &desde, Hasta: &hasta, SoloOficiales: true, IncluirHistoricos: true, Limite: LimiteExportar + 1,
+		}},
+		{"mismo instante", FiltroExportar{Desde: &desde, Hasta: &desde},
+			sqlc.ListReportesExportarParams{Desde: &desde, Hasta: &desde, Limite: LimiteExportar + 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newFakeReporteStore()
+			svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+			if _, err := svc.Exportar(t.Context(), "admin", tt.filtro, exportacion.FormatoCSV); err != nil {
+				t.Fatalf("Exportar() error = %v, want nil", err)
+			}
+			if !reflect.DeepEqual(store.lastExportarArg, tt.want) {
+				t.Errorf("ListReportesExportar() arg = %+v, want %+v", store.lastExportarArg, tt.want)
+			}
+		})
+	}
+}
+
+func TestReporteService_Exportar_FiltroInvalido(t *testing.T) {
+	desde := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	hasta := desde.AddDate(0, -1, 0)
+
+	tests := []struct {
+		name   string
+		filtro FiltroExportar
+		want   error
+	}{
+		{"periodo invertido", FiltroExportar{Desde: &desde, Hasta: &hasta}, ErrPeriodoInvalido},
+		{"incidente mayor que int4", FiltroExportar{IncidenteIDs: []int{1, math.MaxInt32 + 1}}, ErrIncidenteInvalido},
+		{"incidente menor que int4", FiltroExportar{IncidenteIDs: []int{math.MinInt32 - 1}}, ErrIncidenteInvalido},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newFakeReporteStore()
+			svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+			if _, err := svc.Exportar(t.Context(), "admin", tt.filtro, exportacion.FormatoCSV); !errors.Is(err, tt.want) {
+				t.Errorf("Exportar() error = %v, want %v", err, tt.want)
+			}
+			if store.exportarCalled {
+				t.Error("Exportar() consultó la base con un filtro inválido")
+			}
+		})
+	}
+}
+
+func TestReporteService_Exportar_Formato(t *testing.T) {
+	store := newFakeReporteStore()
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+	// Las 05:00 UTC del día 20 todavía son el 19 en Tijuana.
+	svc.ahora = func() time.Time { return time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC) }
+
+	for _, tt := range []struct {
+		formato                     exportacion.Formato
+		nombre, contentType, inicio string
+	}{
+		{exportacion.FormatoCSV, "reportes-2026-12-19.csv", "text/csv", "\xEF\xBB\xBFID,"},
+		{"", "reportes-2026-12-19.csv", "text/csv", "\xEF\xBB\xBFID,"},
+		{exportacion.FormatoXLSX, "reportes-2026-12-19.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "PK"},
+	} {
+		a, err := svc.Exportar(t.Context(), "admin", FiltroExportar{}, tt.formato)
+		if err != nil {
+			t.Fatalf("Exportar(%q) error = %v, want nil", tt.formato, err)
+		}
+		if a.Nombre != tt.nombre || a.ContentType != tt.contentType || !bytes.HasPrefix(a.Contenido, []byte(tt.inicio)) {
+			t.Errorf("Exportar(%q) = %s (%s), want %s (%s) que empiece con %q", tt.formato, a.Nombre, a.ContentType, tt.nombre, tt.contentType, tt.inicio)
+		}
+	}
+}
+
+// Justo el límite se exporta completo; con uno más no sale un archivo cortado.
+func TestReporteService_Exportar_Limite(t *testing.T) {
+	store := newFakeReporteStore()
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+
+	store.exportar = make([]sqlc.ListReportesExportarRow, LimiteExportar)
+	a, err := svc.Exportar(t.Context(), "admin", FiltroExportar{}, exportacion.FormatoCSV)
+	if err != nil {
+		t.Fatalf("Exportar() con %d reportes: error = %v, want nil", LimiteExportar, err)
+	}
+	if got := bytes.Count(a.Contenido, []byte("\n")); got != LimiteExportar+1 {
+		t.Errorf("Exportar() = %d renglones, want %d", got, LimiteExportar+1)
+	}
+
+	store.exportar = make([]sqlc.ListReportesExportarRow, LimiteExportar+1)
+	if _, err := svc.Exportar(t.Context(), "admin", FiltroExportar{}, exportacion.FormatoCSV); !errors.Is(err, ErrDemasiadosReportes) {
+		t.Errorf("Exportar() con %d reportes: error = %v, want %v", LimiteExportar+1, err, ErrDemasiadosReportes)
+	}
+}
+
+func TestReporteService_Exportar_ErrorDeStore(t *testing.T) {
+	store := newFakeReporteStore()
+	store.listErr = errors.New("db caída")
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+	if _, err := svc.Exportar(t.Context(), "admin", FiltroExportar{}, exportacion.FormatoCSV); !errors.Is(err, store.listErr) {
+		t.Fatalf("Exportar() error = %v, want %v", err, store.listErr)
 	}
 }
