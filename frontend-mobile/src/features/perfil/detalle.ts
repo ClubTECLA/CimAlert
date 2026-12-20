@@ -28,19 +28,19 @@ export function pasosDeSeguimiento(
   if (estado === 'Resuelto') {
     return [
       enviado,
-      { id: 'revision', titulo: 'Revisado por el equipo', subtitulo: 'Ya fue atendido', hora: '–', estado: 'completado' },
+      { id: 'revision', titulo: 'Asignado', subtitulo: 'Ya fue atendido', hora: '–', estado: 'completado' },
       { id: 'resuelto', titulo: 'Resuelto', subtitulo: 'El incidente ya no está activo', hora: hora(actualizado), estado: 'completado' },
     ];
   }
 
-  const enRevision = estado === 'Probable' || estado === 'Verificado';
+  const asignado = estado === 'Verificado';
   return [
     enviado,
     {
       id: 'revision',
-      titulo: enRevision ? 'En revisión por el equipo' : 'En espera de revisión',
-      subtitulo: enRevision ? 'El equipo lo está revisando' : 'Aún sin revisar',
-      hora: enRevision ? hora(actualizado) : '–',
+      titulo: asignado ? 'Asignado' : 'recibido',
+      subtitulo: asignado ? 'El equipo lo está revisando' : 'Aún sin revisar',
+      hora: asignado ? hora(actualizado) : '–',
       estado: 'activo',
     },
     { id: 'resuelto', titulo: 'Resuelto', subtitulo: 'Te avisaremos cuando termine', hora: '–', estado: 'pendiente' },

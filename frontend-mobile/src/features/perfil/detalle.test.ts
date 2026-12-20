@@ -5,15 +5,15 @@ const hora = (iso: string) => `hora(${iso})`;
 const paso = (estado: string) => pasosDeSeguimiento(estado, 'c', 'a', hora);
 
 describe('pasosDeSeguimiento', () => {
-  it('un reporte pendiente espera revisión', () => {
+  it('un reporte pendiente se muestra como recibido', () => {
     const pasos = paso('Pendiente');
     expect(pasos.map((p) => p.estado)).toEqual(['completado', 'activo', 'pendiente']);
-    expect(pasos[1].titulo).toBe('En espera de revisión');
+    expect(pasos[1].titulo).toBe('recibido');
   });
 
   it('probable y verificado están en revisión', () => {
-    expect(paso('Probable')[1].titulo).toBe('En revisión por el equipo');
-    expect(paso('Verificado')[1].titulo).toBe('En revisión por el equipo');
+    expect(paso('Probable')[1].titulo).toBe('recibido');
+    expect(paso('Verificado')[1].titulo).toBe('Asignado');
   });
 
   it('un reporte resuelto tiene todos los pasos completados', () => {

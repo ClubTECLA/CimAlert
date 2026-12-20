@@ -3,15 +3,15 @@ import { mapearEstadoMio, separarMisReportes } from './misReportes';
 
 describe('mapearEstadoMio', () => {
   it('traduce los cinco estados del backend', () => {
-    expect(mapearEstadoMio('Pendiente')).toBe('pendiente');
-    expect(mapearEstadoMio('Probable')).toBe('en_revision');
-    expect(mapearEstadoMio('Verificado')).toBe('en_revision');
+    expect(mapearEstadoMio('Pendiente')).toBe('recibido');
+    expect(mapearEstadoMio('Probable')).toBe('recibido');
+    expect(mapearEstadoMio('Verificado')).toBe('asignado');
     expect(mapearEstadoMio('Resuelto')).toBe('resuelto');
     expect(mapearEstadoMio('Descartado')).toBe('descartado');
   });
 
-  it('trata un estado desconocido como pendiente', () => {
-    expect(mapearEstadoMio('Otro')).toBe('pendiente');
+  it('trata un estado desconocido como recibido', () => {
+    expect(mapearEstadoMio('Otro')).toBe('recibido');
   });
 });
 

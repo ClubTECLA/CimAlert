@@ -9,11 +9,11 @@ export function mapearEstadoMio(estado: string): EstadoReporte {
       return 'resuelto';
     case 'Descartado':
       return 'descartado';
-    case 'Probable':
+    //case 'Probable':
     case 'Verificado':
-      return 'en_revision';
-    default:
-      return 'pendiente';
+      return 'asignado'; // Antes en_revision
+    default: // Pendiente, Probable, Otro
+      return 'recibido'; 
   }
 }
 
