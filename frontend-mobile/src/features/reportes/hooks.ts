@@ -92,6 +92,8 @@ export function useActualizarTags() {
       reportesApi.actualizarTags(reporteId, tagIds),
     onSuccess: async (_data, { reporteId }) => {
       await queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
+      //El detalle que ve la pantalla usa su propia clave: sin esto seguiria mostrando las etiquetas viejas
+      await queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(reporteId) });
     },
   });
 }
