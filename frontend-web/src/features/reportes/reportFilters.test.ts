@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import { describe, expect, it } from "vitest";
-import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, categoryIdsOf, exportQuery, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
+import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, categoryIdsOf, exportQuery, reportesExportables, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
 import type { ApiEstadoReporte, ApiReporteResumen } from "@/types/api-types";
 
 const reporte = (id: string, estado_actual: ApiEstadoReporte, es_oficial = false, latitude = 32.55, longitude = -117.05) =>
@@ -190,5 +190,22 @@ describe("categoryIdsOf", () => {
     it("una categoría nueva que aún no está en el catálogo no queda fuera de la exportación", () => {
         const ids = categoryIdsOf([1, 2], [{ incidente_id: 9 }]);
         expect(exportQuery({ ...DEFAULT_FILTERS, hiddenCategories: [1] }, ids)?.incidente_id).toEqual([2, 9]);
+    });
+});
+
+describe("reportesExportables", () => {
+    const area: Polygon = { type: "Polygon", coordinates: [[[-117.1, 32.4], [-117.0, 32.4], [-117.0, 32.5], [-117.1, 32.5], [-117.1, 32.4]]] };
+    const fuera = reporte("fuera", "Pendiente", false, 33, -117.05);
+
+    it("ignora el área dibujada: una lista vacía por el área no deja la exportación sin resultados", () => {
+        const filtros = { ...DEFAULT_FILTERS, polygon: area };
+        expect(filterReportes([fuera], filtros)).toHaveLength(0);
+        expect(ids(reportesExportables([fuera], filtros))).toEqual(["fuera"]);
+    });
+
+    it("sí respeta estados, oficiales y categorías, que la API aplica igual", () => {
+        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, statuses: ["Resuelto"] })).toHaveLength(0);
+        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, onlyOfficial: true })).toHaveLength(0);
+        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, hiddenCategories: [fuera.incidente_id] })).toHaveLength(0);
     });
 });

@@ -98,6 +98,11 @@ export function filterReportes(reportes: ApiReporteResumen[], { hiddenCategories
     );
 }
 
+/** Los reportes que traería la exportación con este filtro: los de la lista, pero sin el área dibujada, que la API no aplica. */
+export function reportesExportables(reportes: ApiReporteResumen[], filters: ReportFilters, now = Date.now()) {
+    return filterReportes(reportes, { ...filters, polygon: null }, now);
+}
+
 /**
  * Los ids de categoría que conoce la web: el catálogo y los de los reportes cargados. El catálogo puede ir atrasado
  * (una categoría nueva llega con sus reportes), y una categoría que falte aquí quedaría fuera de la exportación.

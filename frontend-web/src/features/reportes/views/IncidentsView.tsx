@@ -11,7 +11,7 @@ import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
-    categoryIdsOf, exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
+    categoryIdsOf, exportQuery, filterReportes, reportesExportables, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
 import { masRecientes } from "@/features/resumen/resumen";
 import { exportarReportes } from "@/features/reportes/reportes.services";
@@ -61,15 +61,18 @@ export default function IncidentsView() {
     const queryExportar = () => exportQuery(filters, categoryIdsOf(categories.keys(), all));
     const exportar = async (formato: ApiFormatoExportacion) => {
         const query = queryExportar();
-        // El botón ya está deshabilitado; sin esto, una petición sin filtro exportaría todo.
+        // El botón ya está deshabilitado en este caso; sin esto, una petición sin filtro exportaría todo.
         if (!query) throw new Error("No hay incidentes con estos filtros.");
         return exportarReportes(formato, query);
     };
+    // Sin resultados no hay nada que descargar. El área dibujada no cuenta: la exportación la ignora, y con ella una
+    // lista vacía no debe bloquear el botón.
+    const sinResultados = !!reportes && reportesExportables(all, filters).length === 0;
     const exportButton = isOfficialRole(user?.rol_name) &&
         <ExportarMenu
             exportar={exportar}
-            disabled={!reportes || queryExportar() === null}
-            tooltip="Exportar los incidentes filtrados"
+            disabled={!reportes || sinResultados || queryExportar() === null}
+            tooltip={sinResultados ? "No hay incidentes con estos filtros" : "Exportar los incidentes filtrados"}
             aviso={filters.polygon ? "El área dibujada no se aplica: se exportan también los incidentes de fuera." : undefined}
         />;
 
