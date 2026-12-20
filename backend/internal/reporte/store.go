@@ -122,19 +122,19 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 }
 
 // CambiarHistorico marca o desmarca el reporte como histórico y lo registra
-// en el historial, en la misma transacción. Si el reporte ya tenía ese valor
-// no cambia nada ni deja historial (idempotente).
+// en el historial, en la misma transacción. Chequea la autorización primero:
+// si el usuario no tiene permiso sobre la dependencia, devuelve 403 aunque el
+// valor solicitado ya sea el actual. Solo si está autorizado y no hay cambios
+// reales, no escribe en la base de datos ni crea historial (idempotente).
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		anterior, err := q.GetHistoricoReporteForUpdate(ctx, arg.ID)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
-		if anterior == arg.EsHistorico {
-			return nil
-		}
 
-		// Autorización por dependencia dentro de la misma transacción.
+		// Autorización por dependencia dentro de la misma transacción, antes
+		// de decidir si hay cambios reales.
 		reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, arg.ID)
 		if err != nil {
 			return err
@@ -145,6 +145,10 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 		}
 		if !puede {
 			return ErrDependenciaSinPermiso
+		}
+
+		if anterior == arg.EsHistorico {
+			return nil
 		}
 
 		if err := q.UpdateHistoricoReporte(ctx, sqlc.UpdateHistoricoReporteParams{
