@@ -22,5 +22,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrNombreTomado, Status: http.StatusConflict, Message: "ya existe una dependencia con ese nombre"},
 	{Err: ErrNombreInvalido, Status: http.StatusBadRequest, Message: "nombre de dependencia inválido"},
 	{Err: ErrDependenciaTieneReportes, Status: http.StatusBadRequest, Message: "no se puede borrar una dependencia que tiene reportes asignados"},
-	{Err: ErrDependenciaTieneUsuarios, Status: http.StatusBadRequest, Message: "no se puede borrar una dependencia que tiene usuarios ligados"},
+	{Err: ErrDependenciaTieneUsuarios, Status: http.StatusBadRequest, Message: "no se puede desactivar ni borrar una dependencia que tiene usuarios ligados"},
 }
