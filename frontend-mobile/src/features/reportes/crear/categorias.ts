@@ -54,6 +54,17 @@ export function cambiarCategoria(
   return { categorias: elegirCategoria(form.categorias, categoria), tags: [] };
 }
 
+//Como va la carga del catalogo de etiquetas
+export type EstadoCatalogo = 'cargando' | 'error' | 'listo';
+
+//Texto cuando no hay etiquetas que mostrar: distingue sin categoria, catalogo cargando o con error, y categoria sin etiquetas
+export function mensajeSinEtiquetas(hayCategoria: boolean, estado: EstadoCatalogo): string {
+  if (!hayCategoria) return 'Elige qué está pasando para ver etiquetas sugeridas.';
+  if (estado === 'cargando') return 'Cargando etiquetas...';
+  if (estado === 'error') return 'No se pudieron cargar las etiquetas. Toca para reintentar.';
+  return 'Esta categoría no tiene etiquetas sugeridas.';
+}
+
 //Maximo de etiquetas que acepta PUT /reportes/{id}/tags en una sola peticion
 export const MAX_ETIQUETAS = 20;
 

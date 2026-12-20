@@ -9,6 +9,7 @@ import { detalleApiKey } from './claves';
 import { crearConFoto } from './foto/crearConFoto';
 import type { CrearReporteRequest } from '@/types/api';
 import type { TagCatalogo } from './mappers';
+import type { EstadoCatalogo } from './crear/categorias';
 
 export const reportesKeys = {
   all: ['reportes'] as const,
@@ -151,8 +152,14 @@ export function useCategorias(): CategoriaUI[] {
   return useMemo(() => categoriasORespaldo(data), [data]);
 }
 
-//Etiquetas del catalogo para una categoria; vacia si el catalogo no carga o no tiene etiquetas
-export function useEtiquetasDe(categoria: string | undefined): TagCatalogo[] {
-  const { data } = useCatalogo();
-  return useMemo(() => data?.find((i) => i.nombre === categoria)?.tags ?? [], [data, categoria]);
+//Etiquetas del catalogo para una categoria, con el estado de la carga para no confundir "cargando" con "sin etiquetas"
+export function useEtiquetasDe(categoria: string | undefined): {
+  etiquetas: TagCatalogo[];
+  estado: EstadoCatalogo;
+  recargar: () => void;
+} {
+  const { data, isError, refetch } = useCatalogo();
+  const etiquetas = useMemo(() => data?.find((i) => i.nombre === categoria)?.tags ?? [], [data, categoria]);
+  const estado: EstadoCatalogo = data ? 'listo' : isError ? 'error' : 'cargando';
+  return { etiquetas, estado, recargar: () => void refetch() };
 }

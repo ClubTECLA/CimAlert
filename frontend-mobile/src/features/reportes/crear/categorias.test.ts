@@ -9,6 +9,7 @@ import {
   etiquetaDeCategoria,
   etiquetasVisibles,
   alternarEtiqueta,
+  mensajeSinEtiquetas,
   MAX_ETIQUETAS,
 } from './categorias';
 import type { CategoriaUI } from '@/features/categorias/categorias';
@@ -86,6 +87,24 @@ describe('alternarEtiqueta', () => {
   it('con el maximo marcado si deja desmarcar', () => {
     const llenas = Array.from({ length: MAX_ETIQUETAS }, (_, i) => i + 1);
     expect(alternarEtiqueta(llenas, 1)).toHaveLength(MAX_ETIQUETAS - 1);
+  });
+});
+
+describe('mensajeSinEtiquetas', () => {
+  it('sin categoria pide elegir una', () => {
+    expect(mensajeSinEtiquetas(false, 'listo')).toContain('Elige');
+  });
+
+  it('con el catalogo cargando no dice que no hay etiquetas', () => {
+    expect(mensajeSinEtiquetas(true, 'cargando')).toContain('Cargando');
+  });
+
+  it('con error ofrece reintentar', () => {
+    expect(mensajeSinEtiquetas(true, 'error')).toContain('reintentar');
+  });
+
+  it('solo con el catalogo cargado dice que la categoria no tiene etiquetas', () => {
+    expect(mensajeSinEtiquetas(true, 'listo')).toContain('no tiene etiquetas');
   });
 });
 

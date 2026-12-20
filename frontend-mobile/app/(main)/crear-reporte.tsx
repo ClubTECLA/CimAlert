@@ -35,6 +35,7 @@ import {
   categoriasVisibles,
   etiquetasVisibles,
   MAX_ETIQUETAS,
+  mensajeSinEtiquetas,
 } from '@/features/reportes/crear/categorias';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
@@ -86,7 +87,7 @@ export default function CrearReporte() {
   const catalogo = useCategorias();
   const picker = useMemo(() => categoriasDelPicker(catalogo), [catalogo]);
   const categoriaElegida = form.categorias[0];
-  const delCatalogo = useEtiquetasDe(categoriaElegida);
+  const { etiquetas: delCatalogo, estado: estadoCatalogo, recargar: recargarCatalogo } = useEtiquetasDe(categoriaElegida);
   const datosDe = (cat: string) => {
     const { etiqueta, color } = resolverCategoria(cat, catalogo);
     return { etiqueta, color };
@@ -306,11 +307,13 @@ export default function CrearReporte() {
                 )}
               </View>
               {etiquetas.length === 0 ? (
-                <Text style={styles.etiquetasVacio}>
-                  {categoriaElegida
-                    ? 'Esta categoría no tiene etiquetas sugeridas.'
-                    : 'Elige qué está pasando para ver etiquetas sugeridas.'}
-                </Text>
+                <Pressable
+                  onPress={recargarCatalogo}
+                  disabled={!categoriaElegida || estadoCatalogo !== 'error'}
+                  accessibilityRole={categoriaElegida && estadoCatalogo === 'error' ? 'button' : 'text'}
+                >
+                  <Text style={styles.etiquetasVacio}>{mensajeSinEtiquetas(!!categoriaElegida, estadoCatalogo)}</Text>
+                </Pressable>
               ) : (
                 <View style={styles.chips}>
                   {etiquetas.map((tag) => (
