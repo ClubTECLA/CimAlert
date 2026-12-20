@@ -9,6 +9,7 @@ import {
   etiquetaDeCategoria,
   etiquetasVisibles,
   alternarEtiqueta,
+  etiquetasVigentes,
   mensajeSinEtiquetas,
   MAX_ETIQUETAS,
 } from './categorias';
@@ -109,6 +110,22 @@ describe('mensajeSinEtiquetas', () => {
 
   it('solo con el catalogo cargado dice que la categoria no tiene etiquetas', () => {
     expect(mensajeSinEtiquetas(true, 'listo')).toContain('no tiene etiquetas');
+  });
+});
+
+describe('etiquetasVigentes', () => {
+  const catalogo = [{ id: 101 }, { id: 102 }];
+
+  it('quita las marcadas que ya no estan en el catalogo', () => {
+    expect(etiquetasVigentes([101, 999, 102], catalogo)).toEqual([101, 102]);
+  });
+
+  it('sin catalogo cargado no quita ninguna', () => {
+    expect(etiquetasVigentes([101, 999], null)).toEqual([101, 999]);
+  });
+
+  it('si ninguna sigue vigente queda vacio', () => {
+    expect(etiquetasVigentes([999], catalogo)).toEqual([]);
   });
 });
 

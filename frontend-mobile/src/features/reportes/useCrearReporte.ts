@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
-import { alternarEtiqueta, cambiarCategoria, tituloReporte } from './crear/categorias';
+import { alternarEtiqueta, cambiarCategoria, etiquetasVigentes, tituloReporte } from './crear/categorias';
 import { errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useActualizarTags, useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
+import { useActualizarTags, useEtiquetasDe, useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
 import { idSesionActual } from '@/lib/session';
 // ---------------------------------------------------------------------------
@@ -113,6 +113,19 @@ const INITIAL_FORM: FormState = {
 /** Gestiona el formulario, su validación y la creación o confirmación de reportes duplicados. */
 export function useCrearReporte(): UseCrearReporteReturn {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+
+  //Catalogo de la categoria elegida, null mientras no carga, para no quitar etiquetas por un catalogo incompleto
+  const { etiquetas: etiquetasDelCatalogo, estado: estadoCatalogo } = useEtiquetasDe(form.categorias[0]);
+  const catalogoCargado = estadoCatalogo === 'listo' ? etiquetasDelCatalogo : null;
+
+  //Si el catalogo se recarga y una etiqueta marcada ya no existe, se quita: su chip ya no se ve y no se podria desmarcar
+  useEffect(() => {
+    if (!catalogoCargado) return;
+    setForm((prev) => {
+      const tags = etiquetasVigentes(prev.tags, catalogoCargado);
+      return tags.length === prev.tags.length ? prev : { ...prev, tags };
+    });
+  }, [catalogoCargado]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [creado, setCreado] = useState<Reporte | null>(null);
   const [creadoViaDuplicado, setCreadoViaDuplicado] = useState(false);
@@ -334,7 +347,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
   /** Envía los datos del formulario ya validado y guarda el reporte creado para la pantalla de éxito. */
   const crearNuevo = async (): Promise<Reporte | null> => {
     const categorias = form.categorias;
-    borradorEtiquetas.current = form.tags.length > 0 ? { tagIds: [...form.tags], idSesion: idSesionActual() } : null;
+    //Se filtra otra vez al enviar por si el catalogo cambio justo antes; si no queda ninguna no se llama al backend
+    const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
+    borradorEtiquetas.current = tagIds.length > 0 ? { tagIds, idSesion: idSesionActual() } : null;
     setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {

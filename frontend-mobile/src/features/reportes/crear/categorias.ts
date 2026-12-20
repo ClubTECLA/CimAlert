@@ -76,6 +76,13 @@ export function alternarEtiqueta(marcadas: number[], tagId: number): number[] {
   return marcadas.length >= MAX_ETIQUETAS ? marcadas : [...marcadas, tagId];
 }
 
+//Deja solo las marcadas que siguen en el catalogo de la categoria, sin catalogo cargado (null) no quita ninguna
+export function etiquetasVigentes(marcadas: number[], catalogo: readonly { id: number }[] | null): number[] {
+  if (!catalogo) return marcadas;
+  const ids = new Set(catalogo.map((t) => t.id));
+  return marcadas.filter((id) => ids.has(id));
+}
+
 //Etiquetas que se ven con informacion adicional contraida
 export const ETIQUETAS_VISIBLES = 4;
 
