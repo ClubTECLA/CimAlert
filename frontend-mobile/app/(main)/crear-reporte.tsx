@@ -34,6 +34,7 @@ import {
   categoriasDelPicker,
   categoriasVisibles,
   etiquetasVisibles,
+  MAX_ETIQUETAS,
 } from '@/features/reportes/crear/categorias';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
@@ -322,6 +323,9 @@ export default function CrearReporte() {
                     />
                   ))}
                 </View>
+              )}
+              {form.tags.length >= MAX_ETIQUETAS && (
+                <Text style={styles.etiquetasVacio}>Puedes marcar hasta {MAX_ETIQUETAS} etiquetas.</Text>
               )}
               {/* Comentarios */}
               <Text style={[styles.label, styles.seccionComentario]}>Comentario (opcional)</Text>

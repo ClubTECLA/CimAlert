@@ -54,6 +54,15 @@ export function cambiarCategoria(
   return { categorias: elegirCategoria(form.categorias, categoria), tags: [] };
 }
 
+//Maximo de etiquetas que acepta PUT /reportes/{id}/tags en una sola peticion
+export const MAX_ETIQUETAS = 20;
+
+//Marca o desmarca una etiqueta; con MAX_ETIQUETAS marcadas ya no agrega mas, pero siempre deja desmarcar
+export function alternarEtiqueta(marcadas: number[], tagId: number): number[] {
+  if (marcadas.includes(tagId)) return marcadas.filter((t) => t !== tagId);
+  return marcadas.length >= MAX_ETIQUETAS ? marcadas : [...marcadas, tagId];
+}
+
 //Etiquetas que se ven con informacion adicional contraida
 export const ETIQUETAS_VISIBLES = 4;
 

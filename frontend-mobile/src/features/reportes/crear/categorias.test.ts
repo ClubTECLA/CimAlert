@@ -8,6 +8,8 @@ import {
   elegirCategoria,
   etiquetaDeCategoria,
   etiquetasVisibles,
+  alternarEtiqueta,
+  MAX_ETIQUETAS,
 } from './categorias';
 import type { CategoriaUI } from '@/features/categorias/categorias';
 
@@ -64,6 +66,26 @@ describe('etiquetasVisibles', () => {
 
   it('sin catálogo no muestra nada', () => {
     expect(etiquetasVisibles([], [], false)).toEqual([]);
+  });
+});
+
+describe('alternarEtiqueta', () => {
+  it('marca una etiqueta que no estaba', () => {
+    expect(alternarEtiqueta([101], 102)).toEqual([101, 102]);
+  });
+
+  it('desmarca una etiqueta que ya estaba', () => {
+    expect(alternarEtiqueta([101, 102], 101)).toEqual([102]);
+  });
+
+  it('con el maximo marcado no agrega otra', () => {
+    const llenas = Array.from({ length: MAX_ETIQUETAS }, (_, i) => i + 1);
+    expect(alternarEtiqueta(llenas, 999)).toEqual(llenas);
+  });
+
+  it('con el maximo marcado si deja desmarcar', () => {
+    const llenas = Array.from({ length: MAX_ETIQUETAS }, (_, i) => i + 1);
+    expect(alternarEtiqueta(llenas, 1)).toHaveLength(MAX_ETIQUETAS - 1);
   });
 });
 

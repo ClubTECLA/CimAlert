@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
-import { cambiarCategoria, tituloReporte } from './crear/categorias';
+import { alternarEtiqueta, cambiarCategoria, tituloReporte } from './crear/categorias';
 import { errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
@@ -306,7 +306,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const toggleTag = (tagId: number): void => {
     setForm((prev) => ({
       ...prev,
-      tags: prev.tags.includes(tagId) ? prev.tags.filter((t) => t !== tagId) : [...prev.tags, tagId],
+      tags: alternarEtiqueta(prev.tags, tagId),
     }));
   };
 
