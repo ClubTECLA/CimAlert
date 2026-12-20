@@ -42,22 +42,20 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 }
 
 // puedeTocarReporteTx reporta si el usuario puede mutar el reporte dentro de
-// la transacción que escribe. admin bypasa todo. Un reporte sin dependencia
-// puede ser tocado por cualquier usuario autenticado (p. ej. para confirmar
-// sus propias etiquetas). Un reporte con dependencia solo puede ser tocado
-// por un gestor (PuedeGestionar) de esa misma dependencia. Un ciudadano o
-// rol no gestor nunca toca un reporte con dependencia. Devuelve false (sin
-// error) cuando no está autorizado.
+// la transacción que escribe. admin bypasa todo; un gestor (PuedeGestionar)
+// toca reportes de su propia dependencia, o cualquier reporte sin
+// dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
+// cuando no está autorizado.
 func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, rol string, userID uuid.UUID, reporteDependenciaID *int) (bool, error) {
 	if rol == "admin" {
 		return true, nil
 	}
-	if reporteDependenciaID == nil {
-		// Reporte sin dependencia: cualquier usuario autenticado puede tocarlo.
-		return true, nil
-	}
 	if !PuedeGestionar(rol) {
 		return false, nil
+	}
+	if reporteDependenciaID == nil {
+		// Reporte sin dependencia: cualquier gestor puede tocarlo.
+		return true, nil
 	}
 	// Reporte con dependencia: el usuario debe tener la misma dependencia.
 	d, err := q.GetDependenciaIdByUserId(ctx, userID)
@@ -251,19 +249,11 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 		}
 
 		// Bloquear la fila del reporte para evitar que dos operaciones
-		// simultáneas se pisuen, antes de verificar permisos.
-		reporte, err := q.GetReporteForUpdate(ctx, arg.ReporteID)
-		if err != nil {
+		// simultáneas se pisuen mientras se editan las tags. Cualquier
+		// usuario autenticado puede reemplazar sus propias confirmaciones de
+		// tags, independientemente de la dependencia asignada al reporte.
+		if _, err := q.GetReporteForUpdate(ctx, arg.ReporteID); err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
-		}
-
-		// Autorización por dependencia dentro de la misma transacción.
-		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.UserID, reporte.DependenciaID)
-		if err != nil {
-			return err
-		}
-		if !puede {
-			return ErrDependenciaSinPermiso
 		}
 
 		validos, err := q.CountTagsByIncidenteId(ctx, sqlc.CountTagsByIncidenteIdParams{
