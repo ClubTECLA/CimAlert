@@ -1,5 +1,6 @@
 import type { CategoriaUI } from '@/features/categorias/categorias';
 import type { CategoriaReporte } from '@/types/api';
+import type { EstadoDatos } from '@/lib/estados';
 
 export const CATEGORIA_LABEL: Record<CategoriaReporte, string> = {
   socavon: 'Socavón',
@@ -55,12 +56,13 @@ export function cambiarCategoria(
 }
 
 //Como va la carga del catalogo de etiquetas
-export type EstadoCatalogo = 'cargando' | 'error' | 'listo';
+export type EstadoCatalogo = Exclude<EstadoDatos, 'vacio'>;
 
 //Texto cuando no hay etiquetas que mostrar: distingue sin categoria, catalogo cargando o con error, y categoria sin etiquetas
 export function mensajeSinEtiquetas(hayCategoria: boolean, estado: EstadoCatalogo): string {
   if (!hayCategoria) return 'Elige qué está pasando para ver etiquetas sugeridas.';
   if (estado === 'cargando') return 'Cargando etiquetas...';
+  if (estado === 'sin-conexion') return 'Sin conexión a internet. Las etiquetas aparecerán al volver la red.';
   if (estado === 'error') return 'No se pudieron cargar las etiquetas. Toca para reintentar.';
   return 'Esta categoría no tiene etiquetas sugeridas.';
 }

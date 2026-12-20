@@ -10,6 +10,7 @@ import { crearConFoto } from './foto/crearConFoto';
 import type { CrearReporteRequest } from '@/types/api';
 import type { TagCatalogo } from './mappers';
 import type { EstadoCatalogo } from './crear/categorias';
+import { estadoDeQuery } from '@/lib/estados';
 
 export const reportesKeys = {
   all: ['reportes'] as const,
@@ -158,8 +159,13 @@ export function useEtiquetasDe(categoria: string | undefined): {
   estado: EstadoCatalogo;
   recargar: () => void;
 } {
-  const { data, isError, refetch } = useCatalogo();
+  const catalogo = useCatalogo();
+  const { data, refetch } = catalogo;
   const etiquetas = useMemo(() => data?.find((i) => i.nombre === categoria)?.tags ?? [], [data, categoria]);
-  const estado: EstadoCatalogo = data ? 'listo' : isError ? 'error' : 'cargando';
+  //estadoDeQuery cubre el caso sin red: React Query pausa la consulta y sin esto se veria cargando para siempre
+  const estadoQuery = estadoDeQuery(catalogo, () => false);
+  let estado: EstadoCatalogo = estadoQuery === 'vacio' ? 'listo' : estadoQuery;
+  //Al tocar reintentar la consulta sigue en error mientras recarga: se muestra cargando para que se note
+  if (estado === 'error' && catalogo.fetchStatus === 'fetching') estado = 'cargando';
   return { etiquetas, estado, recargar: () => void refetch() };
 }

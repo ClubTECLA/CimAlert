@@ -99,6 +99,10 @@ describe('mensajeSinEtiquetas', () => {
     expect(mensajeSinEtiquetas(true, 'cargando')).toContain('Cargando');
   });
 
+  it('sin conexion avisa en vez de quedarse cargando', () => {
+    expect(mensajeSinEtiquetas(true, 'sin-conexion')).toContain('Sin conexión');
+  });
+
   it('con error ofrece reintentar', () => {
     expect(mensajeSinEtiquetas(true, 'error')).toContain('reintentar');
   });
