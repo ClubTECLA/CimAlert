@@ -45,11 +45,24 @@ func (s *Store) CreateDependenciaTx(ctx context.Context, arg CreateDependenciaTx
 }
 
 // UpdateDependenciaTx actualiza una dependencia existente y registra el
-// cambio en el historial, en la misma transacción.
+// cambio en el historial, en la misma transacción. No permite desactivar una
+// dependencia que todavía tiene usuarios ligados.
 func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error) {
 	var dependencia sqlc.Dependencia
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Se bloquea dentro de la tx para evitar carreras entre el chequeo y
+		// el UPDATE (o un nuevo ligamiento de usuarios).
+		if arg.EstaActiva != nil && !*arg.EstaActiva {
+			n, err := q.CountUsuariosByDependenciaId(ctx, &arg.ID)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return ErrDependenciaTieneUsuarios
+			}
+		}
+
 		var err error
 		var estaActiva pgtype.Bool
 		if arg.EstaActiva != nil {
@@ -75,8 +88,18 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 
 // DeleteDependenciaTx borra una dependencia y registra el evento en el
 // historial, en la misma transacción. Devuelve pgx.ErrNoRows si no existe.
+// No permite borrar una dependencia con usuarios ligados o con reportes
+// asignados.
 func (s *Store) DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		n, err := q.CountUsuariosByDependenciaId(ctx, &id)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return ErrDependenciaTieneUsuarios
+		}
+
 		affected, err := q.DeleteDependencia(ctx, id)
 		if err != nil {
 			return err

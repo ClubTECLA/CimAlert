@@ -70,6 +70,9 @@ func (f *fakeDependenciaStore) CreateDependenciaTx(_ context.Context, arg Create
 }
 
 func (f *fakeDependenciaStore) UpdateDependenciaTx(_ context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error) {
+	if arg.EstaActiva != nil && !*arg.EstaActiva && f.usuariosLigados[arg.ID] > 0 {
+		return sqlc.Dependencia{}, ErrDependenciaTieneUsuarios
+	}
 	d, ok := f.dependencias[arg.ID]
 	if !ok {
 		return sqlc.Dependencia{}, pgx.ErrNoRows
@@ -94,6 +97,9 @@ func (f *fakeDependenciaStore) CountUsuariosByDependenciaId(_ context.Context, d
 func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id int, _ uuid.UUID) error {
 	if f.deleteErr != nil {
 		return f.deleteErr
+	}
+	if f.usuariosLigados[id] > 0 {
+		return ErrDependenciaTieneUsuarios
 	}
 	if _, ok := f.dependencias[id]; !ok {
 		return pgx.ErrNoRows
@@ -212,12 +218,35 @@ func TestBorrarDependencia(t *testing.T) {
 	err = svc.BorrarDependencia(context.Background(), actorID, 999)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 
+	// No se puede borrar ni desactivar una dependencia con usuarios ligados.
 	store2 := newFakeDependenciaStore()
-	store2.deleteFKErr = true
-	svc2 := NewService(store2)
-	_, err = store2.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
+	d2, err := store2.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con usuarios", ActorID: actorID})
 	require.NoError(t, err)
-	err = svc2.BorrarDependencia(context.Background(), actorID, 1)
+	store2.usuariosLigados[d2.ID] = 1
+	svc2 := NewService(store2)
+
+	inactiva := false
+	_, err = svc2.ActualizarDependencia(context.Background(), actorID, d2.ID, nil, &inactiva)
+	require.ErrorIs(t, err, ErrDependenciaTieneUsuarios)
+	err = svc2.BorrarDependencia(context.Background(), actorID, d2.ID)
+	require.ErrorIs(t, err, ErrDependenciaTieneUsuarios)
+
+	// Sin usuarios ligados, desactivar sí se permite.
+	store3 := newFakeDependenciaStore()
+	_, err = store3.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Limpia", ActorID: actorID})
+	require.NoError(t, err)
+	svc3 := NewService(store3)
+	_, err = svc3.ActualizarDependencia(context.Background(), actorID, 1, nil, &inactiva)
+	require.NoError(t, err)
+	err = svc3.BorrarDependencia(context.Background(), actorID, 1)
+	require.NoError(t, err)
+
+	store4 := newFakeDependenciaStore()
+	store4.deleteFKErr = true
+	svc4 := NewService(store4)
+	_, err = store4.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
+	require.NoError(t, err)
+	err = svc4.BorrarDependencia(context.Background(), actorID, 1)
 	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
 }
 
