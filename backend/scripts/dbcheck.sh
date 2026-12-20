@@ -40,6 +40,6 @@ if [ -z "$version" ]; then
 fi
 
 [ "$sucia" = "0" ] || fail "la base está en la versión $version con una migración a medias (dirty)"
-[ "$version" -le "$esperada" ] || fail "la base está en la versión $version, más nueva que la del código ($esperada)"
+[ "$version" -eq "$esperada" ] || fail "la base está en la versión $version pero el código espera la $esperada; baja o sube el esquema hasta coincidir antes de arrancar"
 
 echo "dbcheck: base en la versión $version; el código espera la $esperada"
