@@ -28,7 +28,7 @@ export function pasosDeSeguimiento(
   if (estado === 'Resuelto') {
     return [
       enviado,
-      { id: 'revision', titulo: 'Asignado', subtitulo: 'Ya fue atendido', hora: '–', estado: 'completado' },
+      { id: 'revision', titulo: 'Revisado por el equipo', subtitulo: 'Ya fue atendido', hora: '–', estado: 'completado' },
       { id: 'resuelto', titulo: 'Resuelto', subtitulo: 'El incidente ya no está activo', hora: hora(actualizado), estado: 'completado' },
     ];
   }
