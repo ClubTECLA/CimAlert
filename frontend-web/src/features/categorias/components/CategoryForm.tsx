@@ -8,7 +8,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { prepareTags, tagDrafts } from "../categoryTags";
 import Button from "@/components/ui/Button";
 import { useSysMessage, SysMessage } from "@/components/ui/SysMessageContext";
-import { actualizarIncidente, crearIncidente } from "@/features/categorias/incidentes.services";
+import { actualizarIncidente, crearIncidente, obtenerIncidente } from "@/features/categorias/incidentes.services";
 
 interface CategoryFormProp extends subsectionProps {
     category?: ApiIncidente | null
@@ -45,10 +45,19 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         }))
     }
 
+    const [baseline, setBaseline] = useState(category);
+    const [latest, setLatest] = useState<ApiIncidente | null>(null);
     const [drafts, setDrafts] = useState(() => tagDrafts(category?.tags ?? []));
     const nextKey = useRef(-1);
-    const maxTags = category ? Math.max(50, category.tags.length) : 20;
-    const removed = category?.tags.filter(tag => !drafts.some(draft => draft.id === tag.id)) ?? [];
+    const maxTags = baseline ? Math.max(50, baseline.tags.length) : 20;
+
+    const reloadCategory = () => {
+        if (!latest) return;
+        setBaseline(latest);
+        setCategoryForEdit(latest);
+        setDrafts(tagDrafts(latest.tags));
+        setLatest(null);
+    };
 
     const changeTag = (key: number, field: "nombre" | "peso", value: string) => {
         setDrafts(prev => prev.map(tag => tag.key === key ? { ...tag, [field]: value } : tag));
@@ -69,11 +78,12 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             return;
         }
 
-        const result = prepareTags(drafts, category);
+        const result = prepareTags(drafts, baseline);
         if (result.error !== undefined) {
             showMessage(result.error, { color: "red", showTime: 4000, type: "inline" });
             return;
         }
+        const { removed } = result;
         if (removed.length && !window.confirm(
             "Las siguientes etiquetas también se quitarán de los reportes que las usan: " +
             removed.map(tag => tag.nombre).join(", ") + ". ¿Guardar los cambios?"
@@ -114,7 +124,21 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             onClose?.();
         } catch (error) {
             const conflict = error instanceof Error && "status" in error && error.status === 409;
-            if (conflict && isEdit) onSaveCategory?.();
+            if (conflict && baseline && result.update.version_tags !== undefined) {
+                try {
+                    const current = await obtenerIncidente(baseline.id);
+                    if (current.version_tags !== baseline.version_tags) {
+                        setLatest(current);
+                        onSaveCategory?.();
+                        return;
+                    }
+                } catch {
+                    showMessage("No se pudo consultar la categoría actual. Vuelve a intentarlo.", {
+                        color: "red", showTime: 5000, type: "inline"
+                    });
+                    return;
+                }
+            }
             showMessage(
                 conflict ? error.message : isEdit ? "Error al editar la categoría." : "Error al crear la categoría.",
                 {'color': 'red', 'showTime': 3000, 'type': 'inline'}
@@ -176,6 +200,14 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 </div>
             </div>
             <SysMessage/>
+            {latest && (
+                <div role="alert" className="rounded-lg bg-surface p-3 text-sm text-ink">
+                    <p>Otra persona cambió las etiquetas. Tus cambios siguen visibles. Copia lo que quieras conservar antes de recargar.</p>
+                    <button type="button" className="mt-2 font-semibold underline" onClick={reloadCategory}>
+                        Descartar mis cambios y cargar la versión actual
+                    </button>
+                </div>
+            )}
             <ColorSwatchSelector
                 format='row'
                 onChangeColor={(color) => setCategoryForEdit({...categoryForEdit, color: color})}
@@ -282,7 +314,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                     variant="primary"
                     icon={isEdit ? null : <FiPlus/>}
                     title={isEdit ? "Aceptar" : "Crear Categoria"}
-                    disabled={submitting}
+                    disabled={submitting || !!latest}
                     onClick={handleSubmitForm}
                 />
             </SubSection>
