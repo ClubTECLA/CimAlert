@@ -41,19 +41,19 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 	return nil
 }
 
-// CreateReporte inserts and returns a report, saving its initial location
-// and association with arg.UserID in the same transaction.
-// It returns a zero-value report and propagates errors from starting the
-// transaction, inserting any record, or committing the transaction.
-func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Reporte, error) {
-	var reporte sqlc.Reporte
+// CreateReporte inserta un reporte con su ubicación inicial y asociación al
+// usuario en la misma transacción. Devuelve el detalle completo leído dentro
+// de la transacción para evitar un re-read post-commit que pueda fallar después
+// de persistir el reporte (y su posible dependencia asignada).
+func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle, error) {
+	var detalle Detalle
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var err error
 		if err := validarDependenciaActiva(ctx, q, arg.Reporte.DependenciaID); err != nil {
 			return err
 		}
-		if reporte, err = q.CreateReporte(ctx, arg.Reporte); err != nil {
+		reporte, err := q.CreateReporte(ctx, arg.Reporte)
+		if err != nil {
 			return err
 		}
 
@@ -73,13 +73,22 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Rep
 			return err
 		}
 
-		return historial.Registrar(ctx, q, arg.UserID, "reporte.crear", "reporte", reporte.ID.String(), nil)
+		if err := historial.Registrar(ctx, q, arg.UserID, "reporte.crear", "reporte", reporte.ID.String(), nil); err != nil {
+			return err
+		}
+
+		d, err := obtenerDetalleTx(ctx, q, reporte.ID)
+		if err != nil {
+			return err
+		}
+		detalle = d
+		return nil
 	})
 	if err != nil {
-		return sqlc.Reporte{}, err
+		return Detalle{}, err
 	}
 
-	return reporte, nil
+	return detalle, nil
 }
 
 // CambiarHistorico marca o desmarca el reporte como histórico y lo registra

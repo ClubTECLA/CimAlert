@@ -95,10 +95,10 @@ func newFakeReporteStore() *fakeReporteStore {
 	}
 }
 
-func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) (sqlc.Reporte, error) {
+func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) (Detalle, error) {
 	f.lastArg = arg
 	if f.createErr != nil {
-		return sqlc.Reporte{}, f.createErr
+		return Detalle{}, f.createErr
 	}
 	r := sqlc.Reporte{
 		ID:            uuid.New(),
@@ -115,7 +115,16 @@ func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) 
 	}
 	// Con una sola location, el centroide es esa misma location.
 	f.puntos[r.ID] = sqlc.GetPuntoOrigenByReporteIdRow{Latitude: arg.Latitude, Longitude: arg.Longitude}
-	return r, nil
+	return Detalle{
+		Reporte:     r,
+		Titulo:      "Socavón",
+		Latitude:    arg.Latitude,
+		Longitude:   arg.Longitude,
+		Comentarios: []Comentario{},
+		Multimedia:  []sqlc.Multimedia{},
+		Tags:        []TagConteo{},
+		Locations:   f.locations[r.ID],
+	}, nil
 }
 
 // GetReporteById imita el JOIN con incidentes con una etiqueta fija.

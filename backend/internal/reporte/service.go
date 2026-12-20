@@ -19,7 +19,7 @@ import (
 // store es lo que el servicio necesita de Store; los tests lo cumplen con un
 // falso en memoria.
 type store interface {
-	CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Reporte, error)
+	CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle, error)
 	GetReporteById(ctx context.Context, id uuid.UUID) (sqlc.GetReporteByIdRow, error)
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (sqlc.GetPuntoOrigenByReporteIdRow, error)
 	ListComentariosByReporteId(ctx context.Context, reporteID uuid.UUID) ([]sqlc.ListComentariosByReporteIdRow, error)
@@ -97,7 +97,7 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 		}
 	}
 
-	r, err := s.store.CreateReporte(ctx, CreateTxParams{
+	detalle, err := s.store.CreateReporte(ctx, CreateTxParams{
 		Reporte: sqlc.CreateReporteParams{
 			IncidenteID:   nuevo.IncidenteID,
 			EsOficial:     nuevo.EsOficial,
@@ -123,12 +123,12 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 
 	s.publicar(realtime.Evento{
 		Tipo:      realtime.EventoReporteCreado,
-		ReporteID: r.ID.String(),
+		ReporteID: detalle.Reporte.ID.String(),
 		UserID:    nuevo.UserID.String(),
 		Fecha:     realtime.AhoraMicro(),
 	})
 
-	return s.Obtener(ctx, r.ID)
+	return detalle, nil
 }
 
 // Obtener devuelve el reporte con el id dado

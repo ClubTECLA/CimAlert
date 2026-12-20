@@ -38,6 +38,15 @@ INSERT INTO public.dependencias (nombre) VALUES
     ('CFE'),
     ('Bomberos');
 
--- Deja margen para evitar reusar IDs de dependencias personalizadas si esta
--- migración se revierte y se vuelve a aplicar (el down borra la tabla/secuencia).
-SELECT setval('public.dependencias_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.dependencias), 0), 100000));
+-- Deja margen para evitar reusar IDs de dependencias si esta migración se
+-- revierte y se vuelve a aplicar (el down borra la tabla/secuencia pero
+-- conserva historial). Avanza sobre el máximo ID presente en historial de
+-- dependencias y conserva el piso inicial.
+SELECT setval(
+    'public.dependencias_id_seq',
+    GREATEST(
+        COALESCE((SELECT MAX(id) FROM public.dependencias), 0),
+        COALESCE((SELECT MAX((entidad_id)::int) FROM public.historial WHERE entidad = 'dependencia' AND entidad_id ~ '^[0-9]+$'), 0),
+        100000
+    )
+);
