@@ -1,11 +1,11 @@
 import type { ApiActualizarIncidenteRequest, ApiCrearIncidenteRequest, ApiIncidente } from "@/types/api-types";
-import type { HexColor, subsectionProps } from "@/types/utils-types";
+import type { subsectionProps } from "@/types/utils-types";
 import SubSection from "@/components/layout/SubSection";
-import { FiPlus, FiUpload } from "react-icons/fi";
+import { FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
 import Input from "@/components/ui/Input";
 import { ColorSwatchSelector, CustomColorPickerButton, SwatchItem } from "@/components/ui/ColorSwatchSelector";
-import { useState, type ChangeEvent } from "react";
-import { CreateTagButton, Tag, TagPicker } from "@/components/ui/TagPicker";
+import { useRef, useState, type ChangeEvent } from "react";
+import { prepareTags, tagDrafts } from "../categoryTags";
 import Button from "@/components/ui/Button";
 import { useSysMessage, SysMessage } from "@/components/ui/SysMessageContext";
 import { actualizarIncidente, crearIncidente } from "@/features/categorias/incidentes.services";
@@ -45,24 +45,14 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         }))
     }
 
-    const handleAddTag = (value: string, badge?: number) => {
-        const nombre = value.trim();
-        if(categoryForEdit.tags.some(tag => tag.nombre.toLowerCase() === nombre.toLowerCase())){
-            showMessage("Ya existe una etiqueta con ese nombre", {'color': 'red', 'showTime': 3000, 'type': 'float'});
-            return;
-        }
-        setCategoryForEdit((previousCategory) => ({
-            ...previousCategory,
-            tags: [
-                ...previousCategory.tags,
-                {
-                    id: Math.max(0, ...previousCategory.tags.map((tag) => tag.id)) + 1,
-                    nombre,
-                    peso: badge ?? 1
-                }
-            ]
-        }));
-    }
+    const [drafts, setDrafts] = useState(() => tagDrafts(category?.tags ?? []));
+    const nextKey = useRef(-1);
+    const maxTags = category ? Math.max(50, category.tags.length) : 20;
+    const removed = category?.tags.filter(tag => !drafts.some(draft => draft.id === tag.id)) ?? [];
+
+    const changeTag = (key: number, field: "nombre" | "peso", value: string) => {
+        setDrafts(prev => prev.map(tag => tag.key === key ? { ...tag, [field]: value } : tag));
+    };
 
     const handleSubmitForm = async () => {
         const nombre = categoryForEdit.nombre.trim();
@@ -79,21 +69,15 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             return;
         }
 
-        const tags = categoryForEdit.tags.map(({ nombre: tagName, peso }) => ({
-            nombre: tagName.trim(),
-            peso
-        }));
-        const tagNames = tags.map(({ nombre: tagName }) => tagName.toLowerCase());
-        if (
-            !isEdit &&
-            (
-                tags.some(({ nombre: tagName }) => tagName === "") ||
-                new Set(tagNames).size !== tagNames.length
-            )
-        ) {
-            showMessage("Las etiquetas deben tener nombres únicos y no vacíos", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
+        const result = prepareTags(drafts, category);
+        if (result.error !== undefined) {
+            showMessage(result.error, { color: "red", showTime: 4000, type: "inline" });
             return;
         }
+        if (removed.length && !window.confirm(
+            "Las siguientes etiquetas también se quitarán de los reportes que las usan: " +
+            removed.map(tag => tag.nombre).join(", ") + ". ¿Guardar los cambios?"
+        )) return;
 
         const incidentRequest: ApiCrearIncidenteRequest = {
             nombre,
@@ -102,7 +86,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             radio: categoryForEdit.radio ?? undefined,
             esta_activo: isEdit ? categoryForEdit.esta_activo : true,
             color: categoryForEdit.color,
-            tags
+            tags: result.tags
         };
 
         setSubmitting(true);
@@ -115,6 +99,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                     radio: categoryForEdit.radio,
                     color: categoryForEdit.color,
                     esta_activo: categoryForEdit.esta_activo,
+                    ...result.update,
                 };
                 await actualizarIncidente(categoryForEdit.id, updateRequest);
             } else {
@@ -128,9 +113,10 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             onSaveCategory?.();
             onClose?.();
         } catch (error) {
-            console.error(isEdit ? "Error al actualizar incidente:" : "Error al crear incidente:", error);
+            const conflict = error instanceof Error && "status" in error && error.status === 409;
+            if (conflict && isEdit) onSaveCategory?.();
             showMessage(
-                isEdit ? "Error al editar la categoría." : "Error al crear la categoría.",
+                conflict ? error.message : isEdit ? "Error al editar la categoría." : "Error al crear la categoría.",
                 {'color': 'red', 'showTime': 3000, 'type': 'inline'}
             );
             return;
@@ -139,12 +125,6 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         }
     }
 
-    const handleRemoveTag = (tagId: number) => {
-        setCategoryForEdit((previousCategory) => ({
-            ...previousCategory,
-            tags: previousCategory.tags.filter((tag) => tag.id !== tagId)
-        }));
-    }
 
     return (
         <SubSection
@@ -230,47 +210,56 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 value={categoryForEdit.nombre}
                 onChange={handleChangeInputs}
             />
-            <TagPicker
-                format={format}
-                title="Etiquetas sugeridas"
-                onCreateTag={isEdit ? undefined : handleAddTag}
-            >
-                {categoryForEdit.tags.map((tag) =>
-                    <Tag
-                        key={tag.id}
-                        value={tag.nombre}
-                        badge={tag.peso}
-                        color={categoryForEdit.color as HexColor}
-                        readOnly={isEdit}
-                        onChangeValue={isEdit ? undefined : (event) => {
-                            const nombre = event.currentTarget.value;
-                            setCategoryForEdit((previous) => ({
-                                ...previous,
-                                tags: previous.tags.map((previousTag) => (
-                                    previousTag.id === tag.id
-                                        ? { ...previousTag, nombre }
-                                        : previousTag
-                                ))
-                            }));
-                        }}
-                        onChangeBadge={isEdit ? undefined : (event) => {
-                            const peso = event.currentTarget.valueAsNumber;
-                            if (!Number.isInteger(peso) || peso < 1) return;
-
-                            setCategoryForEdit((previous) => ({
-                                ...previous,
-                                tags: previous.tags.map((previousTag) => (
-                                    previousTag.id === tag.id
-                                        ? { ...previousTag, peso }
-                                        : previousTag
-                                ))
-                            }));
-                        }}
-                        onRemove={isEdit ? undefined : () => handleRemoveTag(tag.id)}
-                    />
+            <fieldset className="w-full min-w-0 text-ink" disabled={submitting}>
+                <legend className="font-semibold">Etiquetas sugeridas</legend>
+                {drafts.length > 0 && (
+                    <div className="mt-2 grid max-h-56 grid-cols-[minmax(0,1fr)_5rem_2rem] gap-2 overflow-y-auto p-1">
+                        <span className="text-sm text-ink-muted">Nombre</span>
+                        <span className="col-span-2 text-sm text-ink-muted">Peso</span>
+                        {drafts.map((tag, index) => (
+                            <div key={tag.key} className="col-span-full grid grid-cols-subgrid gap-2">
+                                <input
+                                    aria-label={`Nombre de etiqueta ${index + 1}`}
+                                    className="min-w-0 rounded-lg bg-surface px-2 py-1"
+                                    value={tag.nombre}
+                                    placeholder="Nueva etiqueta"
+                                    autoFocus={tag.id === undefined}
+                                    onChange={e => changeTag(tag.key, "nombre", e.target.value)}
+                                />
+                                <input
+                                    aria-label={`Peso de etiqueta ${index + 1}`}
+                                    className="min-w-0 rounded-lg bg-surface px-2 py-1"
+                                    type="number"
+                                    min={1}
+                                    max={1000}
+                                    step={1}
+                                    value={tag.peso}
+                                    onChange={e => changeTag(tag.key, "peso", e.target.value)}
+                                />
+                                <button
+                                    type="button"
+                                    className="grid place-items-center rounded-lg hover:text-red-600"
+                                    aria-label={`Eliminar etiqueta ${tag.nombre || index + 1}`}
+                                    onClick={() => setDrafts(prev => prev.filter(item => item.key !== tag.key))}
+                                >
+                                    <FiTrash2 />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
                 )}
-                {!isEdit && <CreateTagButton />}
-            </TagPicker>
+                <button
+                    type="button"
+                    className="mt-2 flex items-center gap-1 rounded-full bg-brand px-3 py-1 font-semibold text-surface disabled:opacity-50"
+                    disabled={drafts.length >= maxTags}
+                    onClick={() => {
+                        const key = nextKey.current--;
+                        setDrafts(prev => [...prev, { key, nombre: "", peso: "1" }]);
+                    }}
+                >
+                    <FiPlus /> Agregar etiqueta ({drafts.length}/{maxTags})
+                </button>
+            </fieldset>
             <Input
                 format={format}
                 label="Radio(metros)"
