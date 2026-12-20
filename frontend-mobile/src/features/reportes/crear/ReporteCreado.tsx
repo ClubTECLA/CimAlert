@@ -25,6 +25,8 @@ interface ReporteCreadoProps {
   onReintentarFoto?: () => void;
   onVer: () => void;
   onVolver: () => void;
+  //No se puede salir mientras se envia el reporte, su foto o sus etiquetas: los botones se ven desactivados
+  ocupado?: boolean;
   errorComentario?: string | null;
   publicandoComentario?: boolean;
   onReintentarComentario?: () => void;
@@ -56,6 +58,7 @@ export function ReporteCreado({
   onReintentarFoto,
   onVer,
   onVolver,
+  ocupado = false,
   errorComentario = null,
   publicandoComentario = false,
   onReintentarComentario,
@@ -183,11 +186,23 @@ export function ReporteCreado({
             </View>
           )}
 
-          <Pressable onPress={onVer} accessibilityRole="button" style={[styles.boton, styles.botonRojo]}>
+          <Pressable
+            onPress={onVer}
+            disabled={ocupado}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: ocupado, busy: ocupado }}
+            style={[styles.boton, styles.botonRojo, ocupado && styles.botonOcupado]}
+          >
             <FileTextIcon size={22} color={colors.white} />
             <Text style={styles.botonTexto}>Ver reporte</Text>
           </Pressable>
-          <Pressable onPress={onVolver} accessibilityRole="button" style={[styles.boton, styles.botonAzul]}>
+          <Pressable
+            onPress={onVolver}
+            disabled={ocupado}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: ocupado, busy: ocupado }}
+            style={[styles.boton, styles.botonAzul, ocupado && styles.botonOcupado]}
+          >
             <MapIcon size={22} color={colors.white} />
             <Text style={styles.botonTexto}>Volver al mapa</Text>
           </Pressable>
@@ -360,6 +375,9 @@ const styles = StyleSheet.create({
   botonAzul: {
     backgroundColor: colors.brand,
     shadowColor: colors.brand,
+  },
+  botonOcupado: {
+    opacity: 0.5,
   },
   botonTexto: {
     fontFamily: fontFamily.bold,

@@ -153,6 +153,7 @@ export default function CrearReporte() {
           errorEtiquetas={errorEtiquetas}
           enviandoEtiquetas={enviandoEtiquetas}
           onReintentarEtiquetas={() => void reintentarEtiquetas()}
+          ocupado={ocupado}
           onVer={() => {
             if (ocupado) return;
             setTarget({ lat: creado.lat, lng: creado.lng, nombre: creado.titulo, reporteId: creado.id });
