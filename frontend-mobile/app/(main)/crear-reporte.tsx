@@ -14,7 +14,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SendIcon } from '@/components/icons/SendIcon';
 import { useMapaTargetStore } from '@/features/mapa/mapaTargetStore';
@@ -141,6 +141,8 @@ export default function CrearReporte() {
   if (creado) {
     return (
       <>
+        {/*En iOS tampoco se cierra deslizando mientras se envia el reporte, su foto o sus etiquetas*/}
+        <Stack.Screen options={{ gestureEnabled: !ocupado }} />
         <ReporteCreado
           reporte={creado}
           viaDuplicado={creadoViaDuplicado}
@@ -182,6 +184,8 @@ export default function CrearReporte() {
 
   return (
     <View style={styles.root}>
+      {/*En iOS tampoco se cierra deslizando mientras se envia el reporte*/}
+      <Stack.Screen options={{ gestureEnabled: !ocupado }} />
       <Pressable style={styles.backdrop} onPress={cerrar} accessibilityLabel="Cerrar" />
 
       {/* ── Lista expandida de categorías ("+ Ver mas") ─────────────────── */}
