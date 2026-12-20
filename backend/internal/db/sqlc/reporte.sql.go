@@ -268,6 +268,32 @@ func (q *Queries) GetDependenciaById(ctx context.Context, id int) (Dependencia, 
 	return i, err
 }
 
+const getDependenciaIdByReporteId = `-- name: GetDependenciaIdByReporteId :one
+SELECT dependencia_id
+FROM reporte
+WHERE id = $1
+`
+
+func (q *Queries) GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*int, error) {
+	row := q.db.QueryRow(ctx, getDependenciaIdByReporteId, id)
+	var dependencia_id *int
+	err := row.Scan(&dependencia_id)
+	return dependencia_id, err
+}
+
+const getDependenciaIdByUserId = `-- name: GetDependenciaIdByUserId :one
+SELECT dependencia_id
+FROM users
+WHERE id = $1
+`
+
+func (q *Queries) GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*int, error) {
+	row := q.db.QueryRow(ctx, getDependenciaIdByUserId, id)
+	var dependencia_id *int
+	err := row.Scan(&dependencia_id)
+	return dependencia_id, err
+}
+
 const getEstadoReporteForUpdate = `-- name: GetEstadoReporteForUpdate :one
 SELECT estado_actual FROM reporte WHERE id = $1 FOR UPDATE
 `

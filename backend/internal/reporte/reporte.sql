@@ -227,3 +227,13 @@ SELECT id, nombre, esta_activa
 FROM dependencias
 WHERE id = $1
 FOR UPDATE;
+
+-- name: GetDependenciaIdByUserId :one
+SELECT dependencia_id
+FROM users
+WHERE id = $1;
+
+-- name: GetDependenciaIdByReporteId :one
+SELECT dependencia_id
+FROM reporte
+WHERE id = $1;

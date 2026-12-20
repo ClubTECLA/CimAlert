@@ -45,10 +45,6 @@ func toReporte(r Detalle) httpapi.Reporte {
 		Id:            r.Reporte.ID,
 		IncidenteId:   r.Reporte.IncidenteID,
 		DependenciaId: r.Reporte.DependenciaID,
-		// Dependencia (nombre) no viaja en esta fila: GetReporteById no hace
-		// join con dependencias. Se resuelve consultando el catálogo de
-		// dependencias si el cliente lo necesita.
-		Dependencia:   nil,
 		Titulo:        r.Titulo,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
@@ -304,6 +300,7 @@ func (h *Handler) ActualizarTagsReporte(ctx context.Context, request httpapi.Act
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
 	}
+	rol, _ := middleware.RolFromContext(ctx)
 	// El router no valida el required del contrato: sin esto, un body sin
 	// tag_ids (nil) se tomaría como lista vacía y borraría todos los tags del
 	// usuario. Un [] explícito sí llega como slice vacío y no nil.
@@ -311,7 +308,7 @@ func (h *Handler) ActualizarTagsReporte(ctx context.Context, request httpapi.Act
 		return nil, httperr.ErrBodyInvalido
 	}
 
-	r, err := h.svc.ActualizarTags(ctx, userID, request.ReporteId, request.Body.TagIds)
+	r, err := h.svc.ActualizarTags(ctx, rol, userID, request.ReporteId, request.Body.TagIds)
 	if err != nil {
 		return nil, err
 	}

@@ -1165,13 +1165,6 @@ export interface components {
             es_oficial: boolean;
             /** @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado. */
             dependencia_id?: number;
-            /** @description Dependencia asignada al reporte, si tiene alguna. */
-            dependencia?: {
-                /** @description ID de la dependencia. */
-                id?: number;
-                /** @description Nombre de la dependencia. */
-                nombre?: string;
-            } | null;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
              * Format: double
@@ -1734,11 +1727,6 @@ export interface components {
              * @example true
              */
             esta_activa: boolean;
-            /**
-             * Format: date-time
-             * @description Fecha de registro de la dependencia.
-             */
-            created_at?: string;
         };
         /** @description Datos para crear una nueva dependencia. */
         crear_dependencia_request: {

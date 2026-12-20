@@ -762,7 +762,7 @@ func TestReporteService_CambiarEstado_Rol(t *testing.T) {
 				t.Fatalf("CambiarEstadoReporte llamado = %v, want %v", store.cambiarEstadoCalled, tt.wantErr == nil)
 			}
 			if tt.wantErr == nil {
-				want := CambiarEstadoTxParams{ID: creado.Reporte.ID, Estado: sqlc.EstadoVerificado, ActorID: actorID}
+				want := CambiarEstadoTxParams{ID: creado.Reporte.ID, Estado: sqlc.EstadoVerificado, Rol: tt.rol, ActorID: actorID}
 				if store.lastCambiarEstadoArg != want {
 					t.Fatalf("CambiarEstadoReporte recibió %+v, want %+v", store.lastCambiarEstadoArg, want)
 				}
@@ -864,7 +864,7 @@ func TestReporteService_ActualizarTags_QuitaRepetidos(t *testing.T) {
 	}
 	userID := uuid.New()
 
-	r, err := svc.ActualizarTags(context.Background(), userID, creado.Reporte.ID, []int{3, 1, 3, 1})
+	r, err := svc.ActualizarTags(context.Background(), "admin", userID, creado.Reporte.ID, []int{3, 1, 3, 1})
 	if err != nil {
 		t.Fatalf("ActualizarTags() error = %v", err)
 	}
@@ -878,7 +878,7 @@ func TestReporteService_ActualizarTags_QuitaRepetidos(t *testing.T) {
 
 	// Una lista nil (o vacía) llega como vacía, no como nil: así la store
 	// quita todos los del usuario.
-	if _, err := svc.ActualizarTags(context.Background(), userID, creado.Reporte.ID, nil); err != nil {
+	if _, err := svc.ActualizarTags(context.Background(), "admin", userID, creado.Reporte.ID, nil); err != nil {
 		t.Fatalf("ActualizarTags(nil) error = %v", err)
 	}
 	if got := store.lastActualizarTagsArg.TagIDs; got == nil || len(got) != 0 {
@@ -894,7 +894,7 @@ func TestReporteService_ActualizarTags_Demasiados(t *testing.T) {
 	for i := range tags {
 		tags[i] = i + 1
 	}
-	_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), tags)
+	_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), tags)
 	if !errors.Is(err, ErrDemasiadosTags) {
 		t.Fatalf("ActualizarTags() error = %v, want %v", err, ErrDemasiadosTags)
 	}
@@ -906,7 +906,7 @@ func TestReporteService_ActualizarTags_Demasiados(t *testing.T) {
 func TestReporteService_ActualizarTags_NoEncontrado(t *testing.T) {
 	svc := NewService(newFakeReporteStore(), &fakeArchivos{}, geo.PoligonoBC, nil)
 
-	_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), []int{1})
+	_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), []int{1})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("ActualizarTags() error = %v, want %v", err, ErrNotFound)
 	}
@@ -959,7 +959,7 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 
 // EliminarReporte imita el DELETE con su cascada: el reporte y su
 // multimedia dejan de existir.
-func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) error {
+func (f *fakeReporteStore) EliminarReporte(_ context.Context, _ string, id, _ uuid.UUID) error {
 	f.eliminarCalled = true
 	if _, ok := f.byID[id]; !ok {
 		return pgx.ErrNoRows
@@ -1113,7 +1113,7 @@ func TestReporteService_ActualizarTags_FueraDeRango(t *testing.T) {
 		store := newFakeReporteStore()
 		svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
-		_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), []int{1, id})
+		_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), []int{1, id})
 		if !errors.Is(err, ErrTagInvalido) {
 			t.Fatalf("ActualizarTags(%d) error = %v, want %v", id, err, ErrTagInvalido)
 		}
@@ -1158,7 +1158,7 @@ func TestReporteService_CambiarHistorico(t *testing.T) {
 			if tt.wantErr != nil {
 				return
 			}
-			want := CambiarHistoricoTxParams{ID: creado.Reporte.ID, EsHistorico: true, ActorID: actorID}
+			want := CambiarHistoricoTxParams{ID: creado.Reporte.ID, EsHistorico: true, Rol: tt.rol, ActorID: actorID}
 			if store.lastCambiarHistoricoArg != want {
 				t.Fatalf("CambiarHistorico recibió %+v, want %+v", store.lastCambiarHistoricoArg, want)
 			}

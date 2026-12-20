@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countUsuariosByDependenciaId = `-- name: CountUsuariosByDependenciaId :one
+SELECT count(*)::int
+FROM users
+WHERE dependencia_id = $1
+`
+
+func (q *Queries) CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error) {
+	row := q.db.QueryRow(ctx, countUsuariosByDependenciaId, dependenciaID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDependencia = `-- name: CreateDependencia :one
 INSERT INTO dependencias (nombre)
 VALUES ($1)

@@ -29,6 +29,7 @@ type Querier interface {
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
+	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
@@ -111,6 +112,8 @@ type Querier interface {
 	GetDefaultRole(ctx context.Context) (Role, error)
 	GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error)
 	GetDependenciaById(ctx context.Context, id int) (Dependencia, error)
+	GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*int, error)
+	GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*int, error)
 	GetDependenciaPorId(ctx context.Context, id int) (Dependencia, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.

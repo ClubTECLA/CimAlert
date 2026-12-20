@@ -24,3 +24,8 @@ RETURNING *;
 -- name: DeleteDependencia :execrows
 DELETE FROM dependencias
 WHERE id = $1;
+
+-- name: CountUsuariosByDependenciaId :one
+SELECT count(*)::int
+FROM users
+WHERE dependencia_id = $1;

@@ -42,5 +42,3 @@ docker-compose.override.yml
 docker-compose.override.yaml
 
 
-# IA build artifacts
-ia_build/

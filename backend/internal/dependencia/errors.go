@@ -12,6 +12,7 @@ var (
 	ErrNombreTomado             = errors.New("dependencia name taken")
 	ErrNombreInvalido           = errors.New("dependencia name invalid")
 	ErrDependenciaTieneReportes = errors.New("dependencia tiene reportes asignados")
+	ErrDependenciaTieneUsuarios = errors.New("dependencia tiene usuarios ligados")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -21,4 +22,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrNombreTomado, Status: http.StatusConflict, Message: "ya existe una dependencia con ese nombre"},
 	{Err: ErrNombreInvalido, Status: http.StatusBadRequest, Message: "nombre de dependencia inválido"},
 	{Err: ErrDependenciaTieneReportes, Status: http.StatusBadRequest, Message: "no se puede borrar una dependencia que tiene reportes asignados"},
+	{Err: ErrDependenciaTieneUsuarios, Status: http.StatusBadRequest, Message: "no se puede borrar una dependencia que tiene usuarios ligados"},
 }

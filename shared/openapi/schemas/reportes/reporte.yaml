@@ -41,17 +41,6 @@ properties:
   dependencia_id:
     type: integer
     description: ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
-  dependencia:
-    type: object
-    nullable: true
-    description: Dependencia asignada al reporte, si tiene alguna.
-    properties:
-      id:
-        type: integer
-        description: ID de la dependencia.
-      nombre:
-        type: string
-        description: Nombre de la dependencia.
   estado_actual:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
   latitude:

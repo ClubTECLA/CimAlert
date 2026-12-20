@@ -15,17 +15,19 @@ import (
 
 // fakeDependenciaStore cumple la interfaz store en memoria.
 type fakeDependenciaStore struct {
-	dependencias map[int]sqlc.Dependencia
-	nextID       int
-	createErr    error
-	deleteErr    error
-	deleteFKErr  bool
+	dependencias   map[int]sqlc.Dependencia
+	nextID         int
+	createErr      error
+	deleteErr      error
+	deleteFKErr    bool
+	usuariosLigados map[int]int
 }
 
 func newFakeDependenciaStore() *fakeDependenciaStore {
 	return &fakeDependenciaStore{
-		dependencias: map[int]sqlc.Dependencia{},
-		nextID:       1,
+		dependencias:   map[int]sqlc.Dependencia{},
+		nextID:         1,
+		usuariosLigados: map[int]int{},
 	}
 }
 
@@ -80,6 +82,13 @@ func (f *fakeDependenciaStore) UpdateDependenciaTx(_ context.Context, arg Actual
 	}
 	f.dependencias[arg.ID] = d
 	return d, nil
+}
+
+func (f *fakeDependenciaStore) CountUsuariosByDependenciaId(_ context.Context, dependenciaID *int) (int, error) {
+	if dependenciaID == nil {
+		return 0, nil
+	}
+	return f.usuariosLigados[*dependenciaID], nil
 }
 
 func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id int, _ uuid.UUID) error {

@@ -651,7 +651,5 @@ components:
       $ref: '../schemas/reportes/estado_reporte.yaml'
     AsignarDependenciaReporteRequest:
       $ref: '../schemas/reportes/asignar_dependencia_reporte_request.yaml'
-    Dependencia:
-      $ref: '../schemas/reportes/dependencia.yaml'
     ReporteCercano:
       $ref: '../schemas/reportes/reporte_cercano.yaml'

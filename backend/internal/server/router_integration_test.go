@@ -1347,7 +1347,7 @@ func TestActualizarTagsReporte(t *testing.T) {
 	}
 
 	uno := newTestClient(t)
-	uno.login()
+	uno.loginComo("admin")
 	rec := uno.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
 		"incidente_id": inc.Id, "latitude": 32.5149, "longitude": -117.0382,
 	})
@@ -1355,7 +1355,7 @@ func TestActualizarTagsReporte(t *testing.T) {
 	path := "/v1/reportes/" + reporteID.String() + "/tags"
 
 	dos := newTestClient(t)
-	dos.login()
+	dos.loginComo("admin")
 
 	// actualizar manda los tags como c y revisa los conteos del reporte que
 	// devuelve, que ya trae lo que recalculó el trigger.
@@ -1485,7 +1485,8 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 	}
 
 	c := newTestClient(t)
-	auth := c.login()
+	c.loginComo("admin")
+	me := decode[httpapi.UsuarioMeResponse](t, c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
 	rec := c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
 		"incidente_id": inc.Id, "latitude": 32.5149, "longitude": -117.0382,
 	})
@@ -1511,7 +1512,7 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 
 		rows, err := testPool(t).Query(t.Context(),
 			`SELECT tag_id FROM incidente_tags WHERE reporte_id = $1 AND added_by = $2 ORDER BY tag_id`,
-			reporteID, auth.User.Id)
+			reporteID, me.Id)
 		if err != nil {
 			t.Fatalf("leyendo tags: %v", err)
 		}

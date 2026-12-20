@@ -22,6 +22,7 @@ type store interface {
 	CreateDependenciaTx(ctx context.Context, arg CreateDependenciaTxParams) (sqlc.Dependencia, error)
 	UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error)
 	DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UUID) error
+	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error)
 }
 
 type Service struct {
@@ -31,8 +32,6 @@ type Service struct {
 func NewService(store store) *Service {
 	return &Service{store: store}
 }
-
-const nombreDependenciaAdmin = "admin"
 
 // ListarDependencias devuelve las dependencias. Por defecto solo las activas.
 func (s *Service) ListarDependencias(ctx context.Context, incluirInactivas bool) ([]Dependencia, error) {
@@ -114,8 +113,16 @@ func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, 
 }
 
 // BorrarDependencia borra una dependencia. No se puede borrar si tiene
-// reportes asignados (la FK lo impide).
+// reportes asignados ni usuarios ligados.
 func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id int) error {
+	usuarios, err := s.store.CountUsuariosByDependenciaId(ctx, &id)
+	if err != nil {
+		return err
+	}
+	if usuarios > 0 {
+		return ErrDependenciaTieneUsuarios
+	}
+
 	if err := s.store.DeleteDependenciaTx(ctx, id, actorID); err != nil {
 		if db.IsNotFound(err) {
 			return ErrDependenciaNotFound

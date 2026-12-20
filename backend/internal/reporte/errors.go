@@ -26,6 +26,7 @@ var (
 	ErrReporteYaConfirmado      = errors.New("el usuario ya confirmo este reporte")
 	ErrAsignarDependenciaNoPermitido = errors.New("rol no puede asignar dependencia al reporte")
 	ErrDependenciaConflicto          = errors.New("dependencia actual no coincide")
+	ErrDependenciaSinPermiso         = errors.New("el usuario no pertenece a la dependencia del reporte")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -49,4 +50,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrDependenciaInactiva, Status: http.StatusBadRequest, Message: "la dependencia indicada no está activa"},
 	{Err: ErrAsignarDependenciaNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede asignar una dependencia al reporte"},
 	{Err: ErrDependenciaConflicto, Status: http.StatusConflict, Message: "la dependencia actual del reporte no coincide con la esperada"},
+	{Err: ErrDependenciaSinPermiso, Status: http.StatusForbidden, Message: "el usuario no pertenece a la dependencia del reporte"},
 }

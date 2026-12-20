@@ -18,7 +18,3 @@ properties:
     type: boolean
     description: Si la dependencia está activa y admite asignaciones.
     example: true
-  created_at:
-    type: string
-    format: date-time
-    description: Fecha de registro de la dependencia.

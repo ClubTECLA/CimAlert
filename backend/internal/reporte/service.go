@@ -35,7 +35,7 @@ type store interface {
 	CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxParams) (sqlc.Reporte, error)
 	CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
-	EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error
+	EliminarReporte(ctx context.Context, rol string, id, actorID uuid.UUID) error
 
 	// Dependencia asignada al reporte. El bool indica si hubo cambio real.
 	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error)
@@ -355,7 +355,10 @@ func (s *Service) CambiarEstado(ctx context.Context, rol string, userID, id uuid
 	}
 
 	_, err := s.store.CambiarEstadoReporte(ctx, CambiarEstadoTxParams{
-		ID: id, Estado: estado, ActorID: userID,
+		ID:      id,
+		Estado:  estado,
+		Rol:     rol,
+		ActorID: userID,
 	})
 
 	if db.IsNotFound(err) {
@@ -384,7 +387,10 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 	}
 
 	err := s.store.CambiarHistorico(ctx, CambiarHistoricoTxParams{
-		ID: id, EsHistorico: esHistorico, ActorID: userID,
+		ID:          id,
+		EsHistorico: esHistorico,
+		Rol:         rol,
+		ActorID:     userID,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound
@@ -415,6 +421,7 @@ func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id
 		ReporteID:             id,
 		DependenciaID:         dependenciaID,
 		DependenciaIDEsperada: dependenciaIDEsperada,
+		Rol:                   rol,
 		ActorID:               userID,
 	})
 	if db.IsNotFound(err) {
@@ -441,7 +448,7 @@ func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id
 // cuentan una vez; una lista vacía quita todos los del usuario. El router no
 // valida el body contra el contrato, así que el límite de
 // MaxTagsPorPeticion se aplica aquí.
-func (s *Service) ActualizarTags(ctx context.Context, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
+func (s *Service) ActualizarTags(ctx context.Context, rol string, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
 	unicos := make([]int, 0, len(tagIDs))
 	for _, t := range tagIDs {
 		// tags.id es integer (int4): un id fuera de rango no puede existir, y
@@ -458,7 +465,7 @@ func (s *Service) ActualizarTags(ctx context.Context, userID, id uuid.UUID, tagI
 	}
 
 	err := s.store.ActualizarTags(ctx, ActualizarTagsTxParams{
-		ReporteID: id, UserID: userID, TagIDs: unicos,
+		ReporteID: id, UserID: userID, Rol: rol, TagIDs: unicos,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound
@@ -494,7 +501,7 @@ func (s *Service) Eliminar(ctx context.Context, rol string, userID, id uuid.UUID
 		return err
 	}
 
-	err = s.store.EliminarReporte(ctx, id, userID)
+	err = s.store.EliminarReporte(ctx, rol, id, userID)
 	if db.IsNotFound(err) {
 		return ErrNotFound
 	}
