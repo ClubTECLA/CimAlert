@@ -1,6 +1,6 @@
 type: object
 description: Versión ligera de un reporte para pintar pines en el mapa.
-required: [id, incidente_id, titulo, estado_actual, avistamientos, es_oficial, latitude, longitude, created_at]
+required: [id, incidente_id, titulo, estado_actual, avistamientos, es_oficial, latitude, longitude, created_at, dependencia_id]
 properties:
   id:
     type: string
@@ -28,6 +28,7 @@ properties:
     description: Si lo creó una autoridad como reporte oficial.
   dependencia_id:
     type: integer
+    nullable: true
     description: ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
   latitude:
     type: number
