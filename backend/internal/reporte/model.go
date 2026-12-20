@@ -162,10 +162,11 @@ type ActualizarTagsTxParams struct {
 }
 
 // AsignarDependenciaTxParams es lo que necesita asignar (o desasignar) la
-// dependencia de un reporte: el reporte, la dependencia (nil para desasignar)
-// y quién lo hace, para el historial.
+// dependencia de un reporte: el reporte, la dependencia (nil para desasignar),
+// la dependencia esperada como precondición y quién lo hace, para el historial.
 type AsignarDependenciaTxParams struct {
-	ReporteID      uuid.UUID
-	DependenciaID  *int
-	ActorID        uuid.UUID
+	ReporteID              uuid.UUID
+	DependenciaID          *int
+	DependenciaIDEsperada  *int
+	ActorID                uuid.UUID
 }

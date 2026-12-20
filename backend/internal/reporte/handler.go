@@ -344,11 +344,13 @@ func (h *Handler) AsignarDependenciaReporte(ctx context.Context, request httpapi
 	rol, _ := middleware.RolFromContext(ctx)
 
 	var dependenciaId *int
+	var dependenciaIdEsperada *int
 	if request.Body != nil {
 		dependenciaId = request.Body.DependenciaId
+		dependenciaIdEsperada = request.Body.DependenciaIdEsperada
 	}
 
-	r, err := h.svc.AsignarDependencia(ctx, rol, userID, request.ReporteId, dependenciaId)
+	r, err := h.svc.AsignarDependencia(ctx, rol, userID, request.ReporteId, dependenciaId, dependenciaIdEsperada)
 	if err != nil {
 		return nil, err
 	}

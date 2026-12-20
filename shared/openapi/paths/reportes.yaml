@@ -188,6 +188,8 @@ dependenciaReporte:
       Asigna una dependencia específica al reporte (proteccion civil, gobierno,
       cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de
       ciudadano. Enviar dependencia_id nulo desasigna la dependencia actual.
+      Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir
+      un cambio concurrente (409 si no coincide).
     tags: [Reportes]
     security:
     - bearerAuth: []
@@ -226,6 +228,12 @@ dependenciaReporte:
               $ref: '#/components/schemas/ErrorResponse'
       '404':
         description: Reporte o dependencia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: La dependencia actual no coincide con dependencia_id_esperada
         content:
           application/json:
             schema:

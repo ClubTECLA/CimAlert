@@ -1570,7 +1570,7 @@ func TestDependenciasCatalogo(t *testing.T) {
 		"dependencia_id": creada.Id,
 	})
 	admin.expect(http.StatusBadRequest, http.MethodPatch,
-		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id})
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil})
 
 	// Un body vacío no debe interpretarse como desasignación.
 	admin.expect(http.StatusBadRequest, http.MethodPatch,
@@ -1578,14 +1578,22 @@ func TestDependenciasCatalogo(t *testing.T) {
 
 	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": true})
 	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
-		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id}))
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil}))
 	if asignado.DependenciaId == nil || *asignado.DependenciaId != creada.Id {
 		t.Fatalf("asignar dependencia = %+v, quería dependencia_id=%d", asignado.DependenciaId, creada.Id)
 	}
 
+	// Precondición incorrecta: conflicto y no sobrescribe.
+	admin.expect(http.StatusConflict, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": 99999})
+	sinCambios := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporte.Id.String(), nil))
+	if sinCambios.DependenciaId == nil || *sinCambios.DependenciaId != creada.Id {
+		t.Fatalf("conflicto sobrescribió dependencia = %+v, quería %d", sinCambios.DependenciaId, creada.Id)
+	}
+
 	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
 	admin.expect(http.StatusOK, http.MethodPatch,
-		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil})
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": creada.Id})
 
 	// Borrar dos veces: la segunda debe ser 404 y no dejar historial nuevo.
 	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)

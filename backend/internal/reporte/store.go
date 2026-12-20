@@ -252,6 +252,9 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		if err != nil {
 			return err // pgx.ErrNoRows
 		}
+		if !igualIntPtr(reporte.DependenciaID, arg.DependenciaIDEsperada) {
+			return ErrDependenciaConflicto
+		}
 		if !igualIntPtr(reporte.DependenciaID, arg.DependenciaID) {
 			if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
 				return err

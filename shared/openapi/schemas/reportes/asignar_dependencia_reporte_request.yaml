@@ -1,9 +1,14 @@
 description: Datos para asignar (o desasignar) la dependencia de un reporte.
 type: object
-required: [dependencia_id]
+required: [dependencia_id, dependencia_id_esperada]
 properties:
   dependencia_id:
     type: integer
     description: ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
     example: 1
+    nullable: true
+  dependencia_id_esperada:
+    type: integer
+    description: Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
+    example: null
     nullable: true

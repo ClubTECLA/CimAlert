@@ -107,7 +107,7 @@ export interface paths {
         head?: never;
         /**
          * Asignar la dependencia de un reporte
-         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Enviar dependencia_id nulo desasigna la dependencia actual.
+         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
          */
         patch: operations["asignarDependenciaReporte"];
         trace?: never;
@@ -1217,6 +1217,11 @@ export interface components {
              * @example 1
              */
             dependencia_id: number | null;
+            /**
+             * @description Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
+             * @example null
+             */
+            dependencia_id_esperada: number | null;
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {
@@ -2396,6 +2401,15 @@ export interface operations {
             };
             /** @description Reporte o dependencia no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La dependencia actual no coincide con dependencia_id_esperada */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

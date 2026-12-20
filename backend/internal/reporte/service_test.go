@@ -917,12 +917,34 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 	publicador.reset()
 
 	// Asignar el mismo valor (nil -> nil) no debe publicar evento.
-	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil)
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, nil)
 	if err != nil {
 		t.Fatalf("AsignarDependencia() error = %v", err)
 	}
 	if publicador.publicado {
 		t.Fatal("AsignarDependencia() no debía publicar evento cuando no hubo cambio")
+	}
+
+	// Si la precondición no coincide, debe fallar con conflicto y no cambiar.
+	otro := 99
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, &otro)
+	if !errors.Is(err, ErrDependenciaConflicto) {
+		t.Fatalf("AsignarDependencia() error = %v, want %v", err, ErrDependenciaConflicto)
+	}
+
+	// Cambio válido cuando la precondición coincide.
+	depID := 1
+	store.dependencias[depID] = sqlc.Dependencia{ID: depID, Nombre: "CFE", EstaActiva: true}
+	publicador.reset()
+	res, err := svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, &depID, nil)
+	if err != nil {
+		t.Fatalf("AsignarDependencia() cambio válido error = %v", err)
+	}
+	if res.Reporte.DependenciaID == nil || *res.Reporte.DependenciaID != depID {
+		t.Fatalf("dependencia_id = %v, want %d", res.Reporte.DependenciaID, depID)
+	}
+	if !publicador.publicado {
+		t.Fatal("AsignarDependencia() debía publicar evento en cambio real")
 	}
 }
 
@@ -964,6 +986,9 @@ func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg Asig
 	r, ok := f.byID[arg.ReporteID]
 	if !ok {
 		return Detalle{}, false, pgx.ErrNoRows
+	}
+	if !igualIntPtr(r.DependenciaID, arg.DependenciaIDEsperada) {
+		return Detalle{}, false, ErrDependenciaConflicto
 	}
 	cambio := !igualIntPtr(r.DependenciaID, arg.DependenciaID)
 	r.DependenciaID = arg.DependenciaID

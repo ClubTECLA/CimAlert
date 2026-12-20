@@ -25,6 +25,7 @@ var (
 	ErrEliminarNoPermitido      = errors.New("usuario no puede eliminar el reporte")
 	ErrReporteYaConfirmado      = errors.New("el usuario ya confirmo este reporte")
 	ErrAsignarDependenciaNoPermitido = errors.New("rol no puede asignar dependencia al reporte")
+	ErrDependenciaConflicto          = errors.New("dependencia actual no coincide")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -47,4 +48,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrDependenciaNotFound, Status: http.StatusNotFound, Message: "dependencia no encontrada"},
 	{Err: ErrDependenciaInactiva, Status: http.StatusBadRequest, Message: "la dependencia indicada no está activa"},
 	{Err: ErrAsignarDependenciaNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede asignar una dependencia al reporte"},
+	{Err: ErrDependenciaConflicto, Status: http.StatusConflict, Message: "la dependencia actual del reporte no coincide con la esperada"},
 }
