@@ -1572,6 +1572,10 @@ func TestDependenciasCatalogo(t *testing.T) {
 	admin.expect(http.StatusBadRequest, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id})
 
+	// Un body vacío no debe interpretarse como desasignación.
+	admin.expect(http.StatusBadRequest, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{})
+
 	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": true})
 	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id}))

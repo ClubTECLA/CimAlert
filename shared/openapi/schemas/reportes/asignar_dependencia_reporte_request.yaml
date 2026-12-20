@@ -1,5 +1,6 @@
 description: Datos para asignar (o desasignar) la dependencia de un reporte.
 type: object
+required: [dependencia_id]
 properties:
   dependencia_id:
     type: integer

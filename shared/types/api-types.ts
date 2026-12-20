@@ -1216,7 +1216,7 @@ export interface components {
              * @description ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
              * @example 1
              */
-            dependencia_id?: number | null;
+            dependencia_id: number | null;
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {

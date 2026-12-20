@@ -37,3 +37,7 @@ INSERT INTO public.dependencias (nombre) VALUES
     ('Gobierno Municipal'),
     ('CFE'),
     ('Bomberos');
+
+-- Deja margen para evitar reusar IDs de dependencias personalizadas si esta
+-- migración se revierte y se vuelve a aplicar (el down borra la tabla/secuencia).
+SELECT setval('public.dependencias_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.dependencias), 0), 100000));
