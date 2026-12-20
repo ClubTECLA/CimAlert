@@ -935,16 +935,27 @@ func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id int) (sqlc.
 	return f.GetDependenciaById(context.Background(), id)
 }
 
-func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {
+func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error) {
 	f.lastAsignarDependenciaArg = arg
 	f.asignarDependenciaCalled = true
 	r, ok := f.byID[arg.ReporteID]
 	if !ok {
-		return sqlc.Reporte{}, pgx.ErrNoRows
+		return Detalle{}, false, pgx.ErrNoRows
 	}
+	cambio := !igualIntPtr(r.DependenciaID, arg.DependenciaID)
 	r.DependenciaID = arg.DependenciaID
 	f.byID[arg.ReporteID] = r
-	return r, nil
+	punto, _ := f.puntos[arg.ReporteID]
+	return Detalle{
+		Reporte:    r,
+		Titulo:     "t",
+		Latitude:   punto.Latitude,
+		Longitude:  punto.Longitude,
+		Comentarios: []Comentario{},
+		Multimedia:  []sqlc.Multimedia{},
+		Tags:        []TagConteo{},
+		Locations:   []sqlc.Location{},
+	}, cambio, nil
 }
 
 // fakeArchivos implementa Archivos en memoria: guarda las rutas que se

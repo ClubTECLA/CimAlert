@@ -240,36 +240,47 @@ func (s *Store) EliminarReporte(ctx context.Context, id, actorID uuid.UUID) erro
 // AsignarDependenciaReporte asigna (o desasigna, con dependenciaID nil) la
 // dependencia de un reporte y registra el cambio en el historial, en la misma
 // transacción. Si el reporte ya tiene esa dependencia, no escribe ni registra
-// historial (idempotente). Devuelve pgx.ErrNoRows si el reporte no existe.
-func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error) {
-	var reporte sqlc.Reporte
+// historial (idempotente). Devuelve el detalle completo leído en la misma
+// transacción para evitar un re-read post-commit que pueda fallar después de
+// persistir el cambio. Devuelve pgx.ErrNoRows si el reporte no existe.
+func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error) {
+	var detalle Detalle
+	cambio := false
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var err error
-		reporte, err = q.GetReporteForUpdate(ctx, arg.ReporteID)
+		reporte, err := q.GetReporteForUpdate(ctx, arg.ReporteID)
 		if err != nil {
 			return err // pgx.ErrNoRows
 		}
-		if igualIntPtr(reporte.DependenciaID, arg.DependenciaID) {
-			return nil
+		if !igualIntPtr(reporte.DependenciaID, arg.DependenciaID) {
+			if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
+				return err
+			}
+			if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
+				ID:            arg.ReporteID,
+				DependenciaID: arg.DependenciaID,
+			}); err != nil {
+				return err
+			}
+			if err := historial.Registrar(ctx, q, arg.ActorID, "reporte.asignar_dependencia", "reporte", arg.ReporteID.String(),
+				map[string]any{"dependencia_id": arg.DependenciaID}); err != nil {
+				return err
+			}
+			cambio = true
 		}
-		if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
+
+		d, err := obtenerDetalleTx(ctx, q, arg.ReporteID)
+		if err != nil {
 			return err
 		}
-		if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
-			ID:            arg.ReporteID,
-			DependenciaID: arg.DependenciaID,
-		}); err != nil {
-			return err
-		}
-		return historial.Registrar(ctx, q, arg.ActorID, "reporte.asignar_dependencia", "reporte", arg.ReporteID.String(),
-			map[string]any{"dependencia_id": arg.DependenciaID})
+		detalle = d
+		return nil
 	})
 	if err != nil {
-		return sqlc.Reporte{}, err
+		return Detalle{}, false, err
 	}
 
-	return reporte, nil
+	return detalle, cambio, nil
 }
 
 func igualIntPtr(a, b *int) bool {
@@ -277,4 +288,59 @@ func igualIntPtr(a, b *int) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// obtenerDetalleTx arma el detalle del reporte dentro de una transacción.
+func obtenerDetalleTx(ctx context.Context, q *sqlc.Queries, id uuid.UUID) (Detalle, error) {
+	row, err := q.GetReporteById(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	punto, err := q.GetPuntoOrigenByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	rows, err := q.ListComentariosByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	comentarios := make([]Comentario, 0, len(rows))
+	for _, c := range rows {
+		comentarios = append(comentarios, Comentario{
+			ID: c.ID, ReporteID: c.ReporteID, UserID: c.UserID, Comentario: c.Comentario,
+			CreatedAt: c.CreatedAt, Username: c.Username, RolName: c.RolName,
+		})
+	}
+	multimedia, err := q.ListMultimediaByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	if multimedia == nil {
+		multimedia = []sqlc.Multimedia{}
+	}
+	tagRows, err := q.ListTagsByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	tags := make([]TagConteo, 0, len(tagRows))
+	for _, t := range tagRows {
+		tags = append(tags, TagConteo{ID: t.ID, Nombre: t.Nombre, Count: t.Count})
+	}
+	locations, err := q.ListLocationsByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	if locations == nil {
+		locations = []sqlc.Location{}
+	}
+	return Detalle{
+		Reporte:     row.Reporte,
+		Titulo:      Titulo(row.IncidenteEtiqueta, row.Reporte.Direccion),
+		Latitude:    punto.Latitude,
+		Longitude:   punto.Longitude,
+		Comentarios: comentarios,
+		Multimedia:  multimedia,
+		Tags:        tags,
+		Locations:   locations,
+	}, nil
 }

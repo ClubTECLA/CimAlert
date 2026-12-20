@@ -37,8 +37,8 @@ type store interface {
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
 	EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error
 
-	// Dependencia asignada al reporte.
-	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (sqlc.Reporte, error)
+	// Dependencia asignada al reporte. El bool indica si hubo cambio real.
+	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error)
 }
 
 // Archivos es lo que este servicio necesita del servicio multimedia: borrar
@@ -411,7 +411,7 @@ func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id
 		return Detalle{}, ErrAsignarDependenciaNoPermitido
 	}
 
-	_, err := s.store.AsignarDependenciaReporte(ctx, AsignarDependenciaTxParams{
+	detalle, cambio, err := s.store.AsignarDependenciaReporte(ctx, AsignarDependenciaTxParams{
 		ReporteID:      id,
 		DependenciaID:  dependenciaID,
 		ActorID:        userID,
@@ -423,14 +423,16 @@ func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id
 		return Detalle{}, err
 	}
 
-	s.publicar(realtime.Evento{
-		Tipo:      realtime.EventoReporteActualizado,
-		ReporteID: id.String(),
-		UserID:    userID.String(),
-		Fecha:     realtime.AhoraMicro(),
-	})
+	if cambio {
+		s.publicar(realtime.Evento{
+			Tipo:      realtime.EventoReporteActualizado,
+			ReporteID: id.String(),
+			UserID:    userID.String(),
+			Fecha:     realtime.AhoraMicro(),
+		})
+	}
 
-	return s.Obtener(ctx, id)
+	return detalle, nil
 }
 
 // ActualizarTags reemplaza los tags que userID confirmó en el reporte por
