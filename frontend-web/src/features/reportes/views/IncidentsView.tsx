@@ -11,7 +11,7 @@ import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
-    exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
+    categoryIdsOf, exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
 import { masRecientes } from "@/features/resumen/resumen";
 import { exportarReportes } from "@/features/reportes/reportes.services";
@@ -58,7 +58,7 @@ export default function IncidentsView() {
         <Button variant="report" size="lg" icon={<LuPlus />} title="Nuevo" onClick={() => openPanel("Nuevo Incidente")} />;
 
     // Exporta lo que se ve en la lista. El filtro se traduce al pulsar, para que el periodo cuente desde ese momento.
-    const queryExportar = () => exportQuery(filters, [...categories.keys()]);
+    const queryExportar = () => exportQuery(filters, categoryIdsOf(categories.keys(), all));
     const exportar = async (formato: ApiFormatoExportacion) => {
         const query = queryExportar();
         // El botón ya está deshabilitado; sin esto, una petición sin filtro exportaría todo.

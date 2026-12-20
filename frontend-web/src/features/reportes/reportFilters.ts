@@ -99,6 +99,14 @@ export function filterReportes(reportes: ApiReporteResumen[], { hiddenCategories
 }
 
 /**
+ * Los ids de categoría que conoce la web: el catálogo y los de los reportes cargados. El catálogo puede ir atrasado
+ * (una categoría nueva llega con sus reportes), y una categoría que falte aquí quedaría fuera de la exportación.
+ */
+export function categoryIdsOf(known: Iterable<number>, reportes: Pick<ApiReporteResumen, "incidente_id">[]): number[] {
+    return [...new Set([...known, ...reportes.map((reporte) => reporte.incidente_id)])];
+}
+
+/**
  * El filtro como parámetros de GET /reportes/exportar, para descargar lo mismo que se ve en la lista. null si el filtro
  * no deja ver nada (sin estados o con todas las categorías ocultas): en la API una lista vacía es "sin filtro" y
  * exportaría todo. El área dibujada no tiene equivalente en la API y no se aplica.
