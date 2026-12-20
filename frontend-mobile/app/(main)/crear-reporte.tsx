@@ -128,7 +128,8 @@ export default function CrearReporte() {
 
   // Mientras se envía el reporte o se sube su foto no se puede salir: si no, la foto queda sin resultado
   // a la vista. Al terminar ambas operaciones, la salida vuelve a estar disponible.
-  const ocupado = isSubmitting || subiendoFoto;
+  //Mientras se envian las etiquetas tampoco se sale, si fallan el aviso y el reintento siguen aqui
+  const ocupado = isSubmitting || subiendoFoto || enviandoEtiquetas;
   useEffect(() => {
     if (!ocupado) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
