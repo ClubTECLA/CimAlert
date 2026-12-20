@@ -903,6 +903,29 @@ func TestReporteService_ActualizarTags_NoEncontrado(t *testing.T) {
 	}
 }
 
+func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
+	store := newFakeReporteStore()
+	publicador := &fakePublicador{}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
+
+	creado, err := svc.Crear(context.Background(), Nuevo{
+		UserID: uuid.New(), Rol: "admin", IncidenteID: 42, Latitude: 32.5, Longitude: -117,
+	})
+	if err != nil {
+		t.Fatalf("Crear() error = %v", err)
+	}
+	publicador.reset()
+
+	// Asignar el mismo valor (nil -> nil) no debe publicar evento.
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil)
+	if err != nil {
+		t.Fatalf("AsignarDependencia() error = %v", err)
+	}
+	if publicador.publicado {
+		t.Fatal("AsignarDependencia() no debía publicar evento cuando no hubo cambio")
+	}
+}
+
 // EliminarReporte imita el DELETE con su cascada: el reporte y su
 // multimedia dejan de existir.
 func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) error {
