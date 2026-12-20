@@ -8,11 +8,11 @@ describe('pasosDeSeguimiento', () => {
   it('un reporte pendiente se muestra como recibido', () => {
     const pasos = paso('Pendiente');
     expect(pasos.map((p) => p.estado)).toEqual(['completado', 'activo', 'pendiente']);
-    expect(pasos[1].titulo).toBe('recibido');
+    expect(pasos[1].titulo).toBe('Recibido');
   });
 
   it('probable y verificado están en revisión', () => {
-    expect(paso('Probable')[1].titulo).toBe('recibido');
+    expect(paso('Probable')[1].titulo).toBe('Recibido');
     expect(paso('Verificado')[1].titulo).toBe('Asignado');
   });
 
