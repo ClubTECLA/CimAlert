@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
+//import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { reportesApi } from '@/features/reportes/api';
-import { asegurarCanalAlertas, CANAL_ALERTAS } from '@/lib/notificaciones';
+import { asegurarCanalAlertas, CANAL_ALERTAS, mostrarNotificacion } from '@/lib/notificaciones';
 import { registrarAlerta, type RegistroAlertas } from '@/lib/limiteAlertas';
 import { obtenerPosicionActual } from '@/lib/ubicacion';
 
@@ -49,6 +49,14 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (!registro) return;
   await AsyncStorage.setItem(CLAVE_REGISTRO, JSON.stringify(registro)).catch(() => {});
 
+  
+  await mostrarNotificacion(
+    '⚠️ Estás entrando a una zona de peligro',
+    `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
+    // El centro de la región es el del reporte: con esto el mapa puede volar a él al tocarla.
+    { tipo: 'zona', reporteId: id, titulo, lat: data.region.latitude, lng: data.region.longitude },
+  );
+  /*
   await Notifications.scheduleNotificationAsync({
     content: {
       title: '⚠️ Estás entrando a una zona de peligro',
@@ -56,8 +64,8 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
     },
     trigger: { channelId: CANAL_ALERTAS },
   });
+  */
 });
-
 // Cada REFRESCO_M recorridos llega una posición nueva y se vuelven a tomar los incidentes de alrededor.
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENTO, async ({ data, error }) => {
   const ultima = data?.locations?.at(-1);
@@ -67,6 +75,11 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENT
   );
 });
 
+
+
+
+
+/*
 // Sin esto, una alerta que llega con la app abierta no se muestra.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -76,7 +89,7 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
-
+*/
 /** Pide la ubicación "todo el tiempo" (requiere tener ya la de primer plano). Devuelve si quedó concedida.
  *
  * En Android 11+ abre la página de ajustes de la app: la pantalla que lo llama debe explicar antes por qué. */
