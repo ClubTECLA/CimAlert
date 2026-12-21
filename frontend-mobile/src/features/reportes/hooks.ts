@@ -7,6 +7,7 @@ import { reportesApi } from './api';
 import { categoriasORespaldo, type CategoriaUI } from '../categorias/categorias';
 import { detalleApiKey } from './claves';
 import { crearConFoto } from './foto/crearConFoto';
+import { guardarEtiquetas } from './crear/guardarEtiquetas';
 import type { CrearReporteRequest } from '@/types/api';
 import type { TagCatalogo } from './mappers';
 import type { EstadoCatalogo } from './crear/categorias';
@@ -86,13 +87,22 @@ export function useComentar() {
   });
 }
 
-//Envia las etiquetas que confirmo el usuario e invalida el detalle para que se vean al abrir el reporte
+//Envia las etiquetas que confirmo el usuario (sin las que ya no existan) e invalida el detalle para que se vean al abrir el reporte
 export function useActualizarTags() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ reporteId, tagIds }: { reporteId: string; tagIds: number[] }) =>
-      reportesApi.actualizarTags(reporteId, tagIds),
-    onSuccess: async (_data, { reporteId }) => {
+    mutationFn: (datos: { reporteId: string; categoria: string; tagIds: number[] }) =>
+      guardarEtiquetas(datos, {
+        actualizarTags: reportesApi.actualizarTags,
+        //Directo y no con fetchQuery: sin red React Query pausa la consulta y la pantalla quedaria bloqueada esperandola
+        pedirCatalogo: async () => {
+          const catalogo = await reportesApi.incidentes();
+          queryClient.setQueryData(['incidentes'], catalogo);
+          return catalogo;
+        },
+      }),
+    onSuccess: async ({ reporte }, { reporteId }) => {
+      if (!reporte) return;
       await queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
       //El detalle que ve la pantalla usa su propia clave: sin esto seguiria mostrando las etiquetas viejas
       await queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(reporteId) });

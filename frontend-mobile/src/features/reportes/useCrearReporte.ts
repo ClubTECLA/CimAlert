@@ -3,7 +3,7 @@ import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
 import { alternarEtiqueta, cambiarCategoria, etiquetasVigentes, tituloReporte } from './crear/categorias';
-import { errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
+import { avisoDeDescartadas, errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
@@ -39,6 +39,8 @@ interface BorradorComentario {
 
 //Etiquetas marcadas al enviar, pendientes de guardarse en el reporte ya creado
 interface BorradorEtiquetas {
+  //Categoria a la que pertenecen, para buscarlas en el catalogo
+  categoria: CategoriaReporte;
   tagIds: number[];
   idSesion: number;
 }
@@ -203,9 +205,11 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
 
     try {
-      const actualizado = await actualizarTags.mutateAsync({ reporteId, tagIds: borrador.tagIds });
+      const { categoria, tagIds } = borrador;
+      const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({ reporteId, categoria, tagIds });
       borradorEtiquetas.current = null;
-      setErrorEtiquetas(null);
+      setErrorEtiquetas(descartadas > 0 ? avisoDeDescartadas(actualizado !== null) : null);
+      if (!actualizado) return;
       //La respuesta trae los nombres de las etiquetas: asi la pantalla de exito las muestra
       setCreado((prev) => (prev && prev.id === reporteId ? { ...prev, tags: actualizado.tags } : prev));
     } catch (err) {
@@ -349,7 +353,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     const categorias = form.categorias;
     //Se filtra otra vez al enviar por si el catalogo cambio justo antes; si no queda ninguna no se llama al backend
     const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
-    borradorEtiquetas.current = tagIds.length > 0 ? { tagIds, idSesion: idSesionActual() } : null;
+    borradorEtiquetas.current = tagIds.length > 0 ? { categoria: categorias[0], tagIds, idSesion: idSesionActual() } : null;
     setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {

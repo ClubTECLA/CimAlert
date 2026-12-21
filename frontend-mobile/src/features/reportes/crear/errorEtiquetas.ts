@@ -12,11 +12,21 @@ export function errorDeEtiquetas(error: unknown): ErrorEtiquetas {
     return { mensaje: 'Tu reporte se envió, pero sin conexión no se guardaron sus etiquetas.', reintentable: true };
   }
   if (error instanceof ApiError && error.status === 400) {
-    //Un administrador cambio el catalogo mientras se llenaba el formulario: reintentar fallaria igual
-    return { mensaje: 'Tu reporte se envió, pero algunas etiquetas ya no están disponibles.', reintentable: false };
+    //Ya se intento quitar las que no existen (guardarEtiquetas) y aun asi se rechazo: reintentar fallaria igual
+    return { mensaje: 'Tu reporte se envió, pero no se guardaron sus etiquetas porque algunas ya no están disponibles.', reintentable: false };
   }
   if (error instanceof ApiError && error.status === 401) {
     return { mensaje: 'Tu reporte se envió, pero tu sesión expiró y no se guardaron sus etiquetas.', reintentable: false };
   }
   return { mensaje: 'Tu reporte se envió, pero no se pudieron guardar sus etiquetas.', reintentable: true };
+}
+
+//Aviso cuando un administrador borro etiquetas marcadas: dice si se guardaron las demas o si no quedo ninguna
+export function avisoDeDescartadas(quedanEtiquetas: boolean): ErrorEtiquetas {
+  return {
+    mensaje: quedanEtiquetas
+      ? 'Tu reporte se envió, pero algunas etiquetas ya no están disponibles y se quitaron.'
+      : 'Tu reporte se envió, pero las etiquetas que marcaste ya no están disponibles.',
+    reintentable: false,
+  };
 }

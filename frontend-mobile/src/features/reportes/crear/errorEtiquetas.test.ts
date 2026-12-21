@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorRed } from '@/lib/http';
-import { errorDeEtiquetas } from './errorEtiquetas';
+import { avisoDeDescartadas, errorDeEtiquetas } from './errorEtiquetas';
 
 describe('errorDeEtiquetas', () => {
   it('sin conexion se puede reintentar', () => {
@@ -23,5 +23,14 @@ describe('errorDeEtiquetas', () => {
 
   it('nunca muestra el texto tecnico del servidor', () => {
     expect(errorDeEtiquetas(new ApiError(500, 'pq: deadlock detected')).mensaje).not.toContain('deadlock');
+  });
+});
+
+describe('avisoDeDescartadas', () => {
+  it('distingue si se guardaron las demas o no quedo ninguna, y no ofrece reintentar', () => {
+    expect(avisoDeDescartadas(true).mensaje).toContain('algunas etiquetas');
+    expect(avisoDeDescartadas(false).mensaje).toContain('las etiquetas que marcaste');
+    expect(avisoDeDescartadas(true).reintentable).toBe(false);
+    expect(avisoDeDescartadas(false).reintentable).toBe(false);
   });
 });
