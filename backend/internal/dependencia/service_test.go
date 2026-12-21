@@ -140,6 +140,9 @@ func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id uuid.UU
 	if f.usuariosLigados[id] > 0 {
 		return ErrDependenciaTieneUsuarios
 	}
+	if f.reportesPorDep[id] > 0 {
+		return ErrDependenciaTieneReportes
+	}
 	if _, ok := f.dependencias[id]; !ok {
 		return pgx.ErrNoRows
 	}
@@ -288,6 +291,34 @@ func TestBorrarDependencia(t *testing.T) {
 	require.NoError(t, err)
 	err = svc4.BorrarDependencia(context.Background(), actorID, d4.ID)
 	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
+}
+
+func TestBorrarDependenciaConReportesAsignados(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
+	require.NoError(t, err)
+
+	// La dependencia tiene reportes asignados pero no usuarios ligados.
+	store.reportesPorDep[d.ID] = 3
+
+	// No se puede borrar porque tiene reportes asignados.
+	err = svc.BorrarDependencia(context.Background(), actorID, d.ID)
+	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
+
+	// La dependencia sigue existiendo.
+	_, err = svc.ObtenerDependencia(context.Background(), d.ID)
+	require.NoError(t, err)
+
+	// Quitar reportes: ahora sí se puede borrar.
+	store.reportesPorDep[d.ID] = 0
+	err = svc.BorrarDependencia(context.Background(), actorID, d.ID)
+	require.NoError(t, err)
+
+	_, err = svc.ObtenerDependencia(context.Background(), d.ID)
+	require.ErrorIs(t, err, ErrDependenciaNotFound)
 }
 
 func TestAsignarDependenciaUsuarioUltimoGerenteConReportes(t *testing.T) {
