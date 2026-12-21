@@ -34,16 +34,17 @@ WHERE
     id = $1;
 
 -- name: GetUserByIDForUpdate :one
--- Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
--- evitar carreras entre dos peticiones que modifiquen la misma dependencia
--- de usuario al mismo tiempo.
+-- Bloquea la fila del usuario durante la transacción para evitar carreras
+-- entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+-- tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+-- creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
 SELECT
     *
 FROM
     users
 WHERE
     id = $1
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- name: GetUserWithRolByID :one
 SELECT

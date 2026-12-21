@@ -97,9 +97,6 @@ LIMIT sqlc.arg(limite)::int;
 -- name: GetEstadoReporteForUpdate :one
 SELECT estado_actual FROM reporte WHERE id = $1 FOR UPDATE;
 
--- name: GetHistoricoReporteForUpdate :one
-SELECT es_historico FROM reporte WHERE id = $1 FOR UPDATE;
-
 -- name: UpdateHistoricoReporte :exec
 UPDATE reporte
 SET es_historico = $2,
@@ -204,14 +201,16 @@ SET dependencia_id = sqlc.narg(dependencia_id),
 WHERE id = $1
 RETURNING *;
 
--- name: DesasignarReportesPorDependencia :exec
+-- name: DesasignarReportesAbiertosPorDependencia :exec
 -- Cuando el último usuario que puede gestionar una dependencia deja de serlo
--- (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
--- sin dependencia asignada para que no queden "atrapados" sin quien los
--- gestione.
+-- (p. ej. su rol pasa a ciudadano), los reportes abiertos de esa dependencia se
+-- quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+-- gestione. Los cerrados la conservan: es quién los atendió.
 UPDATE reporte
 SET dependencia_id = NULL, updated_at = now()
-WHERE dependencia_id = $1;
+WHERE dependencia_id = $1
+AND NOT es_historico
+AND estado_actual NOT IN ('Resuelto', 'Descartado');
 
 -- name: CountReportesByDependenciaId :one
 -- Cuenta los reportes de una dependencia. Se usa al degradar al último

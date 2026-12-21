@@ -202,7 +202,7 @@ type AsignarDependenciaUsuarioRequest struct {
 	// DependenciaId ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
 	//
 	// Example: 550e8400-e29b-41d4-a716-446655440000
-	DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 }
 
 // AuthResponse Sesión abierta: token de acceso y datos de la cuenta.
@@ -6192,6 +6192,20 @@ func (response DesmarcarReporteHistorico404JSONResponse) VisitDesmarcarReporteHi
 	return err
 }
 
+type DesmarcarReporteHistorico409JSONResponse ErrorResponse
+
+func (response DesmarcarReporteHistorico409JSONResponse) VisitDesmarcarReporteHistoricoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DesmarcarReporteHistorico500JSONResponse ErrorResponse
 
 func (response DesmarcarReporteHistorico500JSONResponse) VisitDesmarcarReporteHistoricoResponse(w http.ResponseWriter) error {
@@ -8043,6 +8057,20 @@ func (response DesasignarDependenciaUsuario404JSONResponse) VisitDesasignarDepen
 	return err
 }
 
+type DesasignarDependenciaUsuario409JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario409JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DesasignarDependenciaUsuario500JSONResponse ErrorResponse
 
 func (response DesasignarDependenciaUsuario500JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
@@ -8132,6 +8160,20 @@ func (response AsignarDependenciaUsuario404JSONResponse) VisitAsignarDependencia
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario409JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario409JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

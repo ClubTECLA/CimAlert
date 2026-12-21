@@ -248,7 +248,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar la marca de histórico
-         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
+         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. Si el reporte sigue abierto y su dependencia no tiene gerentes activos, responde 409.
          */
         delete: operations["desmarcarReporteHistorico"];
         options?: never;
@@ -803,13 +803,13 @@ export interface paths {
         get?: never;
         /**
          * Asignar una dependencia a un usuario
-         * @description Asigna una dependencia a un usuario. Solo los administradores pueden hacerlo. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente). Enviar dependencia_id nulo para quitarle la dependencia. La dependencia destino debe existir y estar activa.
+         * @description Asigna una dependencia a un usuario. Solo los administradores pueden hacerlo. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente). Enviar dependencia_id nulo para quitarle la dependencia. La dependencia destino debe existir y estar activa. No se puede quitar al último gerente activo de una dependencia con reportes abiertos.
          */
         put: operations["asignarDependenciaUsuario"];
         post?: never;
         /**
          * Quitar la dependencia de un usuario
-         * @description Quita la dependencia asignada a un usuario (la deja sin dependencia). Solo los administradores pueden hacerlo. Si el usuario ya no tiene dependencia asignada, no cambia nada (idempotente).
+         * @description Quita la dependencia asignada a un usuario (la deja sin dependencia). Solo los administradores pueden hacerlo. Si el usuario ya no tiene dependencia asignada, no cambia nada (idempotente). No se puede quitar al último gerente activo de una dependencia con reportes abiertos.
          */
         delete: operations["desasignarDependenciaUsuario"];
         options?: never;
@@ -1811,7 +1811,7 @@ export interface components {
              * @description ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
              * @example 550e8400-e29b-41d4-a716-446655440000
              */
-            dependencia_id?: string | null;
+            dependencia_id: string | null;
         };
         /**
          * @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice.
@@ -3056,6 +3056,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description Error interno del servidor */
             500: {
                 headers: {
@@ -4284,7 +4293,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description La operación dejaría al sistema sin administradores */
+            /** @description La operación dejaría al sistema sin administradores, o sin gerentes activos a una dependencia con reportes abiertos */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5261,6 +5270,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description Es el último gerente activo de una dependencia con reportes abiertos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description Error interno del servidor */
             500: {
                 headers: {
@@ -5313,6 +5331,15 @@ export interface operations {
             };
             /** @description Usuario no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Es el último gerente activo de una dependencia con reportes abiertos */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

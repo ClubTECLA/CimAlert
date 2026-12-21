@@ -150,8 +150,9 @@ func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID u
 // AsignarDependenciaUsuarioTx asigna una dependencia a un usuario (o la
 // desasigna, con dependenciaID nil) dentro de una transacción. Verifica que
 // el usuario exista y que la dependencia, si se asigna, exista y esté activa.
-// Registra el cambio en el historial. Idempotente: si el usuario ya tiene
-// esa dependencia, no escribe ni registra historial.
+// No deja sin gerentes activos a la dependencia anterior si tiene reportes
+// abiertos. Registra el cambio en el historial. Idempotente: si el usuario ya
+// tiene esa dependencia, no escribe ni registra historial.
 func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error) {
 	var usuario sqlc.User
 
@@ -263,6 +264,10 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			}
 		}
 
+		if err := ValidarQuedanGerentes(ctx, q, u); err != nil {
+			return err
+		}
+
 		// Asignar (o desasignar, con nil).
 		u, err = q.AsignarDependenciaUsuario(ctx, sqlc.AsignarDependenciaUsuarioParams{
 			DependenciaID: arg.DependenciaID,
@@ -285,7 +290,8 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 }
 
 // DesasignarDependenciaUsuarioTx quita la dependencia de un usuario dentro de
-// una transacción. Verifica que el usuario exista. Idempotente: si el usuario
+// una transacción. Verifica que el usuario exista y que no deje sin gerentes
+// activos a una dependencia con reportes abiertos. Idempotente: si el usuario
 // ya no tiene dependencia, no escribe ni registra historial.
 func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error) {
 	var usuario sqlc.User
@@ -384,6 +390,34 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	}
 
 	return usuario, nil
+}
+
+// ValidarQuedanGerentes devuelve ErrDependenciaSinGerentes si el usuario es el
+// último gerente activo de su dependencia y esta tiene reportes abiertos: solo
+// un admin podría gestionarlos. Sin reportes abiertos sí se permite, porque
+// para desactivar o borrar una dependencia hay que quitarle todos los usuarios.
+// Se llama antes de quitarlo o de bajarlo a ciudadano, con la dependencia ya
+// bloqueada.
+func ValidarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) error {
+	suspendido := u.State.Valid && u.State.UserState == sqlc.UserStateSuspendido
+	if u.DependenciaID == nil || suspendido {
+		return nil // no se pierde un gerente que hoy pueda operar
+	}
+	n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+	if err != nil {
+		return err
+	}
+	if n > 1 {
+		return nil
+	}
+	abiertos, err := q.TieneReportesAbiertos(ctx, u.DependenciaID)
+	if err != nil {
+		return err
+	}
+	if abiertos {
+		return ErrDependenciaSinGerentes
+	}
+	return nil
 }
 
 // igualUUIDPtr compara dos punteros a UUID por valor.

@@ -247,18 +247,20 @@ func (q *Queries) DeleteTagsUsuarioNotIn(ctx context.Context, arg DeleteTagsUsua
 	return items, nil
 }
 
-const desasignarReportesPorDependencia = `-- name: DesasignarReportesPorDependencia :exec
+const desasignarReportesAbiertosPorDependencia = `-- name: DesasignarReportesAbiertosPorDependencia :exec
 UPDATE reporte
 SET dependencia_id = NULL, updated_at = now()
 WHERE dependencia_id = $1
+AND NOT es_historico
+AND estado_actual NOT IN ('Resuelto', 'Descartado')
 `
 
 // Cuando el último usuario que puede gestionar una dependencia deja de serlo
-// (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
-// sin dependencia asignada para que no queden "atrapados" sin quien los
-// gestione.
-func (q *Queries) DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error {
-	_, err := q.db.Exec(ctx, desasignarReportesPorDependencia, dependenciaID)
+// (p. ej. su rol pasa a ciudadano), los reportes abiertos de esa dependencia se
+// quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+// gestione. Los cerrados la conservan: es quién los atendió.
+func (q *Queries) DesasignarReportesAbiertosPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, desasignarReportesAbiertosPorDependencia, dependenciaID)
 	return err
 }
 
@@ -334,17 +336,6 @@ func (q *Queries) GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (
 	var estado_actual Estado
 	err := row.Scan(&estado_actual)
 	return estado_actual, err
-}
-
-const getHistoricoReporteForUpdate = `-- name: GetHistoricoReporteForUpdate :one
-SELECT es_historico FROM reporte WHERE id = $1 FOR UPDATE
-`
-
-func (q *Queries) GetHistoricoReporteForUpdate(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, getHistoricoReporteForUpdate, id)
-	var es_historico bool
-	err := row.Scan(&es_historico)
-	return es_historico, err
 }
 
 const getIncidenteIdByReporteId = `-- name: GetIncidenteIdByReporteId :one
