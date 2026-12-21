@@ -396,12 +396,22 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 // último gerente activo de su dependencia y esta tiene reportes abiertos: solo
 // un admin podría gestionarlos. Sin reportes abiertos sí se permite, porque
 // para desactivar o borrar una dependencia hay que quitarle todos los usuarios.
-// Se llama antes de quitarlo o de bajarlo a ciudadano, con la dependencia ya
-// bloqueada.
+// Bloquea la fila de la dependencia (FOR UPDATE) antes de contar para evitar
+// la carrera con CreateReporte/AsignarDependenciaReporte (que también hacen
+// LockDependenciaById) y dejar un reporte huérfano sin gerente.
 func ValidarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) error {
 	suspendido := u.State.Valid && u.State.UserState == sqlc.UserStateSuspendido
 	if u.DependenciaID == nil || suspendido {
 		return nil // no se pierde un gerente que hoy pueda operar
+	}
+	// Bloquear la fila de la dependencia antes de contar gerentes y reportes,
+	// para serializar con asignaciones y creaciones de reportes concurrentes.
+	if _, err := q.LockDependenciaById(ctx, *u.DependenciaID); err != nil {
+		if !db.IsNotFound(err) {
+			return err
+		}
+		// La dependencia ya no existe: no hay gerentes ni reportes que proteger.
+		return nil
 	}
 	otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
 		DependenciaID: u.DependenciaID,
