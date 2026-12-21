@@ -45,6 +45,24 @@ func (q *Queries) AsignarDependenciaUsuario(ctx context.Context, arg AsignarDepe
 	return i, err
 }
 
+const countGerentesByDependenciaId = `-- name: CountGerentesByDependenciaId :one
+SELECT count(*)::int
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.dependencia_id = $1
+AND r.nombre <> 'ciudadano'
+`
+
+// Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
+// (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
+// dependencia sin gerentes al cambiar el rol de su último gerente.
+func (q *Queries) CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error) {
+	row := q.db.QueryRow(ctx, countGerentesByDependenciaId, dependenciaID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countUsuariosByDependenciaId = `-- name: CountUsuariosByDependenciaId :one
 SELECT count(*)::int
 FROM users

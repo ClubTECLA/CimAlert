@@ -26,6 +26,10 @@ type Querier interface {
 	// Cierra el token de reset; 0 filas si ya se usó, se canceló o expiró.
 	ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, error)
 	CountActiveUsersByRol(ctx context.Context, rolID int) (int, error)
+	// Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
+	// (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
+	// dependencia sin gerentes al cambiar el rol de su último gerente.
+	CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
