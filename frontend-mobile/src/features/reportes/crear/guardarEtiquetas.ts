@@ -27,7 +27,7 @@ interface Dependencias {
 //Guarda las etiquetas del reporte. El backend rechaza la lista completa (400) si un administrador borro alguna mientras
 //se llenaba el formulario: entonces se pide el catalogo actual, se quitan las que ya no existen y se envia el resto una vez mas
 export async function guardarEtiquetas(
-  { reporteId, categoria, tagIds }: { reporteId: string; categoria: string; tagIds: number[] },
+  { reporteId, incidenteId, categoria, tagIds }: { reporteId: string; incidenteId: number | null; categoria: string; tagIds: number[] },
   { actualizarTags, pedirCatalogo, sesionVigente }: Dependencias,
 ): Promise<ResultadoEtiquetas> {
   try {
@@ -35,7 +35,8 @@ export async function guardarEtiquetas(
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 400) throw err;
 
-    const incidente = (await pedirCatalogo()).find((i) => i.nombre === categoria);
+    //Por id: un administrador pudo renombrar la categoria en el mismo cambio en que borro la etiqueta
+    const incidente = (await pedirCatalogo()).find((i) => (incidenteId !== null ? i.id === incidenteId : i.nombre === categoria));
     const vigentes = etiquetasVigentes(tagIds, incidente?.tags ?? null);
     const descartadas = tagIds.length - vigentes.length;
     //El rechazo no fue por etiquetas borradas (o la categoria no viene en el catalogo): repetir fallaria igual

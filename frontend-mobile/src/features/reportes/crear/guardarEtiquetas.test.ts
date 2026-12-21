@@ -7,10 +7,10 @@ import { CatalogoCambio, guardarEtiquetas, SesionCambio } from './guardarEtiquet
 const reporte = { id: 'r1' } as Reporte;
 const catalogoCon = (...ids: number[]) =>
   [
-    { nombre: 'luz', tags: [{ id: 101, nombre: 'otra', peso: 1 }] },
-    { nombre: 'arbol', tags: ids.map((id) => ({ id, nombre: `t${id}`, peso: 1 })) },
+    { id: 1, nombre: 'luz', tags: [{ id: 101, nombre: 'otra', peso: 1 }] },
+    { id: 3, nombre: 'arbol', tags: ids.map((id) => ({ id, nombre: `t${id}`, peso: 1 })) },
   ] as IncidenteApi[];
-const pedido = { reporteId: 'r1', categoria: 'arbol', tagIds: [301, 302] };
+const pedido = { reporteId: 'r1', incidenteId: 3, categoria: 'arbol', tagIds: [301, 302] };
 const sesionVigente = () => true;
 const rechazo = new ApiError(400, 'algun tag no pertenece al tipo de incidente del reporte');
 
@@ -35,6 +35,20 @@ describe('guardarEtiquetas', () => {
     const pedirCatalogo = vi.fn().mockResolvedValue(catalogoCon());
     await expect(guardarEtiquetas(pedido, { actualizarTags, pedirCatalogo, sesionVigente })).resolves.toEqual({ reporte: null, descartadas: 2 });
     expect(actualizarTags).toHaveBeenCalledTimes(1);
+  });
+
+  it('si renombraron la categoria al borrar una, la encuentra por su id y guarda las demas', async () => {
+    const actualizarTags = vi.fn().mockRejectedValueOnce(rechazo).mockResolvedValue(reporte);
+    const renombrada = catalogoCon(302).map((i) => (i.id === 3 ? { ...i, nombre: 'arboles' } : i));
+    const pedirCatalogo = vi.fn().mockResolvedValue(renombrada);
+    await expect(guardarEtiquetas(pedido, { actualizarTags, pedirCatalogo, sesionVigente })).resolves.toEqual({ reporte, descartadas: 1 });
+    expect(actualizarTags.mock.calls).toEqual([['r1', [301, 302]], ['r1', [302]]]);
+  });
+
+  it('sin el id de la categoria la busca por su nombre', async () => {
+    const actualizarTags = vi.fn().mockRejectedValueOnce(rechazo).mockResolvedValue(reporte);
+    const pedirCatalogo = vi.fn().mockResolvedValue(catalogoCon(302));
+    await expect(guardarEtiquetas({ ...pedido, incidenteId: null }, { actualizarTags, pedirCatalogo, sesionVigente })).resolves.toEqual({ reporte, descartadas: 1 });
   });
 
   it('si todas siguen vigentes el 400 es por otra causa y no se repite', async () => {

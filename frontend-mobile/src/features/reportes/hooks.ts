@@ -93,6 +93,7 @@ export function useActualizarTags() {
   return useMutation({
     mutationFn: ({ sesionVigente, ...datos }: {
       reporteId: string;
+      incidenteId: number | null;
       categoria: string;
       tagIds: number[];
       sesionVigente: () => boolean;
@@ -174,16 +175,19 @@ export function useCategorias(): CategoriaUI[] {
 //Etiquetas del catalogo para una categoria, con el estado de la carga para no confundir "cargando" con "sin etiquetas"
 export function useEtiquetasDe(categoria: string | undefined): {
   etiquetas: TagCatalogo[];
+  //Id de la categoria en el catalogo, null mientras no carga o si no viene
+  incidenteId: number | null;
   estado: EstadoCatalogo;
   recargar: () => void;
 } {
   const catalogo = useCatalogo();
   const { data, refetch } = catalogo;
-  const etiquetas = useMemo(() => data?.find((i) => i.nombre === categoria)?.tags ?? [], [data, categoria]);
+  const incidente = useMemo(() => data?.find((i) => i.nombre === categoria), [data, categoria]);
+  const etiquetas = useMemo(() => incidente?.tags ?? [], [incidente]);
   //estadoDeQuery cubre el caso sin red: React Query pausa la consulta y sin esto se veria cargando para siempre
   const estadoQuery = estadoDeQuery(catalogo, () => false);
   let estado: EstadoCatalogo = estadoQuery === 'vacio' ? 'listo' : estadoQuery;
   //Al tocar reintentar la consulta sigue en error mientras recarga: se muestra cargando para que se note
   if (estado === 'error' && catalogo.fetchStatus === 'fetching') estado = 'cargando';
-  return { etiquetas, estado, recargar: () => void refetch() };
+  return { etiquetas, incidenteId: incidente?.id ?? null, estado, recargar: () => void refetch() };
 }

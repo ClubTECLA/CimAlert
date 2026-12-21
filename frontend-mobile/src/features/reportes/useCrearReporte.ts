@@ -40,7 +40,8 @@ interface BorradorComentario {
 
 //Etiquetas marcadas al enviar, pendientes de guardarse en el reporte ya creado
 interface BorradorEtiquetas {
-  //Categoria a la que pertenecen, para buscarlas en el catalogo
+  //Categoria a la que pertenecen, para buscarlas en el catalogo; el id no cambia si la renombran
+  incidenteId: number | null;
   categoria: CategoriaReporte;
   tagIds: number[];
   idSesion: number;
@@ -118,7 +119,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
 
   //Catalogo de la categoria elegida, null mientras no carga, para no quitar etiquetas por un catalogo incompleto
-  const { etiquetas: etiquetasDelCatalogo, estado: estadoCatalogo } = useEtiquetasDe(form.categorias[0]);
+  const { etiquetas: etiquetasDelCatalogo, incidenteId, estado: estadoCatalogo } = useEtiquetasDe(form.categorias[0]);
   const catalogoCargado = estadoCatalogo === 'listo' ? etiquetasDelCatalogo : null;
 
   //Si el catalogo se recarga y una etiqueta marcada ya no existe, se quita: su chip ya no se ve y no se podria desmarcar
@@ -206,9 +207,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
 
     try {
-      const { categoria, tagIds, idSesion } = borrador;
+      const { incidenteId: idCategoria, categoria, tagIds, idSesion } = borrador;
       const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({
         reporteId,
+        incidenteId: idCategoria,
         categoria,
         tagIds,
         sesionVigente: () => idSesionActual() === idSesion,
@@ -364,7 +366,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     const categorias = form.categorias;
     //Se filtra otra vez al enviar por si el catalogo cambio justo antes; si no queda ninguna no se llama al backend
     const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
-    borradorEtiquetas.current = tagIds.length > 0 ? { categoria: categorias[0], tagIds, idSesion: idSesionActual() } : null;
+    borradorEtiquetas.current = tagIds.length > 0 ? { incidenteId, categoria: categorias[0], tagIds, idSesion: idSesionActual() } : null;
     setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {
