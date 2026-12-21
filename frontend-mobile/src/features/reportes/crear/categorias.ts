@@ -1,5 +1,6 @@
 import type { CategoriaUI } from '@/features/categorias/categorias';
 import type { CategoriaReporte } from '@/types/api';
+import type { EstadoDatos } from '@/lib/estados';
 
 export const CATEGORIA_LABEL: Record<CategoriaReporte, string> = {
   socavon: 'Socavón',
@@ -39,32 +40,6 @@ export function categoriasDelPicker(catalogo: readonly CategoriaUI[]): Categoria
   return [...delFigma, ...activas.filter((c) => !delFigma.includes(c))];
 }
 
-// Etiquetas predefinidas de "Información adicional", por categoría (Figma 16/17: chips con un punto
-// del color de su categoría). La primera de cada lista es la "etiqueta de categoría": se agrega sola
-// al elegir la categoría. Lo demás es provisional hasta definir el catálogo con diseño y backend.
-// Cada etiqueta pertenece a una sola categoría (de ahí su color); se guarda tal cual en `Reporte.tags`.
-export const ETIQUETAS_POR_CATEGORIA: Partial<Record<CategoriaReporte, string[]>> = {
-  inundacion: ['inundación', 'tráfico', 'vehículo atrapado', 'casas afectadas'],
-  deslave: ['deslave', 'bloqueo', 'casas en riesgo'],
-  arbol: ['árbol caído', 'cables', 'poste caído'],
-  socavon: ['hundimiento', 'profundo', 'peligroso'],
-  luz: ['sin luz', 'apagón', 'cables expuestos'],
-  drenaje: ['drenaje tapado', 'desborde', 'mal olor'],
-};
-
-export interface EtiquetaDeCategoria {
-  id: string;
-  categoria: CategoriaReporte;
-}
-
-/** Devuelve las etiquetas con su categoría de origen, o una lista vacía si no hay etiquetas. */
-export const etiquetasDe = (categoria: CategoriaReporte): EtiquetaDeCategoria[] =>
-  (ETIQUETAS_POR_CATEGORIA[categoria] ?? []).map((id) => ({ id, categoria }));
-
-/** Etiqueta que se crea sola al elegir la categoría. */
-export const etiquetaPrincipal = (categoria: CategoriaReporte): string | undefined =>
-  ETIQUETAS_POR_CATEGORIA[categoria]?.[0];
-
 /**
  * Selección única: el backend solo admite una categoría por reporte. Tocar otra reemplaza a la
  * elegida; tocar la ya elegida la deselecciona (así se puede limpiar). Devuelve 0 o 1 elemento.
@@ -72,19 +47,53 @@ export const etiquetaPrincipal = (categoria: CategoriaReporte): string | undefin
 export const elegirCategoria = (actual: CategoriaReporte[], categoria: CategoriaReporte): CategoriaReporte[] =>
   actual.length === 1 && actual[0] === categoria ? [] : [categoria];
 
-/**
- * Aplica `elegirCategoria` al formulario y mantiene coherentes las etiquetas: salen las de la
- * categoría que se deja (o se quita) y entra la etiqueta principal de la nueva.
- */
+//Aplica elegirCategoria y vacia las etiquetas, ninguna se marca sola ni pasa de una categoria a otra
 export function cambiarCategoria(
-  form: { categorias: CategoriaReporte[]; tags: string[] },
+  form: { categorias: CategoriaReporte[]; tags: number[] },
   categoria: CategoriaReporte,
-): { categorias: CategoriaReporte[]; tags: string[] } {
-  const categorias = elegirCategoria(form.categorias, categoria);
-  const salientes = form.categorias.filter((c) => !categorias.includes(c)).flatMap(etiquetasDe).map((e) => e.id);
-  const tags = form.tags.filter((t) => !salientes.includes(t));
-  const principal = categorias.length > 0 ? etiquetaPrincipal(categorias[0]) : undefined;
-  return { categorias, tags: principal && !tags.includes(principal) ? [...tags, principal] : tags };
+): { categorias: CategoriaReporte[]; tags: number[] } {
+  return { categorias: elegirCategoria(form.categorias, categoria), tags: [] };
+}
+
+//Como va la carga del catalogo de etiquetas
+export type EstadoCatalogo = Exclude<EstadoDatos, 'vacio'>;
+
+//Texto cuando no hay etiquetas que mostrar: distingue sin categoria, catalogo cargando o con error, y categoria sin etiquetas
+export function mensajeSinEtiquetas(hayCategoria: boolean, estado: EstadoCatalogo): string {
+  if (!hayCategoria) return 'Elige qué está pasando para ver etiquetas sugeridas.';
+  if (estado === 'cargando') return 'Cargando etiquetas...';
+  if (estado === 'sin-conexion') return 'Sin conexión a internet. Las etiquetas aparecerán al volver la red.';
+  if (estado === 'error') return 'No se pudieron cargar las etiquetas. Toca para reintentar.';
+  return 'Esta categoría no tiene etiquetas sugeridas.';
+}
+
+//Maximo de etiquetas que acepta PUT /reportes/{id}/tags en una sola peticion
+export const MAX_ETIQUETAS = 20;
+
+//Marca o desmarca una etiqueta; con MAX_ETIQUETAS marcadas ya no agrega mas, pero siempre deja desmarcar
+export function alternarEtiqueta(marcadas: number[], tagId: number): number[] {
+  if (marcadas.includes(tagId)) return marcadas.filter((t) => t !== tagId);
+  return marcadas.length >= MAX_ETIQUETAS ? marcadas : [...marcadas, tagId];
+}
+
+//Deja solo las marcadas que siguen en el catalogo de la categoria, sin catalogo cargado (null) no quita ninguna
+export function etiquetasVigentes(marcadas: number[], catalogo: readonly { id: number }[] | null): number[] {
+  if (!catalogo) return marcadas;
+  const ids = new Set(catalogo.map((t) => t.id));
+  return marcadas.filter((id) => ids.has(id));
+}
+
+//Etiquetas que se ven con informacion adicional contraida
+export const ETIQUETAS_VISIBLES = 4;
+
+//Contraida muestra las primeras y las marcadas que queden fuera, con todas el catalogo completo
+export function etiquetasVisibles<T extends { id: number }>(
+  catalogo: readonly T[],
+  marcadas: readonly number[],
+  todas: boolean,
+): T[] {
+  if (todas) return [...catalogo];
+  return catalogo.filter((t, i) => i < ETIQUETAS_VISIBLES || marcadas.includes(t.id));
 }
 
 /**

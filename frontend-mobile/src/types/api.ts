@@ -51,7 +51,8 @@ export interface ComentarioConAutor extends Comentario {
 export interface CrearReporteRequest {
   titulo: string;
   categorias: CategoriaReporte[];
-  tags: string[];
+  //IDs de las etiquetas del catalogo (GET /incidentes) que marco el usuario
+  tags: number[];
   lat: number;
   lng: number;
   direccion?: string;
