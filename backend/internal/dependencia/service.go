@@ -24,8 +24,8 @@ type store interface {
 	UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error)
 	DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error
 	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
-	CountOtrosGerentesElegiblesByDependenciaId(ctx context.Context, arg sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error)
 	CountReportesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
+	CountOtrosGerentesElegiblesByDependenciaId(ctx context.Context, arg sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error)
 	GetRolNombreDeUsuario(ctx context.Context, userID uuid.UUID) (string, error)
 	AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error)
 	DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error)

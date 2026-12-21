@@ -124,6 +124,17 @@ func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID u
 			return ErrDependenciaTieneUsuarios
 		}
 
+		// Verificar que no tenga reportes asignados antes de borrar, para
+		// devolver un error de dominio claro en lugar de una violación de FK
+		// de base de datos (500 no mapeado).
+		nReportes, err := q.CountReportesByDependenciaId(ctx, &id)
+		if err != nil {
+			return err
+		}
+		if nReportes > 0 {
+			return ErrDependenciaTieneReportes
+		}
+
 		affected, err := q.DeleteDependencia(ctx, id)
 		if err != nil {
 			return err
