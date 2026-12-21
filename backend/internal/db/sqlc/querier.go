@@ -100,6 +100,10 @@ type Querier interface {
 	// no se va por cascade.
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
 	DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error)
+	// Cuando el último usuario que puede gestionar una dependencia deja de serlo
+	// (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
+	// sin dependencia asignada para que no queden "atrapados" sin quien los
+	// gestione.
 	DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)

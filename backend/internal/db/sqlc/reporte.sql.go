@@ -233,10 +233,14 @@ func (q *Queries) DeleteTagsUsuarioNotIn(ctx context.Context, arg DeleteTagsUsua
 
 const desasignarReportesPorDependencia = `-- name: DesasignarReportesPorDependencia :exec
 UPDATE reporte
-SET dependencia_id = NULL
+SET dependencia_id = NULL, updated_at = now()
 WHERE dependencia_id = $1
 `
 
+// Cuando el último usuario que puede gestionar una dependencia deja de serlo
+// (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
+// sin dependencia asignada para que no queden "atrapados" sin quien los
+// gestione.
 func (q *Queries) DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, desasignarReportesPorDependencia, dependenciaID)
 	return err

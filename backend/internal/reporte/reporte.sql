@@ -246,8 +246,3 @@ WHERE id = $1;
 SELECT dependencia_id
 FROM reporte
 WHERE id = $1;
-
--- name: DesasignarReportesPorDependencia :exec
-UPDATE reporte
-SET dependencia_id = NULL
-WHERE dependencia_id = $1;

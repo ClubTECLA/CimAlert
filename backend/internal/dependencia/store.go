@@ -130,23 +130,25 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			return err
 		}
 
-		// Un ciudadano no puede tener una dependencia asignada.
-		rolNombre, err := q.GetRolNombreDeUsuario(ctx, arg.UserID)
-		if err != nil {
-			return err
-		}
-		if strings.EqualFold(rolNombre, "ciudadano") {
-			return ErrUsuarioEsCiudadano
-		}
-
 		// Idempotencia: si ya tiene esa dependencia, no hacer nada.
 		if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 			usuario = u
 			return nil
 		}
 
-		// Si se asigna una dependencia, verificar que exista y esté activa.
+		// Si se asigna una dependencia, verificar que exista y esté activa,
+		// y que el usuario no sea ciudadano (un ciudadano no puede gestionar
+		// reportes, así que no puede tener una dependencia asignada).
 		if arg.DependenciaID != nil {
+			// Un ciudadano no puede tener una dependencia asignada.
+			rolNombre, err := q.GetRolNombreDeUsuario(ctx, arg.UserID)
+			if err != nil {
+				return err
+			}
+			if strings.EqualFold(rolNombre, "ciudadano") {
+				return ErrUsuarioEsCiudadano
+			}
+
 			d, err := q.GetDependenciaActivaById(ctx, *arg.DependenciaID)
 			if err != nil {
 				if db.IsNotFound(err) {
