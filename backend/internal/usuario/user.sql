@@ -33,6 +33,19 @@ FROM
 WHERE
     id = $1;
 
+-- name: GetUserByIDForUpdate :one
+-- Bloquea la fila del usuario durante la transacción para evitar carreras
+-- entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+-- tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+-- creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
+SELECT
+    *
+FROM
+    users
+WHERE
+    id = $1
+FOR NO KEY UPDATE;
+
 -- name: GetUserWithRolByID :one
 SELECT
     u.*,
@@ -259,6 +272,14 @@ WHERE id = $1 AND state IS DISTINCT FROM 'Suspendido';
 -- name: GetUserRolForUpdate :one
 SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR UPDATE;
+
+-- name: GetUserRolForNoKeyUpdate :one
+-- Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
+-- un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
+-- borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
+-- filas mientras se borra.
+SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: LockCambioRol :exec
 -- Serializa los cambios de rol: sin esto, dos admins que se degradan entre

@@ -5,6 +5,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,16 +22,93 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{Queries: sqlc.New(pool), pool: pool}
 }
 
-// CreateReporte inserts and returns a report, saving its initial location
-// and association with arg.UserID in the same transaction.
-// It returns a zero-value report and propagates errors from starting the
-// transaction, inserting any record, or committing the transaction.
-func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Reporte, error) {
-	var reporte sqlc.Reporte
+// validarDependenciaActiva comprueba, dentro de la transacción que va a
+// escribir, que la dependencia existe y sigue activa. El FOR UPDATE evita que
+// un administrador la desactive entre esta comprobación y el INSERT/UPDATE.
+func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaID *uuid.UUID) error {
+	if dependenciaID == nil {
+		return nil
+	}
+	d, err := q.LockDependenciaById(ctx, *dependenciaID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrDependenciaNotFound
+		}
+		return err
+	}
+	if !d.EstaActiva {
+		return ErrDependenciaInactiva
+	}
+	return nil
+}
+
+// puedeTocarReporteTx reporta si el usuario puede mutar el reporte dentro de
+// la transacción que escribe. admin bypasa todo; un gestor (PuedeGestionar)
+// toca reportes de su propia dependencia, o cualquier reporte sin
+// dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
+// cuando no está autorizado.
+//
+// El rol se lee de la base de datos dentro de la transacción, no se confía en
+// el rol que trae el JWT: entre que el middleware admitió la petición y esta
+// obtiene el bloqueo del reporte, un administrador pudo cambiar el rol del
+// usuario. Leer el rol vigente evita que una petición "en vuelo" se complete
+// con un rol ya revocado.
+func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
+	estado, err := q.GetAuthStateByUserId(ctx, userID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	rol := estado.RolName
+
+	if rol == "admin" {
+		return true, nil
+	}
+	if !PuedeGestionar(rol) {
+		return false, nil
+	}
+	if reporteDependenciaID == nil {
+		// Reporte sin dependencia: cualquier gestor puede tocarlo.
+		return true, nil
+	}
+	// Reporte con dependencia: el usuario debe tener la misma dependencia.
+	d, err := q.GetDependenciaIdByUserId(ctx, userID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if d == nil {
+		return false, nil
+	}
+	return *d == *reporteDependenciaID, nil
+}
+
+// CreateReporte inserta un reporte con su ubicación inicial y asociación al
+// usuario en la misma transacción. Devuelve el detalle completo leído dentro
+// de la transacción para evitar un re-read post-commit que pueda fallar después
+// de persistir el reporte (y su posible dependencia asignada).
+func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle, error) {
+	var detalle Detalle
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var err error
-		if reporte, err = q.CreateReporte(ctx, arg.Reporte); err != nil {
+		if err := validarDependenciaActiva(ctx, q, arg.Reporte.DependenciaID); err != nil {
+			return err
+		}
+		if arg.Reporte.DependenciaID != nil {
+			n, err := q.CountGerentesByDependenciaId(ctx, arg.Reporte.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return dependencia.ErrDependenciaSinGerentesActivos
+			}
+		}
+		reporte, err := q.CreateReporte(ctx, arg.Reporte)
+		if err != nil {
 			return err
 		}
 
@@ -50,27 +128,83 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Rep
 			return err
 		}
 
-		return historial.Registrar(ctx, q, arg.UserID, "reporte.crear", "reporte", reporte.ID.String(), nil)
+		if err := historial.Registrar(ctx, q, arg.UserID, "reporte.crear", "reporte", reporte.ID.String(), nil); err != nil {
+			return err
+		}
+
+		d, err := obtenerDetalleTx(ctx, q, reporte.ID)
+		if err != nil {
+			return err
+		}
+		detalle = d
+		return nil
 	})
 	if err != nil {
-		return sqlc.Reporte{}, err
+		return Detalle{}, err
 	}
 
-	return reporte, nil
+	return detalle, nil
 }
 
 // CambiarHistorico marca o desmarca el reporte como histórico y lo registra
-// en el historial, en la misma transacción. Si el reporte ya tenía ese valor
-// no cambia nada ni deja historial (idempotente).
+// en el historial, en la misma transacción. Chequea la autorización primero:
+// si el usuario no tiene permiso sobre la dependencia, devuelve 403 aunque el
+// valor solicitado ya sea el actual. Solo si está autorizado y no hay cambios
+// reales, no escribe en la base de datos ni crea historial (idempotente).
+// Desmarcarlo puede volver a abrir el reporte: devuelve ErrReabrirSinGerentes si
+// su dependencia ya no tiene gerentes activos.
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		anterior, err := q.GetHistoricoReporteForUpdate(ctx, arg.ID)
+		// Para reabrir, la dependencia se bloquea antes que el reporte, en el
+		// mismo orden que CambiarRolTx al soltar los reportes de una
+		// dependencia; al revés se esperarían entre sí.
+		var dependenciaBloqueada *uuid.UUID
+		if !arg.EsHistorico {
+			var err error
+			if dependenciaBloqueada, err = q.GetDependenciaIdByReporteId(ctx, arg.ID); err != nil {
+				return err
+			}
+			if dependenciaBloqueada != nil {
+				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
+					return err
+				}
+			}
+		}
+
+		reporte, err := q.GetReporteForUpdate(ctx, arg.ID)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
-		if anterior == arg.EsHistorico {
+
+		// Autorización por dependencia dentro de la misma transacción, antes
+		// de decidir si hay cambios reales.
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporte.DependenciaID)
+		if err != nil {
+			return err
+		}
+		if !puede {
+			return ErrDependenciaSinPermiso
+		}
+
+		if reporte.EsHistorico == arg.EsHistorico {
 			return nil
 		}
+
+		abierto := reporte.EstadoActual != sqlc.EstadoResuelto && reporte.EstadoActual != sqlc.EstadoDescartado
+		if !arg.EsHistorico && abierto && reporte.DependenciaID != nil {
+			// Le cambiaron la dependencia mientras se esperaba el bloqueo.
+			if !igualUUIDPtr(reporte.DependenciaID, dependenciaBloqueada) {
+				return ErrReporteModificado
+			}
+			n, err := q.CountGerentesByDependenciaId(ctx, reporte.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return ErrReabrirSinGerentes
+			}
+		}
+
 		if err := q.UpdateHistoricoReporte(ctx, sqlc.UpdateHistoricoReporteParams{
 			ID:          arg.ID,
 			EsHistorico: arg.EsHistorico,
@@ -102,6 +236,19 @@ func (s *Store) CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxPar
 		// partan los dos del mismo estado anterior.
 		if err := ValidarTransicion(anterior, arg.Estado); err != nil {
 			return err
+		}
+
+		// Autorización por dependencia dentro de la misma transacción.
+		reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, arg.ID)
+		if err != nil {
+			return err
+		}
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporteDependenciaID)
+		if err != nil {
+			return err
+		}
+		if !puede {
+			return ErrDependenciaSinPermiso
 		}
 
 		if reporte, err = q.UpdateEstadoReporte(ctx, sqlc.UpdateEstadoReporteParams{
@@ -155,6 +302,14 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 			return err
 		}
 
+		// Bloquear la fila del reporte para evitar que dos operaciones
+		// simultáneas se pisuen mientras se editan las tags. Cualquier
+		// usuario autenticado puede reemplazar sus propias confirmaciones de
+		// tags, independientemente de la dependencia asignada al reporte.
+		if _, err := q.GetReporteForUpdate(ctx, arg.ReporteID); err != nil {
+			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
+		}
+
 		validos, err := q.CountTagsByIncidenteId(ctx, sqlc.CountTagsByIncidenteIdParams{
 			IncidenteID: incidenteID,
 			TagIds:      tagIDs,
@@ -203,8 +358,25 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 // EliminarReporte borra el reporte (lo demás cae por ON DELETE CASCADE) y
 // registra quién lo borró en el historial, en la misma transacción. Devuelve
 // pgx.ErrNoRows si el reporte no existe.
-func (s *Store) EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error {
+func (s *Store) EliminarReporte(ctx context.Context, rol string, id, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Bloquear la fila del reporte para evitar que dos operaciones
+		// simultáneas se pisuen, antes de verificar permisos y de borrar.
+		reporte, err := q.GetReporteForUpdate(ctx, id)
+		if err != nil {
+			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
+		}
+
+		// Autorización por dependencia dentro de la misma transacción, antes
+		// de borrar.
+		puede, err := puedeTocarReporteTx(ctx, q, actorID, reporte.DependenciaID)
+		if err != nil {
+			return err
+		}
+		if !puede {
+			return ErrDependenciaSinPermiso
+		}
+
 		borrado, err := q.DeleteReporteById(ctx, id)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
@@ -212,4 +384,150 @@ func (s *Store) EliminarReporte(ctx context.Context, id, actorID uuid.UUID) erro
 		return historial.Registrar(ctx, q, actorID, "reporte.eliminar", "reporte", id.String(),
 			map[string]int{"incidente_id": borrado.IncidenteID})
 	})
+}
+
+// AsignarDependenciaReporte asigna (o desasigna, con dependenciaID nil) la
+// dependencia de un reporte y registra el cambio en el historial, en la misma
+// transacción. Si el reporte ya tiene esa dependencia, no escribe ni registra
+// historial (idempotente). Devuelve el detalle completo leído en la misma
+// transacción para evitar un re-read post-commit que pueda fallar después de
+// persistir el cambio. Devuelve pgx.ErrNoRows si el reporte no existe.
+func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error) {
+	var detalle Detalle
+	cambio := false
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// La dependencia destino se bloquea antes que el reporte, en el mismo
+		// orden que CambiarHistorico y CambiarRolTx; al revés se esperarían
+		// entre sí. Si existe y está activa se comprueba más abajo.
+		if arg.DependenciaID != nil {
+			if err := q.LockDependencias(ctx, []uuid.UUID{*arg.DependenciaID}); err != nil {
+				return err
+			}
+		}
+
+		reporte, err := q.GetReporteForUpdate(ctx, arg.ReporteID)
+		if err != nil {
+			return err // pgx.ErrNoRows
+		}
+		if !igualUUIDPtr(reporte.DependenciaID, arg.DependenciaIDEsperada) {
+			return ErrDependenciaConflicto
+		}
+
+		// Precondición de concurrencia: si el cliente envió una versión
+		// esperada y no coincide con el updated_at actual, alguien más ya
+		// modificó el reporte. Rechazar con 409 para no sobrescribir.
+		if arg.UpdatedAtEsperado != nil && !reporte.UpdatedAt.Equal(*arg.UpdatedAtEsperado) {
+			return ErrReporteModificado
+		}
+
+		// Autorización por dependencia dentro de la misma transacción.
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporte.DependenciaID)
+		if err != nil {
+			return err
+		}
+		if !puede {
+			return ErrDependenciaSinPermiso
+		}
+
+		if !igualUUIDPtr(reporte.DependenciaID, arg.DependenciaID) {
+			if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
+				return err
+			}
+			if arg.DependenciaID != nil {
+				n, err := q.CountGerentesByDependenciaId(ctx, arg.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if n == 0 {
+					return dependencia.ErrDependenciaSinGerentesActivos
+				}
+			}
+			if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
+				ID:            arg.ReporteID,
+				DependenciaID: arg.DependenciaID,
+			}); err != nil {
+				return err
+			}
+			if err := historial.Registrar(ctx, q, arg.ActorID, "reporte.asignar_dependencia", "reporte", arg.ReporteID.String(),
+				map[string]any{"dependencia_id": arg.DependenciaID}); err != nil {
+				return err
+			}
+			cambio = true
+		}
+
+		d, err := obtenerDetalleTx(ctx, q, arg.ReporteID)
+		if err != nil {
+			return err
+		}
+		detalle = d
+		return nil
+	})
+	if err != nil {
+		return Detalle{}, false, err
+	}
+
+	return detalle, cambio, nil
+}
+
+func igualUUIDPtr(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// obtenerDetalleTx arma el detalle del reporte dentro de una transacción.
+func obtenerDetalleTx(ctx context.Context, q *sqlc.Queries, id uuid.UUID) (Detalle, error) {
+	row, err := q.GetReporteById(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	punto, err := q.GetPuntoOrigenByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	rows, err := q.ListComentariosByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	comentarios := make([]Comentario, 0, len(rows))
+	for _, c := range rows {
+		comentarios = append(comentarios, Comentario{
+			ID: c.ID, ReporteID: c.ReporteID, UserID: c.UserID, Comentario: c.Comentario,
+			CreatedAt: c.CreatedAt, Username: c.Username, RolName: c.RolName,
+		})
+	}
+	multimedia, err := q.ListMultimediaByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	if multimedia == nil {
+		multimedia = []sqlc.Multimedia{}
+	}
+	tagRows, err := q.ListTagsByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	tags := make([]TagConteo, 0, len(tagRows))
+	for _, t := range tagRows {
+		tags = append(tags, TagConteo{ID: t.ID, Nombre: t.Nombre, Count: t.Count})
+	}
+	locations, err := q.ListLocationsByReporteId(ctx, id)
+	if err != nil {
+		return Detalle{}, err
+	}
+	if locations == nil {
+		locations = []sqlc.Location{}
+	}
+	return Detalle{
+		Reporte:     row.Reporte,
+		Titulo:      Titulo(row.IncidenteEtiqueta, row.Reporte.Direccion),
+		Latitude:    punto.Latitude,
+		Longitude:   punto.Longitude,
+		Comentarios: comentarios,
+		Multimedia:  multimedia,
+		Tags:        tags,
+		Locations:   locations,
+	}, nil
 }

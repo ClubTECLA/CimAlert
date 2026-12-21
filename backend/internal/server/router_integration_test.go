@@ -36,6 +36,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
@@ -170,9 +171,10 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 			MaxBytes:    8 << 20,
 			MaxDuracion: 6 * time.Second,
 		})),
-		Centros: centro.NewHandler(centros),
-		Areas:   area.NewHandler(area.NewService(reportes, centros)),
-		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
+		Centros:      centro.NewHandler(centros),
+		Areas:        area.NewHandler(area.NewService(reportes, centros)),
+		Riesgo:       riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
+		Dependencias: dependencia.NewHandler(dependencia.NewService(dependencia.NewStore(testPool(t)))),
 	}, testJWTSecret, usuarios.GetAuthState, routerOpts...)
 
 	return &testClient{t: t, router: router, multimedia: almacen, mailer: mailer, verificador: verificador}
@@ -1345,7 +1347,7 @@ func TestActualizarTagsReporte(t *testing.T) {
 	}
 
 	uno := newTestClient(t)
-	uno.login()
+	uno.loginComo("admin")
 	rec := uno.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
 		"incidente_id": inc.Id, "latitude": 32.5149, "longitude": -117.0382,
 	})
@@ -1353,7 +1355,7 @@ func TestActualizarTagsReporte(t *testing.T) {
 	path := "/v1/reportes/" + reporteID.String() + "/tags"
 
 	dos := newTestClient(t)
-	dos.login()
+	dos.loginComo("admin")
 
 	// actualizar manda los tags como c y revisa los conteos del reporte que
 	// devuelve, que ya trae lo que recalculó el trigger.
@@ -1483,7 +1485,8 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 	}
 
 	c := newTestClient(t)
-	auth := c.login()
+	c.loginComo("admin")
+	me := decode[httpapi.UsuarioMeResponse](t, c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
 	rec := c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
 		"incidente_id": inc.Id, "latitude": 32.5149, "longitude": -117.0382,
 	})
@@ -1509,7 +1512,7 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 
 		rows, err := testPool(t).Query(t.Context(),
 			`SELECT tag_id FROM incidente_tags WHERE reporte_id = $1 AND added_by = $2 ORDER BY tag_id`,
-			reporteID, auth.User.Id)
+			reporteID, me.Id)
 		if err != nil {
 			t.Fatalf("leyendo tags: %v", err)
 		}
@@ -1521,4 +1524,322 @@ func TestActualizarTagsReporte_Concurrente(t *testing.T) {
 			t.Fatalf("vuelta %d: tags del usuario = %v, quería %v o %v", i, got, uno, otro)
 		}
 	}
+}
+
+// TestDependenciasCatalogo verifica que el router sirve el catálogo con el
+// handler que arma server.New (no con un embedding nil), y que los PATCH
+// parciales no reactivan una dependencia inactiva.
+func TestDependenciasCatalogo(t *testing.T) {
+	c := newTestClient(t)
+
+	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/dependencias", nil)
+	lista := decode[httpapi.ListarDependencias200JSONResponse](t, rec)
+	if len(lista) == 0 {
+		t.Fatal("GET /v1/dependencias devolvió una lista vacía; falta wiring del handler")
+	}
+
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	nombre := "Dependencia de prueba " + uuid.NewString()[:8]
+	creada := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": nombre}))
+	if creada.Nombre != nombre || !creada.EstaActiva {
+		t.Fatalf("dependencia creada = %+v, quería %q activa", creada, nombre)
+	}
+
+	ruta := "/v1/dependencias/" + creada.Id.String()
+
+	// Desactivar por estado, luego renombrar sin esta_activa: sigue inactiva.
+	actualizada := decode[httpapi.ActualizarDependencia200JSONResponse](t,
+		admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": false}))
+	if actualizada.EstaActiva {
+		t.Fatal("PATCH esta_activa=false no desactivó la dependencia")
+	}
+	nombre2 := nombre + " renombrada"
+	actualizada = decode[httpapi.ActualizarDependencia200JSONResponse](t,
+		admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"nombre": nombre2}))
+	if actualizada.Nombre != nombre2 || actualizada.EstaActiva {
+		t.Fatalf("PATCH nombre = %+v, quería nombre=%q y esta_activa=false", actualizada, nombre2)
+	}
+
+	// Una dependencia inactiva no admite nuevos links ni al crear ni al
+	// asignar; el estado se valida dentro de la transacción que escribe.
+	reporte := admin.crearReporte()
+	admin.expect(http.StatusBadRequest, http.MethodPost, "/v1/reportes", map[string]any{
+		"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382,
+		"dependencia_id": creada.Id,
+	})
+	admin.expect(http.StatusBadRequest, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil})
+
+	// Un body vacío no debe interpretarse como desasignación.
+	admin.expect(http.StatusBadRequest, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{})
+
+	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": true})
+
+	// Vincular al admin a la dependencia para que no quede sin usuarios;
+	// de lo contrario no se puede asignar un reporte a ella.
+	me := decode[httpapi.UsuarioMeResponse](t, admin.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = $1 WHERE id = $2`, creada.Id, me.Id); err != nil {
+		t.Fatalf("ligando admin a dependencia: %v", err)
+	}
+
+	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil}))
+	if asignado.DependenciaId == nil || *asignado.DependenciaId != creada.Id {
+		t.Fatalf("asignar dependencia = %+v, quería dependencia_id=%s", asignado.DependenciaId, creada.Id)
+	}
+
+	// Precondición incorrecta: conflicto y no sobrescribe.
+	admin.expect(http.StatusConflict, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": "00000000-0000-0000-0000-000000000000"})
+	sinCambios := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporte.Id.String(), nil))
+	if sinCambios.DependenciaId == nil || *sinCambios.DependenciaId != creada.Id {
+		t.Fatalf("conflicto sobrescribió dependencia = %+v, quería %s", sinCambios.DependenciaId, creada.Id)
+	}
+
+	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
+	admin.expect(http.StatusOK, http.MethodPatch,
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": creada.Id})
+
+	// Desvincular al admin de la dependencia para poder borrarla después.
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = NULL WHERE id = $2 AND dependencia_id = $1`, creada.Id, me.Id); err != nil {
+		t.Fatalf("desvinculando admin de dependencia: %v", err)
+	}
+
+	// Borrar dos veces: la segunda debe ser 404 y no dejar historial nuevo.
+	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
+	admin.expect(http.StatusNotFound, http.MethodDelete, ruta, nil)
+}
+
+// TestDependenciasNombresCaseInsensitiveYUsuariosLigados cubre:
+// - la unicidad de nombres sin distinción de mayúsculas (índice lower(nombre));
+// - que el nombre se guarda tal cual se envía;
+// - que no se puede desactivar ni borrar una dependencia con usuarios ligados.
+func TestDependenciasNombresCaseInsensitiveYUsuariosLigados(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	suf := uuid.NewString()[:8]
+
+	// 1) Crear "CFE Test <suf>".
+	nombreA := "CFE Test " + suf
+	cfe := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": nombreA}))
+	if cfe.Nombre != nombreA {
+		t.Fatalf("nombre guardado = %q, queria %q", cfe.Nombre, nombreA)
+	}
+
+	// 2) Crear "cfe test <suf>" (mismo nombre, distinto caso) -> 409.
+	admin.expect(http.StatusConflict, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": strings.ToLower(nombreA)})
+
+	// 3) Crear otra distinta "Bomberos Test <suf>" -> 200, nombre preservado tal cual.
+	nombreB := "Bomberos Test " + suf
+	bomberos := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": nombreB}))
+	if bomberos.Nombre != nombreB {
+		t.Fatalf("nombre guardado = %q, queria %q", bomberos.Nombre, nombreB)
+	}
+
+	// 4) Renombrar "CFE Test <suf>" al mismo nombre que "Bomberos Test <suf>" pero en
+	//    minuscula (distinto caso, existente) -> 409 por el indice lower(nombre).
+	ruta := "/v1/dependencias/" + cfe.Id.String()
+	admin.expect(http.StatusConflict, http.MethodPatch, ruta, map[string]any{"nombre": strings.ToLower(nombreB)})
+
+	// 5) Renombrar "CFE Test <suf>" a "Proteccion Civil Test <suf>" -> 200, nombre preservado tal cual.
+	nombreC := "Proteccion Civil Test " + suf
+	renombrada := decode[httpapi.ActualizarDependencia200JSONResponse](t,
+		admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"nombre": nombreC}))
+	if renombrada.Nombre != nombreC {
+		t.Fatalf("nombre renombrado = %q, queria %q", renombrada.Nombre, nombreC)
+	}
+
+	// 6) Ligar un usuario a "Proteccion Civil Test <suf>" y verificar que no se puede
+	//    desactivar ni borrar (400).
+	usuario := newTestClient(t)
+	usuario.login()
+	me := decode[httpapi.UsuarioMeResponse](t, usuario.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
+
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = $1 WHERE id = $2`, cfe.Id, me.Id); err != nil {
+		t.Fatalf("ligando usuario a dependencia: %v", err)
+	}
+
+	admin.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"esta_activa": false})
+	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
+
+	// Desligar el usuario: ahora sí se puede desactivar y borrar.
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = NULL WHERE id = $1`, me.Id); err != nil {
+		t.Fatalf("desligando usuario: %v", err)
+	}
+	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": false})
+	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
+
+	// "Bomberos Test <suf>" sigue borrable (sin usuarios ligados).
+	rutaB := "/v1/dependencias/" + bomberos.Id.String()
+	admin.expect(http.StatusNoContent, http.MethodDelete, rutaB, nil)
+}
+
+// TestPermisosReportePorDependencia verifica que:
+//   - admin toca cualquier reporte (con o sin dependencia).
+//   - un gestor toca reportes de su propia dependencia y los que no tienen
+//     dependencia, pero NO reportes de otra dependencia.
+//   - un gestor sin dependencia toca reportes sin dependencia, pero NO los que
+//     tienen dependencia.
+//   - un ciudadano no toca ningún reporte.
+func TestPermisosReportePorDependencia(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+
+	depA := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": "Dep A " + uuid.NewString()[:8]}))
+	depB := decode[httpapi.CrearDependencia201JSONResponse](t,
+		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": "Dep B " + uuid.NewString()[:8]}))
+
+	ligarDep := func(c *testClient, depID uuid.UUID) {
+		me := decode[httpapi.UsuarioMeResponse](t, c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
+		if _, err := testPool(t).Exec(t.Context(),
+			`UPDATE users SET dependencia_id = $1 WHERE id = $2`, depID, me.Id); err != nil {
+			t.Fatalf("ligando usuario a dependencia: %v", err)
+		}
+	}
+	gestorA := newTestClient(t)
+	gestorA.loginComo("rescatista")
+	ligarDep(gestorA, depA.Id)
+	gestorB := newTestClient(t)
+	gestorB.loginComo("rescatista")
+	ligarDep(gestorB, depB.Id)
+	gestorSinDep := newTestClient(t)
+	gestorSinDep.loginComo("rescatista")
+	ciudadano := newTestClient(t)
+	ciudadano.login()
+
+	crearReporte := func(c *testClient, depID *uuid.UUID) uuid.UUID {
+		body := map[string]any{"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382}
+		if depID != nil {
+			body["dependencia_id"] = *depID
+		}
+		return decode[httpapi.Reporte](t, c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", body)).Id
+	}
+	ptr := func(v uuid.UUID) *uuid.UUID { return &v }
+
+	// Reportes: de A, de B y sin dependencia.
+	repA := crearReporte(admin, ptr(depA.Id))
+	repB := crearReporte(admin, ptr(depB.Id))
+	repSinDep := crearReporte(admin, nil)
+
+	// --- CambiarEstado -----------------------------------------------------
+	// Deny: no se modifica el estado, se puede reusar el mismo reporte.
+	gestorB.expect(http.StatusForbidden, http.MethodPatch,
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+	gestorSinDep.expect(http.StatusForbidden, http.MethodPatch,
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+	ciudadano.expect(http.StatusForbidden, http.MethodPatch,
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+	ciudadano.expect(http.StatusForbidden, http.MethodPatch,
+		"/v1/reportes/"+repSinDep.String()+"/estado", map[string]any{"estado": "Verificado"})
+
+	// Allow: reportes frescos porque Verificado es final.
+	estadoOK := func(c *testClient, depID *uuid.UUID) {
+		id := crearReporte(c, depID)
+		c.expect(http.StatusOK, http.MethodPatch,
+			"/v1/reportes/"+id.String()+"/estado", map[string]any{"estado": "Verificado"})
+	}
+	estadoOK(admin, nil) // admin toca cualquier reporte
+	estadoOK(admin, ptr(depA.Id))
+	estadoOK(gestorA, ptr(depA.Id)) // gestor A sobre reporte de A
+	estadoOK(gestorA, nil)          // gestor A sobre reporte sin dependencia
+	estadoOK(gestorSinDep, nil)     // gestor sin dep sobre reporte sin dependencia
+
+	// --- ActualizarTags (PUT /tags) ---------------------------------------
+	// Cualquier usuario autenticado puede reemplazar sus propias
+	// confirmaciones de tags en cualquier reporte, con o sin dependencia.
+	tagsOK := func(c *testClient, id uuid.UUID) {
+		c.expect(http.StatusOK, http.MethodPut,
+			"/v1/reportes/"+id.String()+"/tags", map[string]any{"tag_ids": []int{}})
+	}
+	tagsOK(gestorA, repA) // gestor A sobre reporte de A
+	tagsOK(gestorB, repA) // gestor B sobre reporte de A (cualquier autenticado puede)
+	tagsOK(gestorSinDep, repA)
+	tagsOK(ciudadano, repA) // ciudadano sobre reporte de A
+	tagsOK(gestorB, repB) // gestor B sobre reporte de B
+	tagsOK(gestorA, repB) // gestor A sobre reporte de B (cualquier autenticado puede)
+	tagsOK(gestorA, repSinDep)
+	tagsOK(gestorB, repSinDep)
+	tagsOK(gestorSinDep, repSinDep)
+	tagsOK(ciudadano, repSinDep) // ciudadano sobre reporte sin dependencia
+
+	// --- Eliminar (DELETE) ------------------------------------------------
+	elim := func(c *testClient, depID *uuid.UUID) uuid.UUID {
+		return crearReporte(c, depID)
+	}
+	del := func(c *testClient, id uuid.UUID, want int) {
+		c.expect(want, http.MethodDelete, "/v1/reportes/"+id.String(), nil)
+	}
+
+	// admin borra cualquier reporte (con o sin dependencia).
+	del(admin, repB, http.StatusNoContent)      // repB es de dep B
+	del(admin, repSinDep, http.StatusNoContent) // sin dependencia
+
+	// gestor A borra reporte de su propia dependencia (repA es de dep A).
+	del(gestorA, repA, http.StatusNoContent)
+
+	// gestor B no borra reporte de dep A: lo crea (permitido al crear) pero
+	// no puede borrarlo.
+	idB := elim(gestorB, ptr(depA.Id))
+	del(gestorB, idB, http.StatusForbidden)
+
+	// gestor sin dependencia no borra reporte con dependencia.
+	idSD := elim(gestorSinDep, ptr(depA.Id))
+	del(gestorSinDep, idSD, http.StatusForbidden)
+
+	// ciudadano no borra un reporte ajeno con dependencia (lo crea admin).
+	idC := elim(admin, ptr(depA.Id))
+	del(ciudadano, idC, http.StatusForbidden)
+
+	// ciudadano no borra un reporte sin dependencia aunque sea el que creo.
+	idCSin := crearReporte(ciudadano, nil)
+	del(ciudadano, idCSin, http.StatusForbidden)
+
+	// Allow: gestores borran reportes sin dependencia; admin borra cualquier
+	// reporte sobrante.
+	del(gestorA, elim(gestorA, nil), http.StatusNoContent)
+	del(gestorSinDep, elim(gestorSinDep, nil), http.StatusNoContent)
+	del(admin, elim(admin, nil), http.StatusNoContent)
+
+	// --- AsignarDependencia (PATCH /dependencia) --------------------------
+	// La precondicion dependencia_id_esperada se evalúa ANTÉS de la
+	// autorización, así que para que ciudadano reciba 403 (y no 409) la
+	// expectación debe coincidir con el valor actual.
+	asignarOK := func(c *testClient, id uuid.UUID, depID, esperada *uuid.UUID) {
+		body := map[string]any{"dependencia_id": depID, "dependencia_id_esperada": esperada}
+		c.expect(http.StatusOK, http.MethodPatch,
+			"/v1/reportes/"+id.String()+"/dependencia", body)
+	}
+	asignarNo := func(c *testClient, id uuid.UUID, depID, esperada *uuid.UUID) {
+		body := map[string]any{"dependencia_id": depID, "dependencia_id_esperada": esperada}
+		c.expect(http.StatusForbidden, http.MethodPatch,
+			"/v1/reportes/"+id.String()+"/dependencia", body)
+	}
+
+	asigSinDep := crearReporte(admin, nil) // sin dependencia
+	// ciudadano no puede asignar (precondición coincide: nil == nil, se llega a la autorización).
+	asignarNo(ciudadano, asigSinDep, ptr(depA.Id), nil)
+	// gestor A asigna depA a un reporte sin dependencia.
+	asignarOK(gestorA, asigSinDep, ptr(depA.Id), nil)
+
+	asigSinDep2 := crearReporte(admin, nil) // sin dependencia
+	// gestor sin dependencia asigna depB a un reporte sin dependencia.
+	asignarOK(gestorSinDep, asigSinDep2, ptr(depB.Id), nil)
+
+	asigDepA := crearReporte(admin, ptr(depA.Id)) // de dep A
+	// gestor B no puede reasignar un reporte de dep A a dep B.
+	asignarNo(gestorB, asigDepA, ptr(depB.Id), ptr(depA.Id))
+	// admin puede reasignar cualquier reporte.
+	asignarOK(admin, asigDepA, ptr(depB.Id), ptr(depA.Id))
 }
