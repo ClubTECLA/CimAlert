@@ -51,22 +51,26 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 	var dependencia sqlc.Dependencia
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Se bloquea la fila de la dependencia dentro de la tx antes de contar
-		// usuarios vinculados, para serializar este chequeo con asignaciones y
-		// desactivaciones concurrentes (FOR UPDATE se mantiene hasta el commit).
-		if arg.EstaActiva != nil && !*arg.EstaActiva {
+		// Bloquear la fila de la dependencia siempre que se cambie su estado
+		// activo (tanto al activar como al desactivar), para serializar con
+		// asignaciones de usuarios y desactivaciones concurrentes (FOR UPDATE
+		// se mantiene hasta el commit).
+		if arg.EstaActiva != nil {
 			if _, err := q.LockDependenciaById(ctx, arg.ID); err != nil {
 				if db.IsNotFound(err) {
 					return ErrDependenciaNotFound
 				}
 				return err
 			}
-			n, err := q.CountUsuariosByDependenciaId(ctx, &arg.ID)
-			if err != nil {
-				return err
-			}
-			if n > 0 {
-				return ErrDependenciaTieneUsuarios
+			// Solo al desactivar hay que verificar que no quede sin usuarios.
+			if !*arg.EstaActiva {
+				n, err := q.CountUsuariosByDependenciaId(ctx, &arg.ID)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return ErrDependenciaTieneUsuarios
+				}
 			}
 		}
 
