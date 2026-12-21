@@ -926,7 +926,7 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 	publicador.reset()
 
 	// Asignar el mismo valor (nil -> nil) no debe publicar evento.
-	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, nil)
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("AsignarDependencia() error = %v", err)
 	}
@@ -936,7 +936,7 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 
 	// Si la precondición no coincide, debe fallar con conflicto y no cambiar.
 	otro := uuid.MustParse("550e8400-e29b-41d4-a716-446655440099")
-	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, &otro)
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, &otro, nil)
 	if !errors.Is(err, ErrDependenciaConflicto) {
 		t.Fatalf("AsignarDependencia() error = %v, want %v", err, ErrDependenciaConflicto)
 	}
@@ -945,7 +945,7 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
 	store.dependencias[depID] = sqlc.Dependencia{ID: depID, Nombre: "CFE", EstaActiva: true}
 	publicador.reset()
-	res, err := svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, &depID, nil)
+	res, err := svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, &depID, nil, nil)
 	if err != nil {
 		t.Fatalf("AsignarDependencia() cambio válido error = %v", err)
 	}

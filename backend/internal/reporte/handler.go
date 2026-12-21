@@ -3,6 +3,7 @@ package reporte
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
@@ -342,12 +343,14 @@ func (h *Handler) AsignarDependenciaReporte(ctx context.Context, request httpapi
 
 	var dependenciaId *uuid.UUID
 	var dependenciaIdEsperada *uuid.UUID
+	var updatedAtEsperado *time.Time
 	if request.Body != nil {
 		dependenciaId = request.Body.DependenciaId
 		dependenciaIdEsperada = request.Body.DependenciaIdEsperada
+		updatedAtEsperado = request.Body.UpdatedAtEsperado
 	}
 
-	r, err := h.svc.AsignarDependencia(ctx, rol, userID, request.ReporteId, dependenciaId, dependenciaIdEsperada)
+	r, err := h.svc.AsignarDependencia(ctx, rol, userID, request.ReporteId, dependenciaId, dependenciaIdEsperada, updatedAtEsperado)
 	if err != nil {
 		return nil, err
 	}

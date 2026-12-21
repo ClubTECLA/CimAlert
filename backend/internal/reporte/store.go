@@ -361,6 +361,13 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 			return ErrDependenciaConflicto
 		}
 
+		// Precondición de concurrencia: si el cliente envió una versión
+		// esperada y no coincide con el updated_at actual, alguien más ya
+		// modificó el reporte. Rechazar con 409 para no sobrescribir.
+		if arg.UpdatedAtEsperado != nil && !reporte.UpdatedAt.Equal(*arg.UpdatedAtEsperado) {
+			return ErrReporteModificado
+		}
+
 		// Autorización por dependencia dentro de la misma transacción.
 		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.ActorID, reporte.DependenciaID)
 		if err != nil {
