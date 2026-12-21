@@ -11,7 +11,7 @@ export interface ZonaPeligro {
 
 export interface ReportesApi {
   /** Catálogo de incidentes (`GET /incidentes`): fuente de categorías, etiquetas y colores. */
-  incidentes(): Promise<IncidenteApi[]>;
+  incidentes(opciones?: { incluirInactivos?: boolean }): Promise<IncidenteApi[]>;
   /** Reportes activos de Tijuana. `desde` (ISO) filtra en servidor por fecha de creación; `centro` y `radioM`
    * acotan la zona (sin ellos, toda Tijuana). El mock ignora las tres. */
   listar(opciones?: { desde?: string; centro?: { lat: number; lng: number }; radioM?: number }): Promise<Reporte[]>;

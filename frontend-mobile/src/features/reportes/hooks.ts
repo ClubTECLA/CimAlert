@@ -91,13 +91,21 @@ export function useComentar() {
 export function useActualizarTags() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (datos: { reporteId: string; categoria: string; tagIds: number[] }) =>
+    mutationFn: ({ sesionVigente, ...datos }: {
+      reporteId: string;
+      categoria: string;
+      tagIds: number[];
+      sesionVigente: () => boolean;
+    }) =>
       guardarEtiquetas(datos, {
+        sesionVigente,
         actualizarTags: reportesApi.actualizarTags,
         //Directo y no con fetchQuery: sin red React Query pausa la consulta y la pantalla quedaria bloqueada esperandola
         pedirCatalogo: async () => {
-          const catalogo = await reportesApi.incidentes();
-          queryClient.setQueryData(['incidentes'], catalogo);
+          //Con las inactivas: si desactivaron la categoria sus etiquetas siguen valiendo para el reporte ya creado
+          const catalogo = await reportesApi.incidentes({ incluirInactivos: true });
+          //La cache del formulario solo lleva las activas
+          queryClient.setQueryData(['incidentes'], catalogo.filter((i) => i.esta_activo));
           return catalogo;
         },
       }),

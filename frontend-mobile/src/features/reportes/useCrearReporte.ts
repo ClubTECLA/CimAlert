@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
 import { alternarEtiqueta, cambiarCategoria, etiquetasVigentes, tituloReporte } from './crear/categorias';
 import { avisoDeDescartadas, errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
+import { SesionCambio } from './crear/guardarEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
@@ -205,14 +206,24 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
 
     try {
-      const { categoria, tagIds } = borrador;
-      const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({ reporteId, categoria, tagIds });
+      const { categoria, tagIds, idSesion } = borrador;
+      const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({
+        reporteId,
+        categoria,
+        tagIds,
+        sesionVigente: () => idSesionActual() === idSesion,
+      });
       borradorEtiquetas.current = null;
       setErrorEtiquetas(descartadas > 0 ? avisoDeDescartadas(actualizado !== null) : null);
       if (!actualizado) return;
       //La respuesta trae los nombres de las etiquetas: asi la pantalla de exito las muestra
       setCreado((prev) => (prev && prev.id === reporteId ? { ...prev, tags: actualizado.tags } : prev));
     } catch (err) {
+      if (err instanceof SesionCambio) {
+        borradorEtiquetas.current = null;
+        setErrorEtiquetas(null);
+        return;
+      }
       console.error('[useCrearReporte] etiquetas error:', err);
       setErrorEtiquetas(errorDeEtiquetas(err));
     }

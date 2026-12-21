@@ -46,7 +46,8 @@ const detalleApi = (id: string) =>
 
 export const reportesHttp: ReportesApi = {
   // Sin `fetchQuery`: `useCategorias` consulta con la misma key ['incidentes'] y anidarlo dejaría la petición esperándose a sí misma.
-  incidentes: () => http<IncidenteApi[]>('/incidentes'),
+  incidentes: ({ incluirInactivos = false } = {}) =>
+    http<IncidenteApi[]>(incluirInactivos ? '/incidentes?incluir_inactivos=true' : '/incidentes'),
   listar: async ({ desde, centro, radioM } = {}) => {
     const [items, incidentes] = await Promise.all([
       http<ReporteCercanoApi[]>(rutaCercanos(desde, { centro, radioM })),

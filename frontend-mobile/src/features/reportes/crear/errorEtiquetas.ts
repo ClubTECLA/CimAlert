@@ -1,4 +1,5 @@
 import { ApiError, ErrorRed } from '@/lib/http';
+import { CatalogoCambio } from './guardarEtiquetas';
 
 //El reporte ya existe pero sus etiquetas no se guardaron; reintentable indica si vale la pena ofrecer Reintentar
 export interface ErrorEtiquetas {
@@ -11,8 +12,11 @@ export function errorDeEtiquetas(error: unknown): ErrorEtiquetas {
   if (error instanceof ErrorRed) {
     return { mensaje: 'Tu reporte se envió, pero sin conexión no se guardaron sus etiquetas.', reintentable: true };
   }
+  if (error instanceof CatalogoCambio) {
+    return { mensaje: 'Tu reporte se envió, pero no se guardaron sus etiquetas porque algunas ya no están disponibles.', reintentable: true };
+  }
   if (error instanceof ApiError && error.status === 400) {
-    //Ya se intento quitar las que no existen (guardarEtiquetas) y aun asi se rechazo: reintentar fallaria igual
+    //El catalogo actual no explica el rechazo (guardarEtiquetas no encontro etiquetas borradas): reintentar fallaria igual
     return { mensaje: 'Tu reporte se envió, pero no se guardaron sus etiquetas porque algunas ya no están disponibles.', reintentable: false };
   }
   if (error instanceof ApiError && error.status === 401) {

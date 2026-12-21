@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorRed } from '@/lib/http';
+import { CatalogoCambio } from './guardarEtiquetas';
 import { avisoDeDescartadas, errorDeEtiquetas } from './errorEtiquetas';
 
 describe('errorDeEtiquetas', () => {
@@ -10,6 +11,12 @@ describe('errorDeEtiquetas', () => {
   it('con 400 (etiqueta que ya no es de la categoria) no se ofrece reintentar', () => {
     const error = errorDeEtiquetas(new ApiError(400, 'tag invalido'));
     expect(error.reintentable).toBe(false);
+    expect(error.mensaje).toContain('ya no están disponibles');
+  });
+
+  it('si el catalogo cambio otra vez al reenviar se puede reintentar', () => {
+    const error = errorDeEtiquetas(new CatalogoCambio());
+    expect(error.reintentable).toBe(true);
     expect(error.mensaje).toContain('ya no están disponibles');
   });
 
