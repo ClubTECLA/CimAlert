@@ -110,10 +110,11 @@ export const detalleKeys = {
 };
 
 /** Detalle de un reporte (fecha real, etiquetas y foto); la lista no trae foto. */
-export function useReporteDetalle(reporteId: string) {
+export function useReporteDetalle(reporteId: string, habilitado = true) {
   return useQuery({
     queryKey: detalleKeys.reporte(reporteId),
     queryFn: () => reportesApi.detalle(reporteId),
+    enabled: habilitado,
   });
 }
 

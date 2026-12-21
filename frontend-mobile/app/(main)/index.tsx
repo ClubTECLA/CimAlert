@@ -8,7 +8,7 @@ import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
 import { AvisoFlotante } from '@/components/estado/AvisoFlotante';
 import { avisoDeReportes, PERIODO_MAS_AMPLIO } from '@/features/reportes/avisos';
-import { useCategorias, useReportes } from '@/features/reportes/hooks';
+import { useCategorias, useReporteDetalle, useReportes } from '@/features/reportes/hooks';
 import { ReporteDetalle } from '@/features/reportes/detalle/ReporteDetalle';
 import { CapasFab } from '@/features/mapa/CapasFab';
 import { aplicarFiltros } from '@/features/mapa/filtros/aplicarFiltros';
@@ -109,6 +109,15 @@ export default function MainMap() {
   const fixesSeguimiento = useRef(0);
   const target = useMapaTargetStore((s) => s.target);
   const clearTarget = useMapaTargetStore((s) => s.clear);
+  // Si el reporte del target no está en la lista (que tiene ventana de tiempo), se resuelve por su id.
+  const reporteIdTarget = target?.reporteId;
+  const reporteEnLista = reporteIdTarget ? reportes.find((r) => r.id === reporteIdTarget) : undefined;
+  const detalleTarget = useReporteDetalle(
+    reporteIdTarget ?? '',
+    !!reporteIdTarget && !reporteEnLista && !actualizandoReportes,
+  );
+  // Reporte abierto desde el target: puede quedar fuera de la lista/filtros y no debe cerrarse por eso.
+  const reporteDeTarget = useRef<string | null>(null);
 
   const buscadorTop = insets.top + 8;
   const fabBottom = Math.max(insets.bottom + 8, 42);
@@ -142,7 +151,13 @@ export default function MainMap() {
 
   // Si los filtros dejan fuera al reporte abierto, se cierra su tarjeta.
   useEffect(() => {
-    if (selectedReporte && !reportesVisibles.some((r) => r.id === selectedReporte.id)) setSelectedReporte(null);
+    if (
+      selectedReporte &&
+      selectedReporte.id !== reporteDeTarget.current &&
+      !reportesVisibles.some((r) => r.id === selectedReporte.id)
+    ) {
+      setSelectedReporte(null);
+    }
   }, [reportesVisibles, selectedReporte]);
 
   // Si el refugio abierto ya no viene en la lista (lo desactivaron), se cierra su tarjeta.
@@ -398,20 +413,19 @@ export default function MainMap() {
     if (!target?.reporteId) return;
     // Con "solo refugios" el pin del reporte no se vería: se vuelve a los incidentes.
     setCapas((actual) => (muestraIncidentes(actual) ? actual : CAPAS_POR_DEFECTO));
-    const reporte = reportes.find((r) => r.id === target.reporteId);
+    // Recién creado, la lista puede estar refrescándose: se espera a que termine. Si no está en la
+    // lista, se resuelve por id; mientras eso está pendiente el target se conserva.
+    const reporte = reporteEnLista ?? (actualizandoReportes ? undefined : detalleTarget.data);
     if (!reporte) {
-      // Recién creado, la lista puede estar refrescándose: se espera a que termine. Si ya terminó y
-      // el reporte no está, se vuela a sus coordenadas y se libera el target para no dejarlo colgado.
-      if (actualizandoReportes) return;
-      soltarCamara();
-      cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
-      clearTarget();
+      // Si la resolución por id falló definitivamente, se libera el target para no dejarlo colgado.
+      if (!actualizandoReportes && detalleTarget.isError) clearTarget();
       return;
     }
+    reporteDeTarget.current = reporte.id;
     seleccionar(reporte);
     // Se libera el target para que no reabra la tarjeta cada vez que se refresque la lista.
     clearTarget();
-  }, [target, reportes, actualizandoReportes, clearTarget, seleccionar, soltarCamara]);
+  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, clearTarget, seleccionar]);
 
   return (
     <View style={styles.container}>
