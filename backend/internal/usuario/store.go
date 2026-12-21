@@ -332,18 +332,39 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		// Si era el único usuario de esa dependencia, sus reportes quedan
 		// sin dependencia asignada.
 		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
-			// Desasignar la dependencia del usuario.
+			// Desasignar la dependencia del usuario: pasa a ciudadano y no
+			// puede tener dependencia.
 			if _, err = q.DesasignarDependenciaUsuario(ctx, arg.UserID); err != nil {
 				return err
 			}
-			// Si era el único usuario de esa dependencia, desasignar sus reportes.
-			n, err := q.CountUsuariosByDependenciaId(ctx, objetivoCompleto.DependenciaID)
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				if err = q.DesasignarReportesPorDependencia(ctx, objetivoCompleto.DependenciaID); err != nil {
+			// Bloquear la fila de la dependencia antes de contar usuarios y
+			// decidir si liberar reportes, serializando con asignaciones
+			// concurrentes de usuarios a la misma dependencia (que también
+			// bloquean la fila de la dependencia destino con
+			// LockDependenciaById). El advisory lock LockCambioRol tomado al
+			// inicio de la transaccion ya serializa CambiarRolTx con las tx
+			// de membresia, pero el FOR UPDATE de la dependencia cubre ademas
+			// cualquier otro camino de escritura sobre la dependencia que no
+			// pase por LockCambioRol.
+			if _, err := q.LockDependenciaById(ctx, *objetivoCompleto.DependenciaID); err != nil {
+				if !db.IsNotFound(err) {
 					return err
+				}
+				// La dependencia ya no existe: no hay reportes que liberar.
+			} else {
+				// Si era el único usuario de esa dependencia, desasignar sus
+				// reportes. El conteo se hace bajo el lock de la dependencia,
+				// asi que una asignacion concurrente no puede meter un usuario
+				// entre medio y dejar reportes desasignados con un nuevo
+				// miembro ya presente.
+				n, err := q.CountUsuariosByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if n == 0 {
+					if err = q.DesasignarReportesPorDependencia(ctx, objetivoCompleto.DependenciaID); err != nil {
+						return err
+					}
 				}
 			}
 		}
