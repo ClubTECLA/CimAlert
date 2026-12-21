@@ -1578,6 +1578,15 @@ func TestDependenciasCatalogo(t *testing.T) {
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{})
 
 	admin.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"esta_activa": true})
+
+	// Vincular al admin a la dependencia para que no quede sin usuarios;
+	// de lo contrario no se puede asignar un reporte a ella.
+	me := decode[httpapi.UsuarioMeResponse](t, admin.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = $1 WHERE id = $2`, creada.Id, me.Id); err != nil {
+		t.Fatalf("ligando admin a dependencia: %v", err)
+	}
+
 	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil}))
 	if asignado.DependenciaId == nil || *asignado.DependenciaId != creada.Id {
@@ -1595,6 +1604,12 @@ func TestDependenciasCatalogo(t *testing.T) {
 	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
 	admin.expect(http.StatusOK, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": creada.Id})
+
+	// Desvincular al admin de la dependencia para poder borrarla después.
+	if _, err := testPool(t).Exec(t.Context(),
+		`UPDATE users SET dependencia_id = NULL WHERE id = $2 AND dependencia_id = $1`, creada.Id, me.Id); err != nil {
+		t.Fatalf("desvinculando admin de dependencia: %v", err)
+	}
 
 	// Borrar dos veces: la segunda debe ser 404 y no dejar historial nuevo.
 	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)

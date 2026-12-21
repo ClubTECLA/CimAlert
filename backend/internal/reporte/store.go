@@ -5,6 +5,7 @@ import (
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -81,6 +82,15 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		if err := validarDependenciaActiva(ctx, q, arg.Reporte.DependenciaID); err != nil {
 			return err
+		}
+		if arg.Reporte.DependenciaID != nil {
+			n, err := q.CountUsuariosByDependenciaId(ctx, arg.Reporte.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return dependencia.ErrDependenciaSinUsuarios
+			}
 		}
 		reporte, err := q.CreateReporte(ctx, arg.Reporte)
 		if err != nil {
@@ -363,6 +373,15 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		if !igualUUIDPtr(reporte.DependenciaID, arg.DependenciaID) {
 			if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
 				return err
+			}
+			if arg.DependenciaID != nil {
+				n, err := q.CountUsuariosByDependenciaId(ctx, arg.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if n == 0 {
+					return dependencia.ErrDependenciaSinUsuarios
+				}
 			}
 			if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{
 				ID:            arg.ReporteID,
