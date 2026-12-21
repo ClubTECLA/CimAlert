@@ -15,7 +15,7 @@ type CreateDependenciaTxParams struct {
 // ActualizarDependenciaTxParams agrupa los datos para actualizar una dependencia.
 // Nombre/EstaActiva nil significan "no cambiar".
 type ActualizarDependenciaTxParams struct {
-	ID         int
+	ID         uuid.UUID
 	Nombre     *string
 	EstaActiva *bool
 	ActorID    uuid.UUID
@@ -32,7 +32,7 @@ func toDependencia(d sqlc.Dependencia) Dependencia {
 
 // Dependencia es el tipo de dominio de una dependencia.
 type Dependencia struct {
-	ID         int
+	ID         uuid.UUID
 	Nombre     string
 	EstaActiva bool
 }

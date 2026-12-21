@@ -1015,8 +1015,11 @@ export interface components {
             avistamientos: number;
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
-            /** @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado. */
-            dependencia_id: number | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+             */
+            dependencia_id: string | null;
             /**
              * Format: double
              * @description Centroide del reporte (tabla puntos_origen).
@@ -1063,10 +1066,11 @@ export interface components {
              */
             direccion?: string;
             /**
+             * Format: uuid
              * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
-             * @example 1
+             * @example 550e8400-e29b-41d4-a716-446655440000
              */
-            dependencia_id?: number | null;
+            dependencia_id?: string | null;
         };
         /** @description Comentario de un usuario en un reporte. */
         comentario: {
@@ -1163,8 +1167,11 @@ export interface components {
             es_historico: boolean;
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
-            /** @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado. */
-            dependencia_id: number | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+             */
+            dependencia_id: string | null;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
              * Format: double
@@ -1206,15 +1213,17 @@ export interface components {
         /** @description Datos para asignar (o desasignar) la dependencia de un reporte. */
         asignar_dependencia_reporte_request: {
             /**
+             * Format: uuid
              * @description ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
-             * @example 1
+             * @example 550e8400-e29b-41d4-a716-446655440000
              */
-            dependencia_id: number | null;
+            dependencia_id: string | null;
             /**
+             * Format: uuid
              * @description Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
              * @example null
              */
-            dependencia_id_esperada: number | null;
+            dependencia_id_esperada: string | null;
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {
@@ -1713,10 +1722,11 @@ export interface components {
         /** @description Dependencia a la que puede asignarse un reporte. */
         dependencia: {
             /**
+             * Format: uuid
              * @description ID de la dependencia.
-             * @example 1
+             * @example 550e8400-e29b-41d4-a716-446655440000
              */
-            id: number;
+            id: string;
             /**
              * @description Nombre de la dependencia.
              * @example Protección Civil
@@ -4945,7 +4955,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description ID de la dependencia. */
-                dependenciaId: number;
+                dependenciaId: string;
             };
             cookie?: never;
         };
@@ -4995,7 +5005,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description ID de la dependencia. */
-                dependenciaId: number;
+                dependenciaId: string;
             };
             cookie?: never;
         };
@@ -5061,7 +5071,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description ID de la dependencia. */
-                dependenciaId: number;
+                dependenciaId: string;
             };
             cookie?: never;
         };

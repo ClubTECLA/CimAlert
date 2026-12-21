@@ -412,7 +412,7 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 // AsignarDependencia asigna (o desasigna, con dependenciaID nil) la
 // dependencia de un reporte. Solo los roles distintos de ciudadano pueden
 // hacerlo. La dependencia debe existir y estar activa.
-func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id uuid.UUID, dependenciaID, dependenciaIDEsperada *int) (Detalle, error) {
+func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id uuid.UUID, dependenciaID, dependenciaIDEsperada *uuid.UUID) (Detalle, error) {
 	if !PuedeGestionar(rol) {
 		return Detalle{}, ErrAsignarDependenciaNoPermitido
 	}

@@ -91,10 +91,10 @@ RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, 
 `
 
 type CreateReporteParams struct {
-	IncidenteID   int     `json:"incidente_id"`
-	EsOficial     bool    `json:"es_oficial"`
-	Direccion     *string `json:"direccion"`
-	DependenciaID *int    `json:"dependencia_id"`
+	IncidenteID   int        `json:"incidente_id"`
+	EsOficial     bool       `json:"es_oficial"`
+	Direccion     *string    `json:"direccion"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
 }
 
 func (q *Queries) CreateReporte(ctx context.Context, arg CreateReporteParams) (Reporte, error) {
@@ -248,7 +248,7 @@ FROM dependencias
 WHERE id = $1 AND esta_activa
 `
 
-func (q *Queries) GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error) {
+func (q *Queries) GetDependenciaActivaById(ctx context.Context, id uuid.UUID) (Dependencia, error) {
 	row := q.db.QueryRow(ctx, getDependenciaActivaById, id)
 	var i Dependencia
 	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
@@ -261,7 +261,7 @@ FROM dependencias
 WHERE id = $1
 `
 
-func (q *Queries) GetDependenciaById(ctx context.Context, id int) (Dependencia, error) {
+func (q *Queries) GetDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error) {
 	row := q.db.QueryRow(ctx, getDependenciaById, id)
 	var i Dependencia
 	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
@@ -274,9 +274,9 @@ FROM reporte
 WHERE id = $1
 `
 
-func (q *Queries) GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*int, error) {
+func (q *Queries) GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, getDependenciaIdByReporteId, id)
-	var dependencia_id *int
+	var dependencia_id *uuid.UUID
 	err := row.Scan(&dependencia_id)
 	return dependencia_id, err
 }
@@ -287,9 +287,9 @@ FROM users
 WHERE id = $1
 `
 
-func (q *Queries) GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*int, error) {
+func (q *Queries) GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, getDependenciaIdByUserId, id)
-	var dependencia_id *int
+	var dependencia_id *uuid.UUID
 	err := row.Scan(&dependencia_id)
 	return dependencia_id, err
 }
@@ -538,17 +538,17 @@ type ListReportesByUserIdParams struct {
 }
 
 type ListReportesByUserIdRow struct {
-	ID                uuid.UUID `json:"id"`
-	IncidenteID       int       `json:"incidente_id"`
-	EstadoActual      Estado    `json:"estado_actual"`
-	Avistamientos     int       `json:"avistamientos"`
-	EsOficial         bool      `json:"es_oficial"`
-	DependenciaID     *int      `json:"dependencia_id"`
-	Latitude          float64   `json:"latitude"`
-	Longitude         float64   `json:"longitude"`
-	Direccion         *string   `json:"direccion"`
-	IncidenteEtiqueta string    `json:"incidente_etiqueta"`
-	CreatedAt         time.Time `json:"created_at"`
+	ID                uuid.UUID  `json:"id"`
+	IncidenteID       int        `json:"incidente_id"`
+	EstadoActual      Estado     `json:"estado_actual"`
+	Avistamientos     int        `json:"avistamientos"`
+	EsOficial         bool       `json:"es_oficial"`
+	DependenciaID     *uuid.UUID `json:"dependencia_id"`
+	Latitude          float64    `json:"latitude"`
+	Longitude         float64    `json:"longitude"`
+	Direccion         *string    `json:"direccion"`
+	IncidenteEtiqueta string     `json:"incidente_etiqueta"`
+	CreatedAt         time.Time  `json:"created_at"`
 }
 
 // Incluye los históricos: es el historial del usuario, no el mapa.
@@ -596,17 +596,17 @@ ORDER BY r.created_at
 `
 
 type ListReportesEnAreaRow struct {
-	ID                uuid.UUID `json:"id"`
-	IncidenteID       int       `json:"incidente_id"`
-	EstadoActual      Estado    `json:"estado_actual"`
-	Avistamientos     int       `json:"avistamientos"`
-	EsOficial         bool      `json:"es_oficial"`
-	DependenciaID     *int      `json:"dependencia_id"`
-	Latitude          float64   `json:"latitude"`
-	Longitude         float64   `json:"longitude"`
-	Direccion         *string   `json:"direccion"`
-	IncidenteEtiqueta string    `json:"incidente_etiqueta"`
-	CreatedAt         time.Time `json:"created_at"`
+	ID                uuid.UUID  `json:"id"`
+	IncidenteID       int        `json:"incidente_id"`
+	EstadoActual      Estado     `json:"estado_actual"`
+	Avistamientos     int        `json:"avistamientos"`
+	EsOficial         bool       `json:"es_oficial"`
+	DependenciaID     *uuid.UUID `json:"dependencia_id"`
+	Latitude          float64    `json:"latitude"`
+	Longitude         float64    `json:"longitude"`
+	Direccion         *string    `json:"direccion"`
+	IncidenteEtiqueta string     `json:"incidente_etiqueta"`
+	CreatedAt         time.Time  `json:"created_at"`
 }
 
 // sqlc no conoce PostGIS: el polígono viaja como texto GeoJSON y se convierte en el servidor.
@@ -672,18 +672,18 @@ type ListReportesPorUbicacionParams struct {
 }
 
 type ListReportesPorUbicacionRow struct {
-	ID                uuid.UUID `json:"id"`
-	IncidenteID       int       `json:"incidente_id"`
-	EstadoActual      Estado    `json:"estado_actual"`
-	Avistamientos     int       `json:"avistamientos"`
-	EsOficial         bool      `json:"es_oficial"`
-	DependenciaID     *int      `json:"dependencia_id"`
-	Latitude          float64   `json:"latitude"`
-	Longitude         float64   `json:"longitude"`
-	Direccion         *string   `json:"direccion"`
-	IncidenteEtiqueta string    `json:"incidente_etiqueta"`
-	CreatedAt         time.Time `json:"created_at"`
-	DistanciaM        float64   `json:"distancia_m"`
+	ID                uuid.UUID  `json:"id"`
+	IncidenteID       int        `json:"incidente_id"`
+	EstadoActual      Estado     `json:"estado_actual"`
+	Avistamientos     int        `json:"avistamientos"`
+	EsOficial         bool       `json:"es_oficial"`
+	DependenciaID     *uuid.UUID `json:"dependencia_id"`
+	Latitude          float64    `json:"latitude"`
+	Longitude         float64    `json:"longitude"`
+	Direccion         *string    `json:"direccion"`
+	IncidenteEtiqueta string     `json:"incidente_etiqueta"`
+	CreatedAt         time.Time  `json:"created_at"`
+	DistanciaM        float64    `json:"distancia_m"`
 }
 
 // sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
@@ -753,17 +753,17 @@ type ListReportesResumenParams struct {
 }
 
 type ListReportesResumenRow struct {
-	ID                uuid.UUID `json:"id"`
-	IncidenteID       int       `json:"incidente_id"`
-	EstadoActual      Estado    `json:"estado_actual"`
-	Avistamientos     int       `json:"avistamientos"`
-	EsOficial         bool      `json:"es_oficial"`
-	DependenciaID     *int      `json:"dependencia_id"`
-	Latitude          float64   `json:"latitude"`
-	Longitude         float64   `json:"longitude"`
-	Direccion         *string   `json:"direccion"`
-	IncidenteEtiqueta string    `json:"incidente_etiqueta"`
-	CreatedAt         time.Time `json:"created_at"`
+	ID                uuid.UUID  `json:"id"`
+	IncidenteID       int        `json:"incidente_id"`
+	EstadoActual      Estado     `json:"estado_actual"`
+	Avistamientos     int        `json:"avistamientos"`
+	EsOficial         bool       `json:"es_oficial"`
+	DependenciaID     *uuid.UUID `json:"dependencia_id"`
+	Latitude          float64    `json:"latitude"`
+	Longitude         float64    `json:"longitude"`
+	Direccion         *string    `json:"direccion"`
+	IncidenteEtiqueta string     `json:"incidente_etiqueta"`
+	CreatedAt         time.Time  `json:"created_at"`
 }
 
 func (q *Queries) ListReportesResumen(ctx context.Context, arg ListReportesResumenParams) ([]ListReportesResumenRow, error) {
@@ -847,7 +847,7 @@ FOR UPDATE
 
 // Bloquea la fila de la dependencia durante la transacción para que el
 // administrador no pueda desactivarla entre el chequeo y la asignación.
-func (q *Queries) LockDependenciaById(ctx context.Context, id int) (Dependencia, error) {
+func (q *Queries) LockDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error) {
 	row := q.db.QueryRow(ctx, lockDependenciaById, id)
 	var i Dependencia
 	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
@@ -898,8 +898,8 @@ RETURNING id, incidente_id, direccion, avistamientos, es_historico, es_oficial, 
 `
 
 type UpdateDependenciaReporteParams struct {
-	ID            uuid.UUID `json:"id"`
-	DependenciaID *int      `json:"dependencia_id"`
+	ID            uuid.UUID  `json:"id"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
 }
 
 func (q *Queries) UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error) {

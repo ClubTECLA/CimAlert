@@ -340,8 +340,8 @@ func (h *Handler) AsignarDependenciaReporte(ctx context.Context, request httpapi
 
 	rol, _ := middleware.RolFromContext(ctx)
 
-	var dependenciaId *int
-	var dependenciaIdEsperada *int
+	var dependenciaId *uuid.UUID
+	var dependenciaIdEsperada *uuid.UUID
 	if request.Body != nil {
 		dependenciaId = request.Body.DependenciaId
 		dependenciaIdEsperada = request.Body.DependenciaIdEsperada

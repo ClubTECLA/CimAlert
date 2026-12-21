@@ -3,12 +3,14 @@ type: object
 required: [dependencia_id, dependencia_id_esperada]
 properties:
   dependencia_id:
-    type: integer
+    type: string
+    format: uuid
     description: ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
-    example: 1
+    example: "550e8400-e29b-41d4-a716-446655440000"
     nullable: true
   dependencia_id_esperada:
-    type: integer
+    type: string
+    format: uuid
     description: Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
     example: null
     nullable: true

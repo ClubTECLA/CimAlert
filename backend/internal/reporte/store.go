@@ -24,7 +24,7 @@ func NewStore(pool *pgxpool.Pool) *Store {
 // validarDependenciaActiva comprueba, dentro de la transacción que va a
 // escribir, que la dependencia existe y sigue activa. El FOR UPDATE evita que
 // un administrador la desactive entre esta comprobación y el INSERT/UPDATE.
-func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaID *int) error {
+func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaID *uuid.UUID) error {
 	if dependenciaID == nil {
 		return nil
 	}
@@ -46,7 +46,7 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // toca reportes de su propia dependencia, o cualquier reporte sin
 // dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
 // cuando no está autorizado.
-func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, rol string, userID uuid.UUID, reporteDependenciaID *int) (bool, error) {
+func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, rol string, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
 	if rol == "admin" {
 		return true, nil
 	}
@@ -347,7 +347,7 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		if err != nil {
 			return err // pgx.ErrNoRows
 		}
-		if !igualIntPtr(reporte.DependenciaID, arg.DependenciaIDEsperada) {
+		if !igualUUIDPtr(reporte.DependenciaID, arg.DependenciaIDEsperada) {
 			return ErrDependenciaConflicto
 		}
 
@@ -360,7 +360,7 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 			return ErrDependenciaSinPermiso
 		}
 
-		if !igualIntPtr(reporte.DependenciaID, arg.DependenciaID) {
+		if !igualUUIDPtr(reporte.DependenciaID, arg.DependenciaID) {
 			if err := validarDependenciaActiva(ctx, q, arg.DependenciaID); err != nil {
 				return err
 			}
@@ -391,7 +391,7 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 	return detalle, cambio, nil
 }
 
-func igualIntPtr(a, b *int) bool {
+func igualUUIDPtr(a, b *uuid.UUID) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

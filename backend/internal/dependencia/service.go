@@ -18,11 +18,11 @@ const (
 // falso en memoria.
 type store interface {
 	ListDependencias(ctx context.Context, incluirInactivas bool) ([]sqlc.Dependencia, error)
-	GetDependenciaPorId(ctx context.Context, id int) (sqlc.Dependencia, error)
+	GetDependenciaPorId(ctx context.Context, id uuid.UUID) (sqlc.Dependencia, error)
 	CreateDependenciaTx(ctx context.Context, arg CreateDependenciaTxParams) (sqlc.Dependencia, error)
 	UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error)
-	DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UUID) error
-	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error)
+	DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error
+	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 }
 
 type Service struct {
@@ -50,7 +50,7 @@ func (s *Service) ListarDependencias(ctx context.Context, incluirInactivas bool)
 }
 
 // ObtenerDependencia devuelve una dependencia por su id.
-func (s *Service) ObtenerDependencia(ctx context.Context, id int) (Dependencia, error) {
+func (s *Service) ObtenerDependencia(ctx context.Context, id uuid.UUID) (Dependencia, error) {
 	d, err := s.store.GetDependenciaPorId(ctx, id)
 	if err != nil {
 		if db.IsNotFound(err) {
@@ -84,7 +84,7 @@ func (s *Service) CrearDependencia(ctx context.Context, actorID uuid.UUID, nombr
 
 // ActualizarDependencia actualiza una dependencia existente. Solo se puede
 // cambiar el nombre y el estado activo. Los campos nil no se modifican.
-func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, id int, nombre *string, estaActiva *bool) (Dependencia, error) {
+func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, id uuid.UUID, nombre *string, estaActiva *bool) (Dependencia, error) {
 	var nombreNorm *string
 	if nombre != nil {
 		n := strings.TrimSpace(*nombre)
@@ -114,7 +114,7 @@ func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, 
 
 // BorrarDependencia borra una dependencia. No se puede borrar si tiene
 // reportes asignados ni usuarios ligados.
-func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id int) error {
+func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
 	usuarios, err := s.store.CountUsuariosByDependenciaId(ctx, &id)
 	if err != nil {
 		return err

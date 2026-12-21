@@ -1548,7 +1548,7 @@ func TestDependenciasCatalogo(t *testing.T) {
 		t.Fatalf("dependencia creada = %+v, quería %q activa", creada, nombre)
 	}
 
-	ruta := "/v1/dependencias/" + strconv.Itoa(creada.Id)
+	ruta := "/v1/dependencias/" + creada.Id.String()
 
 	// Desactivar por estado, luego renombrar sin esta_activa: sigue inactiva.
 	actualizada := decode[httpapi.ActualizarDependencia200JSONResponse](t,
@@ -1581,15 +1581,15 @@ func TestDependenciasCatalogo(t *testing.T) {
 	asignado := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil}))
 	if asignado.DependenciaId == nil || *asignado.DependenciaId != creada.Id {
-		t.Fatalf("asignar dependencia = %+v, quería dependencia_id=%d", asignado.DependenciaId, creada.Id)
+		t.Fatalf("asignar dependencia = %+v, quería dependencia_id=%s", asignado.DependenciaId, creada.Id)
 	}
 
 	// Precondición incorrecta: conflicto y no sobrescribe.
 	admin.expect(http.StatusConflict, http.MethodPatch,
-		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": 99999})
+		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": nil, "dependencia_id_esperada": "00000000-0000-0000-0000-000000000000"})
 	sinCambios := decode[httpapi.Reporte](t, admin.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+reporte.Id.String(), nil))
 	if sinCambios.DependenciaId == nil || *sinCambios.DependenciaId != creada.Id {
-		t.Fatalf("conflicto sobrescribió dependencia = %+v, quería %d", sinCambios.DependenciaId, creada.Id)
+		t.Fatalf("conflicto sobrescribió dependencia = %+v, quería %s", sinCambios.DependenciaId, creada.Id)
 	}
 
 	admin.expect(http.StatusBadRequest, http.MethodDelete, ruta, nil)
@@ -1632,7 +1632,7 @@ func TestDependenciasNombresCaseInsensitiveYUsuariosLigados(t *testing.T) {
 
 	// 4) Renombrar "CFE Test <suf>" al mismo nombre que "Bomberos Test <suf>" pero en
 	//    minuscula (distinto caso, existente) -> 409 por el indice lower(nombre).
-	ruta := "/v1/dependencias/" + strconv.Itoa(cfe.Id)
+	ruta := "/v1/dependencias/" + cfe.Id.String()
 	admin.expect(http.StatusConflict, http.MethodPatch, ruta, map[string]any{"nombre": strings.ToLower(nombreB)})
 
 	// 5) Renombrar "CFE Test <suf>" a "Proteccion Civil Test <suf>" -> 200, nombre preservado tal cual.
@@ -1666,7 +1666,7 @@ func TestDependenciasNombresCaseInsensitiveYUsuariosLigados(t *testing.T) {
 	admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
 
 	// "Bomberos Test <suf>" sigue borrable (sin usuarios ligados).
-	rutaB := "/v1/dependencias/" + strconv.Itoa(bomberos.Id)
+	rutaB := "/v1/dependencias/" + bomberos.Id.String()
 	admin.expect(http.StatusNoContent, http.MethodDelete, rutaB, nil)
 }
 
@@ -1686,7 +1686,7 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	depB := decode[httpapi.CrearDependencia201JSONResponse](t,
 		admin.expect(http.StatusCreated, http.MethodPost, "/v1/dependencias", map[string]any{"nombre": "Dep B " + uuid.NewString()[:8]}))
 
-	ligarDep := func(c *testClient, depID int) {
+	ligarDep := func(c *testClient, depID uuid.UUID) {
 		me := decode[httpapi.UsuarioMeResponse](t, c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
 		if _, err := testPool(t).Exec(t.Context(),
 			`UPDATE users SET dependencia_id = $1 WHERE id = $2`, depID, me.Id); err != nil {
@@ -1704,14 +1704,14 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	ciudadano := newTestClient(t)
 	ciudadano.login()
 
-	crearReporte := func(c *testClient, depID *int) uuid.UUID {
+	crearReporte := func(c *testClient, depID *uuid.UUID) uuid.UUID {
 		body := map[string]any{"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382}
 		if depID != nil {
 			body["dependencia_id"] = *depID
 		}
 		return decode[httpapi.Reporte](t, c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", body)).Id
 	}
-	ptr := func(v int) *int { return &v }
+	ptr := func(v uuid.UUID) *uuid.UUID { return &v }
 
 	// Reportes: de A, de B y sin dependencia.
 	repA := crearReporte(admin, ptr(depA.Id))
@@ -1730,7 +1730,7 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 		"/v1/reportes/"+repSinDep.String()+"/estado", map[string]any{"estado": "Verificado"})
 
 	// Allow: reportes frescos porque Verificado es final.
-	estadoOK := func(c *testClient, depID *int) {
+	estadoOK := func(c *testClient, depID *uuid.UUID) {
 		id := crearReporte(c, depID)
 		c.expect(http.StatusOK, http.MethodPatch,
 			"/v1/reportes/"+id.String()+"/estado", map[string]any{"estado": "Verificado"})
@@ -1760,7 +1760,7 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	tagsOK(ciudadano, repSinDep) // ciudadano sobre reporte sin dependencia
 
 	// --- Eliminar (DELETE) ------------------------------------------------
-	elim := func(c *testClient, depID *int) uuid.UUID {
+	elim := func(c *testClient, depID *uuid.UUID) uuid.UUID {
 		return crearReporte(c, depID)
 	}
 	del := func(c *testClient, id uuid.UUID, want int) {
@@ -1801,12 +1801,12 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	// La precondicion dependencia_id_esperada se evalúa ANTÉS de la
 	// autorización, así que para que ciudadano reciba 403 (y no 409) la
 	// expectación debe coincidir con el valor actual.
-	asignarOK := func(c *testClient, id uuid.UUID, depID, esperada *int) {
+	asignarOK := func(c *testClient, id uuid.UUID, depID, esperada *uuid.UUID) {
 		body := map[string]any{"dependencia_id": depID, "dependencia_id_esperada": esperada}
 		c.expect(http.StatusOK, http.MethodPatch,
 			"/v1/reportes/"+id.String()+"/dependencia", body)
 	}
-	asignarNo := func(c *testClient, id uuid.UUID, depID, esperada *int) {
+	asignarNo := func(c *testClient, id uuid.UUID, depID, esperada *uuid.UUID) {
 		body := map[string]any{"dependencia_id": depID, "dependencia_id_esperada": esperada}
 		c.expect(http.StatusForbidden, http.MethodPatch,
 			"/v1/reportes/"+id.String()+"/dependencia", body)

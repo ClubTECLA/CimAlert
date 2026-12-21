@@ -2,7 +2,6 @@ package dependencia
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
@@ -35,7 +34,7 @@ func (s *Store) CreateDependenciaTx(ctx context.Context, arg CreateDependenciaTx
 			return err
 		}
 		return historial.Registrar(ctx, q, arg.ActorID, "dependencia.crear", "dependencia",
-			strconv.Itoa(dependencia.ID), map[string]any{"nombre": dependencia.Nombre})
+			dependencia.ID.String(), map[string]any{"nombre": dependencia.Nombre})
 	})
 	if err != nil {
 		return sqlc.Dependencia{}, err
@@ -76,7 +75,7 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 			return err
 		}
 		return historial.Registrar(ctx, q, arg.ActorID, "dependencia.actualizar", "dependencia",
-			strconv.Itoa(dependencia.ID),
+			dependencia.ID.String(),
 			map[string]any{"nombre": dependencia.Nombre, "esta_activa": dependencia.EstaActiva})
 	})
 	if err != nil {
@@ -90,7 +89,7 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 // historial, en la misma transacción. Devuelve pgx.ErrNoRows si no existe.
 // No permite borrar una dependencia con usuarios ligados o con reportes
 // asignados.
-func (s *Store) DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UUID) error {
+func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		n, err := q.CountUsuariosByDependenciaId(ctx, &id)
 		if err != nil {
@@ -108,6 +107,6 @@ func (s *Store) DeleteDependenciaTx(ctx context.Context, id int, actorID uuid.UU
 			return pgx.ErrNoRows
 		}
 		return historial.Registrar(ctx, q, actorID, "dependencia.borrar", "dependencia",
-			strconv.Itoa(id), nil)
+			id.String(), nil)
 	})
 }

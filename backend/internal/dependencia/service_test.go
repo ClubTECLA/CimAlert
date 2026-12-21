@@ -15,19 +15,17 @@ import (
 
 // fakeDependenciaStore cumple la interfaz store en memoria.
 type fakeDependenciaStore struct {
-	dependencias   map[int]sqlc.Dependencia
-	nextID         int
+	dependencias   map[uuid.UUID]sqlc.Dependencia
 	createErr      error
 	deleteErr      error
 	deleteFKErr    bool
-	usuariosLigados map[int]int
+	usuariosLigados map[uuid.UUID]int
 }
 
 func newFakeDependenciaStore() *fakeDependenciaStore {
 	return &fakeDependenciaStore{
-		dependencias:   map[int]sqlc.Dependencia{},
-		nextID:         1,
-		usuariosLigados: map[int]int{},
+		dependencias:   map[uuid.UUID]sqlc.Dependencia{},
+		usuariosLigados: map[uuid.UUID]int{},
 	}
 }
 
@@ -41,7 +39,7 @@ func (f *fakeDependenciaStore) ListDependencias(_ context.Context, incluirInacti
 	return rows, nil
 }
 
-func (f *fakeDependenciaStore) GetDependenciaPorId(_ context.Context, id int) (sqlc.Dependencia, error) {
+func (f *fakeDependenciaStore) GetDependenciaPorId(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
 	d, ok := f.dependencias[id]
 	if !ok {
 		return sqlc.Dependencia{}, pgx.ErrNoRows
@@ -59,13 +57,13 @@ func (f *fakeDependenciaStore) CreateDependenciaTx(_ context.Context, arg Create
 			return sqlc.Dependencia{}, &pgconn.PgError{Code: "23505", ConstraintName: "dependencias_nombre_key"}
 		}
 	}
+	id := uuid.New()
 	d := sqlc.Dependencia{
-		ID:         f.nextID,
+		ID:         id,
 		Nombre:     arg.Nombre,
 		EstaActiva: true,
 	}
-	f.dependencias[f.nextID] = d
-	f.nextID++
+	f.dependencias[id] = d
 	return d, nil
 }
 
@@ -87,14 +85,14 @@ func (f *fakeDependenciaStore) UpdateDependenciaTx(_ context.Context, arg Actual
 	return d, nil
 }
 
-func (f *fakeDependenciaStore) CountUsuariosByDependenciaId(_ context.Context, dependenciaID *int) (int, error) {
+func (f *fakeDependenciaStore) CountUsuariosByDependenciaId(_ context.Context, dependenciaID *uuid.UUID) (int, error) {
 	if dependenciaID == nil {
 		return 0, nil
 	}
 	return f.usuariosLigados[*dependenciaID], nil
 }
 
-func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id int, _ uuid.UUID) error {
+func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id uuid.UUID, _ uuid.UUID) error {
 	if f.deleteErr != nil {
 		return f.deleteErr
 	}
@@ -119,9 +117,10 @@ func TestListarDependencias(t *testing.T) {
 	require.NoError(t, err)
 	_, err = store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "CFE", ActorID: uuid.New()})
 	require.NoError(t, err)
-	_, err = store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Inactiva", ActorID: uuid.New()})
-	require.NoError(t, err)
-	store.dependencias[3] = sqlc.Dependencia{ID: 3, Nombre: "Inactiva", EstaActiva: false}
+
+	// Una inactiva insertada directamente (no pasa por CreateDependenciaTx).
+	inactivaID := uuid.New()
+	store.dependencias[inactivaID] = sqlc.Dependencia{ID: inactivaID, Nombre: "Inactiva", EstaActiva: false}
 
 	lista, err := svc.ListarDependencias(context.Background(), false)
 	require.NoError(t, err)
@@ -141,7 +140,7 @@ func TestCrearDependencia(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Protección Civil", d.Nombre)
 	require.True(t, d.EstaActiva)
-	require.Equal(t, 1, d.ID)
+	require.False(t, d.ID == uuid.Nil)
 
 	_, err = svc.CrearDependencia(context.Background(), actorID, "Protección Civil")
 	require.ErrorIs(t, err, ErrNombreTomado)
@@ -165,7 +164,7 @@ func TestObtenerDependencia(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Bomberos", obtenida.Nombre)
 
-	_, err = svc.ObtenerDependencia(context.Background(), 999)
+	_, err = svc.ObtenerDependencia(context.Background(), uuid.Nil)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 }
 
@@ -193,7 +192,7 @@ func TestActualizarDependencia(t *testing.T) {
 
 	nombreX := "X"
 	activo := true
-	_, err = svc.ActualizarDependencia(context.Background(), actorID, 999, &nombreX, &activo)
+	_, err = svc.ActualizarDependencia(context.Background(), actorID, uuid.Nil, &nombreX, &activo)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 
 	vacio := ""
@@ -215,7 +214,7 @@ func TestBorrarDependencia(t *testing.T) {
 	_, err = svc.ObtenerDependencia(context.Background(), d.ID)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 
-	err = svc.BorrarDependencia(context.Background(), actorID, 999)
+	err = svc.BorrarDependencia(context.Background(), actorID, uuid.Nil)
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 
 	// No se puede borrar ni desactivar una dependencia con usuarios ligados.
@@ -233,20 +232,20 @@ func TestBorrarDependencia(t *testing.T) {
 
 	// Sin usuarios ligados, desactivar sí se permite.
 	store3 := newFakeDependenciaStore()
-	_, err = store3.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Limpia", ActorID: actorID})
+	d3, err := store3.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Limpia", ActorID: actorID})
 	require.NoError(t, err)
 	svc3 := NewService(store3)
-	_, err = svc3.ActualizarDependencia(context.Background(), actorID, 1, nil, &inactiva)
+	_, err = svc3.ActualizarDependencia(context.Background(), actorID, d3.ID, nil, &inactiva)
 	require.NoError(t, err)
-	err = svc3.BorrarDependencia(context.Background(), actorID, 1)
+	err = svc3.BorrarDependencia(context.Background(), actorID, d3.ID)
 	require.NoError(t, err)
 
 	store4 := newFakeDependenciaStore()
 	store4.deleteFKErr = true
 	svc4 := NewService(store4)
-	_, err = store4.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
+	d4, err := store4.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Con reportes", ActorID: actorID})
 	require.NoError(t, err)
-	err = svc4.BorrarDependencia(context.Background(), actorID, 1)
+	err = svc4.BorrarDependencia(context.Background(), actorID, d4.ID)
 	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
 }
 

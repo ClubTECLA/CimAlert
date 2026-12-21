@@ -104,7 +104,7 @@ type Resumen struct {
 	IncidenteID   int
 	Titulo        string
 	Direccion     *string
-	DependenciaID *int
+	DependenciaID *uuid.UUID
 	CreatedAt     time.Time
 	EstadoActual  sqlc.Estado
 	Avistamientos int
@@ -128,7 +128,7 @@ type Nuevo struct {
 	Longitude      float64
 	EsOficial      bool
 	Direccion      *string
-	DependenciaID  *int
+	DependenciaID  *uuid.UUID
 }
 
 // CambiarEstadoTxParams es lo que necesita el cambio de estado de un
@@ -171,8 +171,8 @@ type ActualizarTagsTxParams struct {
 // historial y la autorización por dependencia.
 type AsignarDependenciaTxParams struct {
 	ReporteID              uuid.UUID
-	DependenciaID          *int
-	DependenciaIDEsperada  *int
+	DependenciaID          *uuid.UUID
+	DependenciaIDEsperada  *uuid.UUID
 	Rol                    string
 	ActorID                uuid.UUID
 }

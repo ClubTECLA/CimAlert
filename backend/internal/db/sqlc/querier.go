@@ -29,7 +29,7 @@ type Querier interface {
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
-	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error)
+	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
@@ -68,7 +68,7 @@ type Querier interface {
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
-	DeleteDependencia(ctx context.Context, id int) (int64, error)
+	DeleteDependencia(ctx context.Context, id uuid.UUID) (int64, error)
 	// Quita de todos los reportes las confirmaciones de los tags que se van a
 	// borrar del catálogo. Va antes de DeleteTags: así el trigger
 	// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
@@ -110,11 +110,11 @@ type Querier interface {
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
 	GetDefaultRole(ctx context.Context) (Role, error)
-	GetDependenciaActivaById(ctx context.Context, id int) (Dependencia, error)
-	GetDependenciaById(ctx context.Context, id int) (Dependencia, error)
-	GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*int, error)
-	GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*int, error)
-	GetDependenciaPorId(ctx context.Context, id int) (Dependencia, error)
+	GetDependenciaActivaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	GetDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	GetDependenciaPorId(ctx context.Context, id uuid.UUID) (Dependencia, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
@@ -234,7 +234,7 @@ type Querier interface {
 	LockCambioRol(ctx context.Context) error
 	// Bloquea la fila de la dependencia durante la transacción para que el
 	// administrador no pueda desactivarla entre el chequeo y la asignación.
-	LockDependenciaById(ctx context.Context, id int) (Dependencia, error)
+	LockDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
 	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del

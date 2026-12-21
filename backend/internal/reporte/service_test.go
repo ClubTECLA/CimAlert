@@ -51,7 +51,7 @@ type fakeReporteStore struct {
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
 	enArea       []sqlc.ListReportesEnAreaRow
-	dependencias map[int]sqlc.Dependencia
+	dependencias map[uuid.UUID]sqlc.Dependencia
 
 	lastArg                 CreateTxParams
 	lastListArg             sqlc.ListReportesResumenParams
@@ -91,7 +91,7 @@ func newFakeReporteStore() *fakeReporteStore {
 		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
 		locations:    map[uuid.UUID][]sqlc.Location{},
 		userReportes: map[uuid.UUID]sqlc.UsersReport{},
-		dependencias: map[int]sqlc.Dependencia{},
+		dependencias: map[uuid.UUID]sqlc.Dependencia{},
 	}
 }
 
@@ -445,11 +445,11 @@ func TestReporteService_Crear_NoOficialCiudadano(t *testing.T) {
 
 func TestReporteService_Crear_DependenciaNoPermitidaParaCiudadano(t *testing.T) {
 	store := newFakeReporteStore()
-	store.dependencias[1] = sqlc.Dependencia{ID: 1, Nombre: "Protección Civil", EstaActiva: true}
+	store.dependencias[uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")] = sqlc.Dependencia{ID: uuid.MustParse("550e8400-e29b-41d4-a716-446655440001"), Nombre: "Protección Civil", EstaActiva: true}
 	publicador := &fakePublicador{}
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
 
-	depID := 1
+	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
 	_, err := svc.Crear(context.Background(), Nuevo{
 		UserID:        uuid.New(),
 		Rol:           RolCiudadano,
@@ -652,7 +652,7 @@ func TestReporteService_AgregarAvistamiento_NoEncontrado(t *testing.T) {
 
 func TestReporteService_ListarCercanos_SinFiltros(t *testing.T) {
 	store := newFakeReporteStore()
-	dependenciaID := 7
+	dependenciaID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440007")
 	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DependenciaID: &dependenciaID, DistanciaM: 12.5}}
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
@@ -660,7 +660,7 @@ func TestReporteService_ListarCercanos_SinFiltros(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListarCercanos() error = %v", err)
 	}
-	if len(rows) != 1 || rows[0].DistanciaM != 12.5 || rows[0].DependenciaID == nil || *rows[0].DependenciaID != 7 {
+	if len(rows) != 1 || rows[0].DistanciaM != 12.5 || rows[0].DependenciaID == nil || *rows[0].DependenciaID != uuid.MustParse("550e8400-e29b-41d4-a716-446655440007") {
 		t.Fatalf("ListarCercanos() = %+v, want la fila de la store con dependencia_id=7", rows)
 	}
 	a := store.lastCercanosArg
@@ -935,14 +935,14 @@ func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
 	}
 
 	// Si la precondición no coincide, debe fallar con conflicto y no cambiar.
-	otro := 99
+	otro := uuid.MustParse("550e8400-e29b-41d4-a716-446655440099")
 	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, &otro)
 	if !errors.Is(err, ErrDependenciaConflicto) {
 		t.Fatalf("AsignarDependencia() error = %v, want %v", err, ErrDependenciaConflicto)
 	}
 
 	// Cambio válido cuando la precondición coincide.
-	depID := 1
+	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
 	store.dependencias[depID] = sqlc.Dependencia{ID: depID, Nombre: "CFE", EstaActiva: true}
 	publicador.reset()
 	res, err := svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, &depID, nil)
@@ -969,7 +969,7 @@ func (f *fakeReporteStore) EliminarReporte(_ context.Context, _ string, id, _ uu
 	return nil
 }
 
-func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
 	d, ok := f.dependencias[id]
 	if !ok {
 		return sqlc.Dependencia{}, pgx.ErrNoRows
@@ -977,7 +977,7 @@ func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id int) (sqlc.D
 	return d, nil
 }
 
-func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
 	d, ok := f.dependencias[id]
 	if !ok || !d.EstaActiva {
 		return sqlc.Dependencia{}, pgx.ErrNoRows
@@ -985,7 +985,7 @@ func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id int) (
 	return d, nil
 }
 
-func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id int) (sqlc.Dependencia, error) {
+func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
 	return f.GetDependenciaById(context.Background(), id)
 }
 
@@ -996,10 +996,10 @@ func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg Asig
 	if !ok {
 		return Detalle{}, false, pgx.ErrNoRows
 	}
-	if !igualIntPtr(r.DependenciaID, arg.DependenciaIDEsperada) {
+	if !igualUUIDPtr(r.DependenciaID, arg.DependenciaIDEsperada) {
 		return Detalle{}, false, ErrDependenciaConflicto
 	}
-	cambio := !igualIntPtr(r.DependenciaID, arg.DependenciaID)
+	cambio := !igualUUIDPtr(r.DependenciaID, arg.DependenciaID)
 	r.DependenciaID = arg.DependenciaID
 	f.byID[arg.ReporteID] = r
 	punto, _ := f.puntos[arg.ReporteID]

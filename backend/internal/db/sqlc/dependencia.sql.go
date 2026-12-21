@@ -8,6 +8,7 @@ package sqlc
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -17,7 +18,7 @@ FROM users
 WHERE dependencia_id = $1
 `
 
-func (q *Queries) CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *int) (int, error) {
+func (q *Queries) CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error) {
 	row := q.db.QueryRow(ctx, countUsuariosByDependenciaId, dependenciaID)
 	var column_1 int
 	err := row.Scan(&column_1)
@@ -42,7 +43,7 @@ DELETE FROM dependencias
 WHERE id = $1
 `
 
-func (q *Queries) DeleteDependencia(ctx context.Context, id int) (int64, error) {
+func (q *Queries) DeleteDependencia(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteDependencia, id)
 	if err != nil {
 		return 0, err
@@ -56,7 +57,7 @@ FROM dependencias
 WHERE id = $1
 `
 
-func (q *Queries) GetDependenciaPorId(ctx context.Context, id int) (Dependencia, error) {
+func (q *Queries) GetDependenciaPorId(ctx context.Context, id uuid.UUID) (Dependencia, error) {
 	row := q.db.QueryRow(ctx, getDependenciaPorId, id)
 	var i Dependencia
 	err := row.Scan(&i.ID, &i.Nombre, &i.EstaActiva)
@@ -99,7 +100,7 @@ RETURNING id, nombre, esta_activa
 `
 
 type UpdateDependenciaParams struct {
-	ID         int         `json:"id"`
+	ID         uuid.UUID   `json:"id"`
 	Nombre     *string     `json:"nombre"`
 	EstaActiva pgtype.Bool `json:"esta_activa"`
 }

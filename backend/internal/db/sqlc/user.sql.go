@@ -612,7 +612,7 @@ type GetUserWithRolByIDRow struct {
 	State               NullUserState `json:"state"`
 	TerminosVersion     *string       `json:"terminos_version"`
 	TerminosAceptadosAt *time.Time    `json:"terminos_aceptados_at"`
-	DependenciaID       *int          `json:"dependencia_id"`
+	DependenciaID       *uuid.UUID    `json:"dependencia_id"`
 	RolName             string        `json:"rol_name"`
 }
 

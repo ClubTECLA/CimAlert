@@ -27,7 +27,8 @@ properties:
     type: boolean
     description: Si lo creó una autoridad como reporte oficial.
   dependencia_id:
-    type: integer
+    type: string
+    format: uuid
     nullable: true
     description: ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
   latitude:

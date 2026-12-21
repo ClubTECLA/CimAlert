@@ -6,9 +6,10 @@ required:
   - esta_activa
 properties:
   id:
-    type: integer
+    type: string
+    format: uuid
     description: ID de la dependencia.
-    example: 1
+    example: "550e8400-e29b-41d4-a716-446655440000"
   nombre:
     type: string
     maxLength: 100
