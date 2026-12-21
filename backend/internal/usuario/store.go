@@ -311,23 +311,35 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		// existe pero se excluye del conteo: si otrosElegibles == 0, el
 		// objetivo es el último gerente.
 		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
-			otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
-				DependenciaID: objetivoCompleto.DependenciaID,
-				ID:            arg.UserID,
-			})
-			if err != nil {
-				return err
-			}
-			if otrosElegibles == 0 {
-				// Si no queda ningún otro gerente elegible, solo bloquear si
-				// hay reportes en la dependencia que requieran un dueño
-				// rutinario.
-				nReportes, err := q.CountReportesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+			// Bloquear la fila de la dependencia antes de contar gerentes
+			// elegibles y reportes, para serializar con
+			// CreateReporte/AsignarDependenciaReporte (que también hacen
+			// LockDependenciaById) y evitar dejar un reporte huérfano.
+			if _, err := q.LockDependenciaById(ctx, *objetivoCompleto.DependenciaID); err != nil {
+				if !db.IsNotFound(err) {
+					return err
+				}
+				// La dependencia ya no existe: no hay gerentes ni reportes
+				// que proteger.
+			} else {
+				otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+					DependenciaID: objetivoCompleto.DependenciaID,
+					ID:            arg.UserID,
+				})
 				if err != nil {
 					return err
 				}
-				if nReportes > 0 {
-					return ErrDependenciaSinGerentes
+				if otrosElegibles == 0 {
+					// Si no queda ningún otro gerente elegible, solo bloquear si
+					// hay reportes en la dependencia que requieran un dueño
+					// rutinario.
+					nReportes, err := q.CountReportesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+					if err != nil {
+						return err
+					}
+					if nReportes > 0 {
+						return ErrDependenciaSinGerentes
+					}
 				}
 			}
 		}

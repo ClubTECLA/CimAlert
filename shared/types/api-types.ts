@@ -1417,6 +1417,11 @@ export interface components {
             rol_name: string;
             /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
             terminos_version?: string | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id?: string | null;
         };
         /** @description Refresh token de una sesión móvil. */
         refresh_request: {

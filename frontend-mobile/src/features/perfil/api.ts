@@ -6,6 +6,9 @@ export interface UsuarioMeApi {
   email: string;
   username: string;
   rol_name: string;
+  terminos_version?: string | null;
+  /** ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna. */
+  dependencia_id?: string | null;
 }
 
 /** Solo lo que "Mis reportes" lee de ReporteResumen. */

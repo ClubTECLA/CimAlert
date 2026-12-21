@@ -30,16 +30,6 @@ SELECT count(*)::int
 FROM users
 WHERE dependencia_id = $1;
 
--- name: CountGerentesByDependenciaId :one
--- Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
--- (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
--- dependencia sin gerentes al cambiar el rol de su último gerente.
-SELECT count(*)::int
-FROM users u
-JOIN roles r ON r.id = u.rol_id
-WHERE u.dependencia_id = $1
-AND r.nombre <> 'ciudadano';
-
 -- name: CountOtrosGerentesElegiblesByDependenciaId :one
 -- Cuenta los gerentes elegibles (no suspendidos, rol gestor) de una
 -- dependencia, excluyendo al usuario dado. Se usa al degradar un gerente para
@@ -49,7 +39,7 @@ FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.dependencia_id = $1
 AND u.id <> $2
-AND r.nombre <> 'ciudadano'
+AND LOWER(r.nombre) <> 'ciudadano'
 AND u.state IS DISTINCT FROM 'Suspendido';
 
 -- name: GetRolNombreDeUsuario :one

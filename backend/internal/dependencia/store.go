@@ -189,20 +189,32 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 				return err
 			}
 			if !strings.EqualFold(rolNombre, "ciudadano") {
-				otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
-					DependenciaID: u.DependenciaID,
-					ID:            arg.UserID,
-				})
-				if err != nil {
-					return err
-				}
-				if otrosElegibles == 0 {
-					nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+				// Bloquear la fila de la dependencia origen antes de contar
+				// gerentes elegibles y reportes, para serializar con
+				// CreateReporte/AsignarDependenciaReporte (que también hacen
+				// LockDependenciaById) y evitar dejar un reporte huérfano.
+				if _, err := q.LockDependenciaById(ctx, *u.DependenciaID); err != nil {
+					if !db.IsNotFound(err) {
+						return err
+					}
+					// La dependencia ya no existe: no hay gerentes ni reportes
+					// que proteger.
+				} else {
+					otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+						DependenciaID: u.DependenciaID,
+						ID:            arg.UserID,
+					})
 					if err != nil {
 						return err
 					}
-					if nReportes > 0 {
-						return ErrDependenciaSinGerentes
+					if otrosElegibles == 0 {
+						nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+						if err != nil {
+							return err
+						}
+						if nReportes > 0 {
+							return ErrDependenciaSinGerentes
+						}
 					}
 				}
 			}
@@ -312,20 +324,32 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 			return err
 		}
 		if !strings.EqualFold(rolNombre, "ciudadano") {
-			otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
-				DependenciaID: u.DependenciaID,
-				ID:            userID,
-			})
-			if err != nil {
-				return err
-			}
-			if otrosElegibles == 0 {
-				nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+			// Bloquear la fila de la dependencia antes de contar gerentes
+			// elegibles y reportes, para serializar con
+			// CreateReporte/AsignarDependenciaReporte (que también hacen
+			// LockDependenciaById) y evitar dejar un reporte huérfano.
+			if _, err := q.LockDependenciaById(ctx, *u.DependenciaID); err != nil {
+				if !db.IsNotFound(err) {
+					return err
+				}
+				// La dependencia ya no existe: no hay gerentes ni reportes
+				// que proteger.
+			} else {
+				otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+					DependenciaID: u.DependenciaID,
+					ID:            userID,
+				})
 				if err != nil {
 					return err
 				}
-				if nReportes > 0 {
-					return ErrDependenciaSinGerentes
+				if otrosElegibles == 0 {
+					nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+					if err != nil {
+						return err
+					}
+					if nReportes > 0 {
+						return ErrDependenciaSinGerentes
+					}
 				}
 			}
 		}

@@ -15,18 +15,22 @@ import (
 
 // fakeDependenciaStore cumple la interfaz store en memoria.
 type fakeDependenciaStore struct {
-	dependencias   map[uuid.UUID]sqlc.Dependencia
-	usuarios       map[uuid.UUID]sqlc.User
-	createErr      error
-	deleteErr      error
-	deleteFKErr    bool
-	usuariosLigados map[uuid.UUID]int
+	dependencias       map[uuid.UUID]sqlc.Dependencia
+	usuarios           map[uuid.UUID]sqlc.User
+	usuariosConRol     map[uuid.UUID]string
+	reportesPorDep     map[uuid.UUID]int
+	createErr          error
+	deleteErr          error
+	deleteFKErr        bool
+	usuariosLigados    map[uuid.UUID]int
 }
 
 func newFakeDependenciaStore() *fakeDependenciaStore {
 	return &fakeDependenciaStore{
-		dependencias:   map[uuid.UUID]sqlc.Dependencia{},
-		usuarios:       map[uuid.UUID]sqlc.User{},
+		dependencias:    map[uuid.UUID]sqlc.Dependencia{},
+		usuarios:        map[uuid.UUID]sqlc.User{},
+		usuariosConRol:  map[uuid.UUID]string{},
+		reportesPorDep:  map[uuid.UUID]int{},
 		usuariosLigados: map[uuid.UUID]int{},
 	}
 }
@@ -92,6 +96,41 @@ func (f *fakeDependenciaStore) CountUsuariosByDependenciaId(_ context.Context, d
 		return 0, nil
 	}
 	return f.usuariosLigados[*dependenciaID], nil
+}
+
+func (f *fakeDependenciaStore) CountOtrosGerentesElegiblesByDependenciaId(_ context.Context, arg sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error) {
+	n := 0
+	for uid, rol := range f.usuariosConRol {
+		if uid == arg.ID {
+			continue
+		}
+		u, ok := f.usuarios[uid]
+		if !ok {
+			continue
+		}
+		if u.DependenciaID == nil || !igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
+			continue
+		}
+		if rol != "ciudadano" {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeDependenciaStore) CountReportesByDependenciaId(_ context.Context, dependenciaID *uuid.UUID) (int, error) {
+	if dependenciaID == nil {
+		return 0, nil
+	}
+	return f.reportesPorDep[*dependenciaID], nil
+}
+
+func (f *fakeDependenciaStore) GetRolNombreDeUsuario(_ context.Context, userID uuid.UUID) (string, error) {
+	rol, ok := f.usuariosConRol[userID]
+	if !ok {
+		return "", pgx.ErrNoRows
+	}
+	return rol, nil
 }
 
 func (f *fakeDependenciaStore) DeleteDependenciaTx(_ context.Context, id uuid.UUID, _ uuid.UUID) error {
@@ -251,6 +290,128 @@ func TestBorrarDependencia(t *testing.T) {
 	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
 }
 
+func TestAsignarDependenciaUsuarioUltimoGerenteConReportes(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Usuario gerente ligado a la dependencia, con reportes abiertos.
+	gerenteID := uuid.New()
+	store.usuarios[gerenteID] = sqlc.User{ID: gerenteID, Email: strPtr("gerente@test.com"), DependenciaID: &d.ID}
+	store.usuariosConRol[gerenteID] = "rescatista"
+	store.usuariosLigados[d.ID] = 1
+	store.reportesPorDep[d.ID] = 3
+
+	// No se puede desasignar al único gerente si hay reportes abiertos.
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, gerenteID)
+	require.ErrorIs(t, err, ErrDependenciaSinGerentes)
+
+	// El usuario sigue ligado.
+	require.Equal(t, d.ID, *store.usuarios[gerenteID].DependenciaID)
+
+	// Cerrar los reportes: ahora sí se puede desasignar.
+	store.reportesPorDep[d.ID] = 0
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, gerenteID)
+	require.NoError(t, err)
+	require.Nil(t, store.usuarios[gerenteID].DependenciaID)
+}
+
+func TestAsignarDependenciaUsuarioUltimoGerenteSinReportes(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Usuario gerente ligado a la dependencia, sin reportes abiertos.
+	gerenteID := uuid.New()
+	store.usuarios[gerenteID] = sqlc.User{ID: gerenteID, Email: strPtr("gerente@test.com"), DependenciaID: &d.ID}
+	store.usuariosConRol[gerenteID] = "rescatista"
+	store.usuariosLigados[d.ID] = 1
+
+	// Sin reportes abiertos, se puede desasignar al único gerente.
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, gerenteID)
+	require.NoError(t, err)
+	require.Nil(t, store.usuarios[gerenteID].DependenciaID)
+}
+
+func TestAsignarDependenciaUsuarioConOtrosGerentes(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Dos gerentes en la misma dependencia, con reportes abiertos.
+	g1 := uuid.New()
+	g2 := uuid.New()
+	for _, gid := range []uuid.UUID{g1, g2} {
+		store.usuarios[gid] = sqlc.User{ID: gid, Email: strPtr("gerente@test.com"), DependenciaID: &d.ID}
+		store.usuariosConRol[gid] = "rescatista"
+	}
+	store.usuariosLigados[d.ID] = 2
+	store.reportesPorDep[d.ID] = 5
+
+	// Se puede desasignar a uno porque queda otro gerente.
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, g1)
+	require.NoError(t, err)
+	require.Nil(t, store.usuarios[g1].DependenciaID)
+}
+
+func TestAsignarDependenciaUsuarioCiudadano(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Un ciudadano con dependencia asignada: se puede desasignar sin restricción.
+	cid := uuid.New()
+	store.usuarios[cid] = sqlc.User{ID: cid, Email: strPtr("ciudadano@test.com"), DependenciaID: &d.ID}
+	store.usuariosConRol[cid] = "ciudadano"
+	store.usuariosLigados[d.ID] = 1
+	store.reportesPorDep[d.ID] = 3
+
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, cid)
+	require.NoError(t, err)
+	require.Nil(t, store.usuarios[cid].DependenciaID)
+}
+
+func TestAsignarDependenciaUsuarioCambiarDeDependenciaConReportes(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d1, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Dep 1", ActorID: actorID})
+	require.NoError(t, err)
+	d2, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Dep 2", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Usuario gerente de Dep 1 con reportes abiertos, intenta moverse a Dep 2.
+	gid := uuid.New()
+	store.usuarios[gid] = sqlc.User{ID: gid, Email: strPtr("gerente@test.com"), DependenciaID: &d1.ID}
+	store.usuariosConRol[gid] = "rescatista"
+	store.usuariosLigados[d1.ID] = 1
+	store.reportesPorDep[d1.ID] = 2
+
+	// No se puede mover porque es el último gerente de Dep 1 con reportes abiertos.
+	_, err = svc.AsignarDependenciaUsuario(context.Background(), actorID, gid, &d2.ID)
+	require.ErrorIs(t, err, ErrDependenciaSinGerentes)
+	require.Equal(t, d1.ID, *store.usuarios[gid].DependenciaID)
+
+	// Cerrar reportes: ahora sí se puede mover.
+	store.reportesPorDep[d1.ID] = 0
+	_, err = svc.AsignarDependenciaUsuario(context.Background(), actorID, gid, &d2.ID)
+	require.NoError(t, err)
+	require.Equal(t, d2.ID, *store.usuarios[gid].DependenciaID)
+}
+
 func (f *fakeDependenciaStore) AsignarDependenciaUsuarioTx(_ context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error) {
 	u, ok := f.usuarios[arg.UserID]
 	if !ok {
@@ -259,6 +420,33 @@ func (f *fakeDependenciaStore) AsignarDependenciaUsuarioTx(_ context.Context, ar
 	if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 		return u, nil
 	}
+
+	// Si el usuario deja su dependencia actual y es gerente, verificar
+	// que no sea el último gerente con reportes abiertos.
+	if u.DependenciaID != nil && !igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
+		rolNombre, _ := f.GetRolNombreDeUsuario(context.Background(), arg.UserID)
+		if rolNombre != "ciudadano" {
+			otros, _ := f.CountOtrosGerentesElegiblesByDependenciaId(context.Background(), sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+				DependenciaID: u.DependenciaID,
+				ID:            arg.UserID,
+			})
+			if otros == 0 {
+				nReportes, _ := f.CountReportesByDependenciaId(context.Background(), u.DependenciaID)
+				if nReportes > 0 {
+					return sqlc.User{}, ErrDependenciaSinGerentes
+				}
+			}
+		}
+	}
+
+	// Actualizar conteo de usuarios ligados.
+	if u.DependenciaID != nil {
+		f.usuariosLigados[*u.DependenciaID]--
+	}
+	if arg.DependenciaID != nil {
+		f.usuariosLigados[*arg.DependenciaID]++
+	}
+
 	u.DependenciaID = arg.DependenciaID
 	f.usuarios[arg.UserID] = u
 	return u, nil
@@ -269,6 +457,31 @@ func (f *fakeDependenciaStore) DesasignarDependenciaUsuarioTx(_ context.Context,
 	if !ok {
 		return sqlc.User{}, pgx.ErrNoRows
 	}
+
+	// Idempotencia: si ya no tiene dependencia, no hacer nada.
+	if u.DependenciaID == nil {
+		return u, nil
+	}
+
+	// Si el usuario es gerente de su dependencia, verificar que no sea el
+	// último gerente elegible con reportes abiertos.
+	rolNombre, _ := f.GetRolNombreDeUsuario(context.Background(), userID)
+	if rolNombre != "ciudadano" {
+		otros, _ := f.CountOtrosGerentesElegiblesByDependenciaId(context.Background(), sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+			DependenciaID: u.DependenciaID,
+			ID:            userID,
+		})
+		if otros == 0 {
+			nReportes, _ := f.CountReportesByDependenciaId(context.Background(), u.DependenciaID)
+			if nReportes > 0 {
+				return sqlc.User{}, ErrDependenciaSinGerentes
+			}
+		}
+	}
+
+	// Actualizar conteo de usuarios ligados.
+	f.usuariosLigados[*u.DependenciaID]--
+
 	u.DependenciaID = nil
 	f.usuarios[userID] = u
 	return u, nil

@@ -24,6 +24,9 @@ type store interface {
 	UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error)
 	DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error
 	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
+	CountOtrosGerentesElegiblesByDependenciaId(ctx context.Context, arg sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error)
+	CountReportesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
+	GetRolNombreDeUsuario(ctx context.Context, userID uuid.UUID) (string, error)
 	AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error)
 	DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error)
 }
@@ -118,14 +121,6 @@ func (s *Service) ActualizarDependencia(ctx context.Context, actorID uuid.UUID, 
 // BorrarDependencia borra una dependencia. No se puede borrar si tiene
 // reportes asignados ni usuarios ligados.
 func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
-	usuarios, err := s.store.CountUsuariosByDependenciaId(ctx, &id)
-	if err != nil {
-		return err
-	}
-	if usuarios > 0 {
-		return ErrDependenciaTieneUsuarios
-	}
-
 	if err := s.store.DeleteDependenciaTx(ctx, id, actorID); err != nil {
 		if db.IsNotFound(err) {
 			return ErrDependenciaNotFound
