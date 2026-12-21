@@ -33,6 +33,18 @@ FROM
 WHERE
     id = $1;
 
+-- name: GetUserByIDForUpdate :one
+-- Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
+-- evitar carreras entre dos peticiones que modifiquen la misma dependencia
+-- de usuario al mismo tiempo.
+SELECT
+    *
+FROM
+    users
+WHERE
+    id = $1
+FOR UPDATE;
+
 -- name: GetUserWithRolByID :one
 SELECT
     u.*,

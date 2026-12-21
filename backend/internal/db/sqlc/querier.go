@@ -148,6 +148,10 @@ type Querier interface {
 	GetTipoCentroById(ctx context.Context, id int) (TiposCentro, error)
 	GetUserByEmail(ctx context.Context, email *string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	// Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
+	// evitar carreras entre dos peticiones que modifiquen la misma dependencia
+	// de usuario al mismo tiempo.
+	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)

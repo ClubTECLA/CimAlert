@@ -121,8 +121,9 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Verificar que el usuario exista.
-		u, err := q.GetUserByID(ctx, arg.UserID)
+		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
+		// que modifiquen la misma dependencia de usuario al mismo tiempo.
+		u, err := q.GetUserByIDForUpdate(ctx, arg.UserID)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return ErrUsuarioNotFound
@@ -187,8 +188,10 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Verificar que el usuario exista.
-		u, err := q.GetUserByID(ctx, userID)
+		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
+		// que modifiquen la misma dependencia de usuario al mismo tiempo (p. ej.
+		// dos remociones concurrentes que escriban ambas el historial de remoción).
+		u, err := q.GetUserByIDForUpdate(ctx, userID)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return ErrUsuarioNotFound

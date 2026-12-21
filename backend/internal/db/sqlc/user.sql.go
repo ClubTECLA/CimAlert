@@ -491,6 +491,40 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
+SELECT
+    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+FROM
+    users
+WHERE
+    id = $1
+FOR UPDATE
+`
+
+// Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
+// evitar carreras entre dos peticiones que modifiquen la misma dependencia
+// de usuario al mismo tiempo.
+func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByIDForUpdate, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Username,
+		&i.RolID,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PasswordChangedAt,
+		&i.State,
+		&i.TerminosVersion,
+		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
+	)
+	return i, err
+}
+
 const getUserRolForUpdate = `-- name: GetUserRolForUpdate :one
 SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR UPDATE
