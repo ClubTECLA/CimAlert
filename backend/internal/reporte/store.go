@@ -99,8 +99,7 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 		// fila bloqueada (FOR UPDATE) para que un cambio de rol concurrente no se
 		// meta entre el chequeo del service y el commit. El rol que trae el JWT
 		// solo se usa como validación temprana en el service; el autoritativo es
-		// el de la base de datos, leído dentro de la tx (mismo patrón que
-		// puedeTocarReporteTx).
+		// el de la base de datos, leído dentro de la tx.
 		if _, err := q.GetUserByIDForUpdate(ctx, arg.UserID); err != nil {
 			return err
 		}
@@ -108,27 +107,12 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 		if err != nil {
 			return err
 		}
-		if !PuedeGestionar(rolNombre) {
-			if arg.Reporte.EsOficial {
-				return ErrOficialNoPermitido
-			}
-			if arg.Reporte.DependenciaID != nil {
-				return ErrAsignarDependenciaNoPermitido
-			}
+		if !PuedeGestionar(rolNombre) && arg.Reporte.EsOficial {
+			return ErrOficialNoPermitido
 		}
 
-		if err := validarDependenciaActiva(ctx, q, arg.Reporte.DependenciaID); err != nil {
-			return err
-		}
-		if arg.Reporte.DependenciaID != nil {
-			n, err := q.CountUsuariosByDependenciaId(ctx, arg.Reporte.DependenciaID)
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				return dependencia.ErrDependenciaSinUsuarios
-			}
-		}
+		// La dependencia ya no se asigna al crear el reporte; solo se puede
+		// asignar después con PATCH /reportes/{reporteId}/dependencia.
 		reporte, err := q.CreateReporte(ctx, arg.Reporte)
 		if err != nil {
 			return err

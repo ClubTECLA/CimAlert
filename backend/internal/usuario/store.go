@@ -306,16 +306,29 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		}
 
 		// Si el usuario deja de ser gerente y tiene una dependencia,
-		// evitar que la dependencia se quede sin gerentes. Se cuenta ANTES de
-		// cambiar el rol, así que este usuario aún se incluye en el conteo:
-		// n == 1 significa que es el único gerente.
+		// evitar que la dependencia se quede sin gerentes elegibles. Se
+		// cuenta ANTES de cambiar el rol, así que el usuario objetivo aún
+		// existe pero se excluye del conteo: si otrosElegibles == 0, el
+		// objetivo es el último gerente.
 		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
-			n, err := q.CountGerentesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+			otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+				DependenciaID: objetivoCompleto.DependenciaID,
+				ID:            arg.UserID,
+			})
 			if err != nil {
 				return err
 			}
-			if n <= 1 {
-				return ErrDependenciaSinGerentes
+			if otrosElegibles == 0 {
+				// Si no queda ningún otro gerente elegible, solo bloquear si
+				// hay reportes en la dependencia que requieran un dueño
+				// rutinario.
+				nReportes, err := q.CountReportesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if nReportes > 0 {
+					return ErrDependenciaSinGerentes
+				}
 			}
 		}
 

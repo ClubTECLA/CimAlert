@@ -443,29 +443,6 @@ func TestReporteService_Crear_NoOficialCiudadano(t *testing.T) {
 	}
 }
 
-func TestReporteService_Crear_DependenciaNoPermitidaParaCiudadano(t *testing.T) {
-	store := newFakeReporteStore()
-	store.dependencias[uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")] = sqlc.Dependencia{ID: uuid.MustParse("550e8400-e29b-41d4-a716-446655440001"), Nombre: "Protección Civil", EstaActiva: true}
-	publicador := &fakePublicador{}
-	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
-
-	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
-	_, err := svc.Crear(context.Background(), Nuevo{
-		UserID:        uuid.New(),
-		Rol:           RolCiudadano,
-		IncidenteID:   42,
-		Latitude:      32.5027,
-		Longitude:     -117.00371,
-		DependenciaID: &depID,
-	})
-	if !errors.Is(err, ErrAsignarDependenciaNoPermitido) {
-		t.Fatalf("Crear() error = %v, want %v", err, ErrAsignarDependenciaNoPermitido)
-	}
-	if publicador.publicado {
-		t.Fatal("Crear() no debía publicar evento cuando el rol no puede asignar dependencia")
-	}
-}
-
 func TestReporteService_Crear_IncidenteNoExiste(t *testing.T) {
 	store := newFakeReporteStore()
 	store.createErr = &pgconn.PgError{Code: "23503", ConstraintName: "reporte_incidente_id_fkey"}

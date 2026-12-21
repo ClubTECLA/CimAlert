@@ -31,6 +31,22 @@ func (q *Queries) AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvi
 	return i, err
 }
 
+const countReportesByDependenciaId = `-- name: CountReportesByDependenciaId :one
+SELECT count(*)::int
+FROM reporte
+WHERE dependencia_id = $1
+`
+
+// Cuenta los reportes de una dependencia. Se usa al degradar al último
+// gerente de una dependencia para saber si hay reportes que requieran un
+// dueño rutinario.
+func (q *Queries) CountReportesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error) {
+	row := q.db.QueryRow(ctx, countReportesByDependenciaId, dependenciaID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countTagsByIncidenteId = `-- name: CountTagsByIncidenteId :one
 SELECT count(*)::int
 FROM tags

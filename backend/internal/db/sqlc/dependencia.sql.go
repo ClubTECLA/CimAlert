@@ -63,6 +63,31 @@ func (q *Queries) CountGerentesByDependenciaId(ctx context.Context, dependenciaI
 	return column_1, err
 }
 
+const countOtrosGerentesElegiblesByDependenciaId = `-- name: CountOtrosGerentesElegiblesByDependenciaId :one
+SELECT count(*)::int
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.dependencia_id = $1
+AND u.id <> $2
+AND r.nombre <> 'ciudadano'
+AND u.state IS DISTINCT FROM 'Suspendido'
+`
+
+type CountOtrosGerentesElegiblesByDependenciaIdParams struct {
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
+	ID            uuid.UUID  `json:"id"`
+}
+
+// Cuenta los gerentes elegibles (no suspendidos, rol gestor) de una
+// dependencia, excluyendo al usuario dado. Se usa al degradar un gerente para
+// saber si queda al menos otro gerente que pueda gestionar los reportes.
+func (q *Queries) CountOtrosGerentesElegiblesByDependenciaId(ctx context.Context, arg CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error) {
+	row := q.db.QueryRow(ctx, countOtrosGerentesElegiblesByDependenciaId, arg.DependenciaID, arg.ID)
+	var column_1 int
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countUsuariosByDependenciaId = `-- name: CountUsuariosByDependenciaId :one
 SELECT count(*)::int
 FROM users

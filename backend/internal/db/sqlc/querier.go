@@ -30,7 +30,15 @@ type Querier interface {
 	// (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
 	// dependencia sin gerentes al cambiar el rol de su último gerente.
 	CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
+	// Cuenta los gerentes elegibles (no suspendidos, rol gestor) de una
+	// dependencia, excluyendo al usuario dado. Se usa al degradar un gerente para
+	// saber si queda al menos otro gerente que pueda gestionar los reportes.
+	CountOtrosGerentesElegiblesByDependenciaId(ctx context.Context, arg CountOtrosGerentesElegiblesByDependenciaIdParams) (int, error)
 	CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUID) (int64, error)
+	// Cuenta los reportes de una dependencia. Se usa al degradar al último
+	// gerente de una dependencia para saber si hay reportes que requieran un
+	// dueño rutinario.
+	CountReportesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)

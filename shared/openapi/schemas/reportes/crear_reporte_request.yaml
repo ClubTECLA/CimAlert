@@ -29,9 +29,3 @@ properties:
     maxLength: 255
     description: Dirección legible del punto; arma el título del reporte.
     example: Calle Flores Magón 8267 · Zona Centro
-  dependencia_id:
-    type: string
-    format: uuid
-    nullable: true
-    description: ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
-    example: "550e8400-e29b-41d4-a716-446655440000"

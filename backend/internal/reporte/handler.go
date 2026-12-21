@@ -90,25 +90,20 @@ func (h *Handler) CrearReporte(ctx context.Context, request httpapi.CrearReporte
 	esOficial := b.EsOficial != nil && *b.EsOficial
 
 	nuevoReporte := Nuevo{
-		UserID:        userID,
-		Rol:           rol,
-		IncidenteID:   b.IncidenteId,
-		Latitude:      b.Latitude,
-		Longitude:     b.Longitude,
-		EsOficial:     esOficial,
-		Direccion:     b.Direccion,
-		DependenciaID: b.DependenciaId,
+		UserID:      userID,
+		Rol:         rol,
+		IncidenteID: b.IncidenteId,
+		Latitude:    b.Latitude,
+		Longitude:   b.Longitude,
+		EsOficial:   esOficial,
+		Direccion:   b.Direccion,
 	}
 	r, err := h.svc.Crear(ctx, nuevoReporte)
 	if err != nil {
 		if errors.Is(err, ErrIncidenteNotFound) {
 			return httpapi.CrearReporte400JSONResponse{Message: "incidente no encontrado"}, nil
 		}
-		if errors.Is(err, ErrDependenciaNotFound) {
-			return httpapi.CrearReporte400JSONResponse{Message: "dependencia no encontrada"}, nil
-		}
 		return nil, err
-
 	}
 
 	return httpapi.CrearReporte201JSONResponse(toReporte(r)), nil

@@ -213,6 +213,14 @@ UPDATE reporte
 SET dependencia_id = NULL, updated_at = now()
 WHERE dependencia_id = $1;
 
+-- name: CountReportesByDependenciaId :one
+-- Cuenta los reportes de una dependencia. Se usa al degradar al último
+-- gerente de una dependencia para saber si hay reportes que requieran un
+-- dueño rutinario.
+SELECT count(*)::int
+FROM reporte
+WHERE dependencia_id = $1;
+
 -- name: GetDependenciaById :one
 SELECT id, nombre, esta_activa
 FROM dependencias

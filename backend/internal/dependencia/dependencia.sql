@@ -40,6 +40,18 @@ JOIN roles r ON r.id = u.rol_id
 WHERE u.dependencia_id = $1
 AND r.nombre <> 'ciudadano';
 
+-- name: CountOtrosGerentesElegiblesByDependenciaId :one
+-- Cuenta los gerentes elegibles (no suspendidos, rol gestor) de una
+-- dependencia, excluyendo al usuario dado. Se usa al degradar un gerente para
+-- saber si queda al menos otro gerente que pueda gestionar los reportes.
+SELECT count(*)::int
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.dependencia_id = $1
+AND u.id <> $2
+AND r.nombre <> 'ciudadano'
+AND u.state IS DISTINCT FROM 'Suspendido';
+
 -- name: GetRolNombreDeUsuario :one
 SELECT r.nombre
 FROM users u

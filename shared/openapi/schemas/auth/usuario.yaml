@@ -24,3 +24,8 @@ properties:
     type: string
     nullable: true
     description: Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado).
+  dependencia_id:
+    type: string
+    format: uuid
+    nullable: true
+    description: ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.

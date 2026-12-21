@@ -99,8 +99,8 @@ func (h *Handler) BorrarDependencia(ctx context.Context, request httpapi.BorrarD
 }
 
 // toUsuarioRespuesta convierte una fila de sqlc.User en el tipo de respuesta
-// HTTP. Nota: httpapi.Usuario no incluye dependencia_id, así que solo se
-// devuelven los campos comunes.
+// HTTP, incluyendo dependencia_id para que la respuesta sirva como read-back
+// de la membresía asignada.
 func toUsuarioRespuesta(u sqlc.User) httpapi.Usuario {
 	var email openapi_types.Email
 	if u.Email != nil {
@@ -113,6 +113,7 @@ func toUsuarioRespuesta(u sqlc.User) httpapi.Usuario {
 		Username:       u.Username,
 		CreatedAt:      u.CreatedAt,
 		TerminosVersion: u.TerminosVersion,
+		DependenciaId:  u.DependenciaID,
 	}
 }
 

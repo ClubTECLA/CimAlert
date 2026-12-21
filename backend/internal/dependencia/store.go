@@ -180,20 +180,30 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 		}
 
 		// Si el usuario deja su dependencia actual (asigna nil o una diferente)
-		// y es gerente de ella, verificar que no sea el último gerente. Los
-		// reportes de la dependencia no pueden quedar sin dueño rutinario.
+		// y es gerente de ella, verificar que no sea el último gerente elegible.
+		// Una dependencia puede quedar sin gerente si no tiene reportes que
+		// requieran dueño rutinario.
 		if u.DependenciaID != nil && !igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 			rolNombre, err := q.GetRolNombreDeUsuario(ctx, arg.UserID)
 			if err != nil {
 				return err
 			}
 			if !strings.EqualFold(rolNombre, "ciudadano") {
-				n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+				otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+					DependenciaID: u.DependenciaID,
+					ID:            arg.UserID,
+				})
 				if err != nil {
 					return err
 				}
-				if n <= 1 {
-					return ErrDependenciaSinGerentes
+				if otrosElegibles == 0 {
+					nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+					if err != nil {
+						return err
+					}
+					if nReportes > 0 {
+						return ErrDependenciaSinGerentes
+					}
 				}
 			}
 		}
@@ -295,19 +305,28 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 		}
 
 		// Si el usuario es gerente de su dependencia, verificar que no sea el
-		// último gerente. Los reportes de la dependencia no pueden quedar
-		// sin dueño rutinario.
+		// último gerente elegible. Una dependencia puede quedar sin gerente
+		// si no tiene reportes que requieran dueño rutinario.
 		rolNombre, err := q.GetRolNombreDeUsuario(ctx, userID)
 		if err != nil {
 			return err
 		}
 		if !strings.EqualFold(rolNombre, "ciudadano") {
-			n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+			otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+				DependenciaID: u.DependenciaID,
+				ID:            userID,
+			})
 			if err != nil {
 				return err
 			}
-			if n <= 1 {
-				return ErrDependenciaSinGerentes
+			if otrosElegibles == 0 {
+				nReportes, err := q.CountReportesByDependenciaId(ctx, u.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if nReportes > 0 {
+					return ErrDependenciaSinGerentes
+				}
 			}
 		}
 

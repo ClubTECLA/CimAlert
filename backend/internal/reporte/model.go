@@ -121,14 +121,13 @@ type Cercano struct {
 }
 
 type Nuevo struct {
-	UserID         uuid.UUID
-	Rol            string
-	IncidenteID    int
-	Latitude       float64
-	Longitude      float64
-	EsOficial      bool
-	Direccion      *string
-	DependenciaID  *uuid.UUID
+	UserID      uuid.UUID
+	Rol         string
+	IncidenteID int
+	Latitude    float64
+	Longitude   float64
+	EsOficial   bool
+	Direccion   *string
 }
 
 // CambiarEstadoTxParams es lo que necesita el cambio de estado de un

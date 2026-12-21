@@ -587,7 +587,7 @@ func TestCambiarEstadoReporte(t *testing.T) {
 		t.Errorf("estado_actual = %q, quería %q", cambiado.EstadoActual, httpapi.Verificado)
 	}
 
-	admin.expect(http.StatusNotFound, http.MethodPatch, "/v1/reportes/"+uuid.NewString()+"/estado", map[string]any{"estado": "Verificado"})
+	admin.expect(http.StatusNotFound, http.MethodPatch, "/v1/reportes/"+uuid.NewString()+"/estado", map[string]any{"estado": "Descartado"})
 
 	ciudadano := newTestClient(t)
 	ciudadano.login()
@@ -602,7 +602,7 @@ func TestCambiarEstadoReporte(t *testing.T) {
 	}
 
 	// Resuelto es final: ni un admin lo reabre.
-	admin.expect(http.StatusConflict, http.MethodPatch, "/v1/reportes/"+creado.Id.String()+"/estado", map[string]any{"estado": "Pendiente"})
+	admin.expect(http.StatusConflict, http.MethodPatch, "/v1/reportes/"+creado.Id.String()+"/estado", map[string]any{"estado": "Descartado"})
 	admin.expect(http.StatusBadRequest, http.MethodPatch, "/v1/reportes/"+creado.Id.String()+"/estado", map[string]any{"estado": "Arreglado"})
 }
 
@@ -1563,13 +1563,10 @@ func TestDependenciasCatalogo(t *testing.T) {
 		t.Fatalf("PATCH nombre = %+v, quería nombre=%q y esta_activa=false", actualizada, nombre2)
 	}
 
-	// Una dependencia inactiva no admite nuevos links ni al crear ni al
-	// asignar; el estado se valida dentro de la transacción que escribe.
+	// Una dependencia inactiva no admite asignar reportes; el estado se
+	// valida dentro de la transacción que escribe. La dependencia ya no se
+	// asigna al crear el reporte, solo después con PATCH /dependencia.
 	reporte := admin.crearReporte()
-	admin.expect(http.StatusBadRequest, http.MethodPost, "/v1/reportes", map[string]any{
-		"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382,
-		"dependencia_id": creada.Id,
-	})
 	admin.expect(http.StatusBadRequest, http.MethodPatch,
 		"/v1/reportes/"+reporte.Id.String()+"/dependencia", map[string]any{"dependencia_id": creada.Id, "dependencia_id_esperada": nil})
 
@@ -1718,35 +1715,45 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	gestorSinDep.loginComo("rescatista")
 	ciudadano := newTestClient(t)
 	ciudadano.login()
-
-	crearReporte := func(c *testClient, depID *uuid.UUID) uuid.UUID {
-		body := map[string]any{"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382}
-		if depID != nil {
-			body["dependencia_id"] = *depID
-		}
-		return decode[httpapi.Reporte](t, c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", body)).Id
-	}
 	ptr := func(v uuid.UUID) *uuid.UUID { return &v }
 
+	// crearReporteSinDep crea un reporte sin dependencia (ya no se puede
+	// asignar dependencia al crear).
+	crearReporteSinDep := func(c *testClient) uuid.UUID {
+		body := map[string]any{"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382}
+		return decode[httpapi.Reporte](t, c.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", body)).Id
+	}
+	// asignarDep asigna una dependencia a un reporte ya creado.
+	asignarDep := func(c *testClient, id uuid.UUID, depID uuid.UUID) {
+		c.expect(http.StatusOK, http.MethodPatch,
+			"/v1/reportes/"+id.String()+"/dependencia",
+			map[string]any{"dependencia_id": depID, "dependencia_id_esperada": nil})
+	}
+
 	// Reportes: de A, de B y sin dependencia.
-	repA := crearReporte(admin, ptr(depA.Id))
-	repB := crearReporte(admin, ptr(depB.Id))
-	repSinDep := crearReporte(admin, nil)
+	repA := crearReporteSinDep(admin)
+	asignarDep(admin, repA, depA.Id)
+	repB := crearReporteSinDep(admin)
+	asignarDep(admin, repB, depB.Id)
+	repSinDep := crearReporteSinDep(admin)
 
 	// --- CambiarEstado -----------------------------------------------------
 	// Deny: no se modifica el estado, se puede reusar el mismo reporte.
 	gestorB.expect(http.StatusForbidden, http.MethodPatch,
-		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Descartado"})
 	gestorSinDep.expect(http.StatusForbidden, http.MethodPatch,
-		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Descartado"})
 	ciudadano.expect(http.StatusForbidden, http.MethodPatch,
-		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Verificado"})
+		"/v1/reportes/"+repA.String()+"/estado", map[string]any{"estado": "Descartado"})
 	ciudadano.expect(http.StatusForbidden, http.MethodPatch,
-		"/v1/reportes/"+repSinDep.String()+"/estado", map[string]any{"estado": "Verificado"})
+		"/v1/reportes/"+repSinDep.String()+"/estado", map[string]any{"estado": "Descartado"})
 
 	// Allow: reportes frescos porque Verificado es final.
 	estadoOK := func(c *testClient, depID *uuid.UUID) {
-		id := crearReporte(c, depID)
+		id := crearReporteSinDep(c)
+		if depID != nil {
+			asignarDep(c, id, *depID)
+		}
 		c.expect(http.StatusOK, http.MethodPatch,
 			"/v1/reportes/"+id.String()+"/estado", map[string]any{"estado": "Verificado"})
 	}
@@ -1757,8 +1764,6 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	estadoOK(gestorSinDep, nil)     // gestor sin dep sobre reporte sin dependencia
 
 	// --- ActualizarTags (PUT /tags) ---------------------------------------
-	// Cualquier usuario autenticado puede reemplazar sus propias
-	// confirmaciones de tags en cualquier reporte, con o sin dependencia.
 	tagsOK := func(c *testClient, id uuid.UUID) {
 		c.expect(http.StatusOK, http.MethodPut,
 			"/v1/reportes/"+id.String()+"/tags", map[string]any{"tag_ids": []int{}})
@@ -1775,8 +1780,13 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	tagsOK(ciudadano, repSinDep) // ciudadano sobre reporte sin dependencia
 
 	// --- Eliminar (DELETE) ------------------------------------------------
+	// elim crea un reporte sin dependencia y, si se pide, le asigna una.
 	elim := func(c *testClient, depID *uuid.UUID) uuid.UUID {
-		return crearReporte(c, depID)
+		id := crearReporteSinDep(c)
+		if depID != nil {
+			asignarDep(c, id, *depID)
+		}
+		return id
 	}
 	del := func(c *testClient, id uuid.UUID, want int) {
 		c.expect(want, http.MethodDelete, "/v1/reportes/"+id.String(), nil)
@@ -1789,8 +1799,7 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	// gestor A borra reporte de su propia dependencia (repA es de dep A).
 	del(gestorA, repA, http.StatusNoContent)
 
-	// gestor B no borra reporte de dep A: lo crea (permitido al crear) pero
-	// no puede borrarlo.
+	// gestor B no borra reporte de dep A.
 	idB := elim(gestorB, ptr(depA.Id))
 	del(gestorB, idB, http.StatusForbidden)
 
@@ -1803,7 +1812,7 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 	del(ciudadano, idC, http.StatusForbidden)
 
 	// ciudadano no borra un reporte sin dependencia aunque sea el que creo.
-	idCSin := crearReporte(ciudadano, nil)
+	idCSin := crearReporteSinDep(ciudadano)
 	del(ciudadano, idCSin, http.StatusForbidden)
 
 	// Allow: gestores borran reportes sin dependencia; admin borra cualquier
@@ -1827,19 +1836,20 @@ func TestPermisosReportePorDependencia(t *testing.T) {
 			"/v1/reportes/"+id.String()+"/dependencia", body)
 	}
 
-	asigSinDep := crearReporte(admin, nil) // sin dependencia
+	asigSinDep := crearReporteSinDep(admin) // sin dependencia
 	// ciudadano no puede asignar (precondición coincide: nil == nil, se llega a la autorización).
 	asignarNo(ciudadano, asigSinDep, ptr(depA.Id), nil)
 	// gestor A asigna depA a un reporte sin dependencia.
 	asignarOK(gestorA, asigSinDep, ptr(depA.Id), nil)
 
-	asigSinDep2 := crearReporte(admin, nil) // sin dependencia
+	asigSinDep2 := crearReporteSinDep(admin) // sin dependencia
 	// gestor sin dependencia asigna depB a un reporte sin dependencia.
 	asignarOK(gestorSinDep, asigSinDep2, ptr(depB.Id), nil)
 
-	asigDepA := crearReporte(admin, ptr(depA.Id)) // de dep A
+	asigDepA := crearReporteSinDep(admin)
+	asignarDep(admin, asigDepA, depA.Id) // de dep A
 	// gestor B no puede reasignar un reporte de dep A a dep B.
 	asignarNo(gestorB, asigDepA, ptr(depB.Id), ptr(depA.Id))
 	// admin puede reasignar cualquier reporte.
 	asignarOK(admin, asigDepA, ptr(depB.Id), ptr(depA.Id))
-}
+	}
