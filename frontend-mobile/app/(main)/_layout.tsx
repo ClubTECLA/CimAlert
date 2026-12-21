@@ -41,6 +41,4 @@ export default function MainLayout() {
       </Stack.Protected>
     </Stack>
   );
-
-
 }

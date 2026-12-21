@@ -1,10 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import * as Location from 'expo-location';
-//import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { reportesApi } from '@/features/reportes/api';
-import { asegurarCanalAlertas, CANAL_ALERTAS, mostrarNotificacion } from '@/lib/notificaciones';
+import { asegurarCanalAlertas, mostrarNotificacion } from '@/lib/notificaciones';
 import { registrarAlerta, type RegistroAlertas } from '@/lib/limiteAlertas';
 import { obtenerPosicionActual } from '@/lib/ubicacion';
 
@@ -66,18 +65,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENT
     console.warn('[alertas] no se pudieron refrescar las zonas tras moverse:', err),
   );
 });
-
-/*
-// Sin esto, una alerta que llega con la app abierta no se muestra.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
-*/
 
 /** Pide la ubicación "todo el tiempo" (requiere tener ya la de primer plano). Devuelve si quedó concedida.
  *
