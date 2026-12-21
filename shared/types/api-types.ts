@@ -1090,12 +1090,6 @@ export interface components {
              * @example Calle Flores Magón 8267 · Zona Centro
              */
             direccion?: string;
-            /**
-             * Format: uuid
-             * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
-             * @example 550e8400-e29b-41d4-a716-446655440000
-             */
-            dependencia_id?: string | null;
         };
         /** @description Comentario de un usuario en un reporte. */
         comentario: {
@@ -1349,6 +1343,11 @@ export interface components {
             created_at: string;
             /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
             terminos_version?: string | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id?: string | null;
         };
         /** @description Sesión abierta: token de acceso y datos de la cuenta. */
         auth_response: {
@@ -1611,6 +1610,11 @@ export interface components {
             rol_name: string;
             /** @description Reportes que ha creado. */
             reportes_count: number;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id?: string | null;
         };
         /** @description Usuario encontrado por su correo. */
         usuario_correo: {
@@ -1637,6 +1641,11 @@ export interface components {
             /** Format: email */
             email: string | null;
             rol_name: string;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id?: string | null;
         };
         /** @description Rol del sistema. */
         rol: {
