@@ -185,9 +185,9 @@ migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1
 
 - tiene el esquema anterior (migraciones 001–006 sueltas) o tablas sin `schema_migrations`;
 - quedó a medias (`dirty`);
-- es más nueva que el código (el binario no sabría manejar un esquema futuro).
+- es más nueva que el código.
 
-Si está vacía o en una versión menor o igual pasa, y `migrate` la crea o la actualiza. Para recrearla: `docker compose down -v && docker compose up -d --build` (borra los datos).
+Si está vacía o en una versión menor pasa, y `migrate` la crea o la actualiza. Para recrearla: `docker compose down -v && docker compose up -d --build` (borra los datos).
 
 **Agregar un cambio.** Crea `002_nombre.up.sql` y `002_nombre.down.sql` en `backend/internal/db/migrations/` y levanta el stack; no hay que tocar nada más. No edites `001_baseline` una vez desplegada.
 
@@ -212,35 +212,7 @@ Para volver a la versión anterior hay dos caminos:
 
    Corre cada comando solo si el anterior terminó bien (`--wait` espera a que Postgres pase su healthcheck). El `UPDATE` cierra todas las sesiones restauradas: el respaldo no sabe qué sesiones se cerraron o qué cuentas se suspendieron después de sacarlo, y sin él volverían a servir. Todos tendrán que iniciar sesión otra vez. Antes del último `up`, cambia también `JWT_SECRET` y `RECOVERY_SECRET` en el `.env`: invalida los tokens de acceso que todavía no vencen y los códigos de recuperación de contraseña restaurados. Revisa a mano las cuentas suspendidas, borradas o con cambio de rol después del respaldo. Quien cambió su contraseña después del respaldo vuelve a tener la anterior y debe cambiarla otra vez.
 
-2. **Bajar la migración** con `migrate ... down N` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
-
-   **Versión objetivo explícita.** Antes de bajar, decide a qué versión quieres volver (por ejemplo, `008` si vuelves de `009`) y baja exactamente hasta ahí:
-
-   ```bash
-   migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1   # de 009 a 008
-   ```
-
-   **Verifica que binario y esquema coincidan antes de recibir tráfico.** Como `dbcheck` ahora permite bases en una versión menor o igual que el código (para que `migrate` pueda subirlas), no puedes hacer rollback simplemente bajando el binario y levantando el stack normalmente: `migrate` subiría el esquema de nuevo. Para un rollback limpio:
-
-    1. Baja el binario a la versión anterior (cambia `VERSION` en `.env` o usa la imagen etiquetada).
-    2. Baja el esquema manualmente fuera del flujo de compose:
-       ```bash
-       migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1
-       ```
-    3. Levanta solo Postgres (sin `migrate` ni `backend`) para verificar:
-       ```bash
-       docker compose up -d --wait postgres
-       ```
-    4. Confirma que la base está en la versión esperada:
-       ```bash
-       docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM schema_migrations;"'
-       ```
-    5. Solo entonces levanta el resto del stack:
-       ```bash
-       docker compose up -d --build
-       ```
-
-    Si `dbcheck` falla con "la base está en la versión X, más nueva que la del código (Y)", no levantes el backend: baja el binario o restaura un respaldo.
+2. **Bajar la migración** con `migrate ... down 1` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
 
 Lo que **no** deshace el down de `007_editar_tags_incidente`, y por lo que en ese caso conviene el respaldo:
 
