@@ -1224,6 +1224,12 @@ export interface components {
              * @example null
              */
             dependencia_id_esperada: string | null;
+            /**
+             * Format: date-time
+             * @description Versión actual esperada del reporte (updated_at). Envíalo para evitar sobrescribir un cambio más reciente que no hayas visto. Si no coincide con el valor actual, la operación falla con 409.
+             * @example 2026-12-20T15:30:00Z
+             */
+            updated_at_esperado?: string | null;
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {
