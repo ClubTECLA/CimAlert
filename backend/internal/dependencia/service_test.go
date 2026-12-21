@@ -18,6 +18,7 @@ type fakeDependenciaStore struct {
 	dependencias       map[uuid.UUID]sqlc.Dependencia
 	usuarios           map[uuid.UUID]sqlc.User
 	usuariosConRol     map[uuid.UUID]string
+	usuariosSuspendidos map[uuid.UUID]bool
 	reportesPorDep     map[uuid.UUID]int
 	createErr          error
 	deleteErr          error
@@ -30,6 +31,7 @@ func newFakeDependenciaStore() *fakeDependenciaStore {
 		dependencias:    map[uuid.UUID]sqlc.Dependencia{},
 		usuarios:        map[uuid.UUID]sqlc.User{},
 		usuariosConRol:  map[uuid.UUID]string{},
+		usuariosSuspendidos: map[uuid.UUID]bool{},
 		reportesPorDep:  map[uuid.UUID]int{},
 		usuariosLigados: map[uuid.UUID]int{},
 	}
@@ -111,7 +113,7 @@ func (f *fakeDependenciaStore) CountOtrosGerentesElegiblesByDependenciaId(_ cont
 		if u.DependenciaID == nil || !igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 			continue
 		}
-		if rol != "ciudadano" {
+		if rol != "ciudadano" && !f.usuariosSuspendidos[uid] {
 			n++
 		}
 	}
@@ -321,6 +323,36 @@ func TestBorrarDependenciaConReportesAsignados(t *testing.T) {
 	require.ErrorIs(t, err, ErrDependenciaNotFound)
 }
 
+func TestBorrarDependenciaConGerenteSuspendido(t *testing.T) {
+	store := newFakeDependenciaStore()
+	svc := NewService(store)
+	actorID := uuid.New()
+
+	d, err := store.CreateDependenciaTx(context.Background(), CreateDependenciaTxParams{Nombre: "Bomberos", ActorID: actorID})
+	require.NoError(t, err)
+
+	// Dos gerentes: uno activo y uno suspendido, con reportes abiertos.
+	gActivo := uuid.New()
+	gSuspendido := uuid.New()
+	for _, gid := range []uuid.UUID{gActivo, gSuspendido} {
+		store.usuarios[gid] = sqlc.User{ID: gid, Email: strPtr("gerente@test.com"), DependenciaID: &d.ID}
+		store.usuariosConRol[gid] = "rescatista"
+	}
+	store.usuariosSuspendidos[gSuspendido] = true
+	store.usuariosLigados[d.ID] = 2
+	store.reportesPorDep[d.ID] = 3
+
+	// El gerente suspendido no cuenta como gerente elegible, así que
+	// desasignar al gerente activo dejaría 0 gerentes elegibles con reportes.
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, gActivo)
+	require.ErrorIs(t, err, ErrDependenciaSinGerentes)
+
+	// Pero se puede desasignar al gerente suspendido (no es elegible).
+	_, err = svc.DesasignarDependenciaUsuario(context.Background(), actorID, gSuspendido)
+	require.NoError(t, err)
+	require.Nil(t, store.usuarios[gSuspendido].DependenciaID)
+}
+
 func TestAsignarDependenciaUsuarioUltimoGerenteConReportes(t *testing.T) {
 	store := newFakeDependenciaStore()
 	svc := NewService(store)
@@ -470,9 +502,11 @@ func (f *fakeDependenciaStore) AsignarDependenciaUsuarioTx(_ context.Context, ar
 		}
 	}
 
-	// Actualizar conteo de usuarios ligados.
+	// Actualizar conteo de usuarios ligados de forma segura.
 	if u.DependenciaID != nil {
-		f.usuariosLigados[*u.DependenciaID]--
+		if n, ok := f.usuariosLigados[*u.DependenciaID]; ok && n > 0 {
+			f.usuariosLigados[*u.DependenciaID] = n - 1
+		}
 	}
 	if arg.DependenciaID != nil {
 		f.usuariosLigados[*arg.DependenciaID]++
@@ -510,8 +544,10 @@ func (f *fakeDependenciaStore) DesasignarDependenciaUsuarioTx(_ context.Context,
 		}
 	}
 
-	// Actualizar conteo de usuarios ligados.
-	f.usuariosLigados[*u.DependenciaID]--
+	// Actualizar conteo de usuarios ligados de forma segura.
+	if n, ok := f.usuariosLigados[*u.DependenciaID]; ok && n > 0 {
+		f.usuariosLigados[*u.DependenciaID] = n - 1
+	}
 
 	u.DependenciaID = nil
 	f.usuarios[userID] = u
