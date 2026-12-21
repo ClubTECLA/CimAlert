@@ -51,9 +51,16 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 	var dependencia sqlc.Dependencia
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Se bloquea dentro de la tx para evitar carreras entre el chequeo y
-		// el UPDATE (o un nuevo ligamiento de usuarios).
+		// Se bloquea la fila de la dependencia dentro de la tx antes de contar
+		// usuarios vinculados, para serializar este chequeo con asignaciones y
+		// desactivaciones concurrentes (FOR UPDATE se mantiene hasta el commit).
 		if arg.EstaActiva != nil && !*arg.EstaActiva {
+			if _, err := q.LockDependenciaById(ctx, arg.ID); err != nil {
+				if db.IsNotFound(err) {
+					return ErrDependenciaNotFound
+				}
+				return err
+			}
 			n, err := q.CountUsuariosByDependenciaId(ctx, &arg.ID)
 			if err != nil {
 				return err
@@ -137,6 +144,25 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			return nil
 		}
 
+		// Si el usuario deja su dependencia actual (asigna nil o una diferente)
+		// y es gerente de ella, verificar que no sea el último gerente. Los
+		// reportes de la dependencia no pueden quedar sin dueño rutinario.
+		if u.DependenciaID != nil && !igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
+			rolNombre, err := q.GetRolNombreDeUsuario(ctx, arg.UserID)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(rolNombre, "ciudadano") {
+				n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+				if err != nil {
+					return err
+				}
+				if n <= 1 {
+					return ErrDependenciaSinGerentes
+				}
+			}
+		}
+
 		// Si se asigna una dependencia, verificar que exista y esté activa,
 		// y que el usuario no sea ciudadano (un ciudadano no puede gestionar
 		// reportes, así que no puede tener una dependencia asignada).
@@ -150,14 +176,19 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 				return ErrUsuarioEsCiudadano
 			}
 
-			d, err := q.GetDependenciaActivaById(ctx, *arg.DependenciaID)
+			// Bloquear la fila de la dependencia destino (FOR UPDATE, se
+			// mantiene hasta el commit) antes de chequear que esté activa, para
+			// serializar con desactivaciones y borrados concurrentes.
+			d, err := q.LockDependenciaById(ctx, *arg.DependenciaID)
 			if err != nil {
 				if db.IsNotFound(err) {
 					return ErrDependenciaNotFound
 				}
 				return err
 			}
-			_ = d
+			if !d.EstaActiva {
+				return ErrDependenciaNotFound
+			}
 		}
 
 		// Asignar (o desasignar, con nil).
@@ -203,6 +234,23 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 		if u.DependenciaID == nil {
 			usuario = u
 			return nil
+		}
+
+		// Si el usuario es gerente de su dependencia, verificar que no sea el
+		// último gerente. Los reportes de la dependencia no pueden quedar
+		// sin dueño rutinario.
+		rolNombre, err := q.GetRolNombreDeUsuario(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if !strings.EqualFold(rolNombre, "ciudadano") {
+			n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n <= 1 {
+				return ErrDependenciaSinGerentes
+			}
 		}
 
 		// Desasignar.

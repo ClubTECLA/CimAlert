@@ -17,6 +17,9 @@ var (
 	ErrUsuarioNotFound          = errors.New("usuario not found")
 	ErrUsuarioYaTieneDependencia = errors.New("usuario ya tiene esa dependencia asignada")
 	ErrUsuarioEsCiudadano       = errors.New("no se puede asignar una dependencia a un ciudadano")
+	// ErrDependenciaSinGerentes: al quitar o mover a un gerente se dejaría a
+	// su dependencia sin ningún gerente activo.
+	ErrDependenciaSinGerentes = errors.New("no se puede dejar la dependencia sin gerentes")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -31,4 +34,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrUsuarioNotFound, Status: http.StatusNotFound, Message: "usuario no encontrado"},
 	{Err: ErrUsuarioYaTieneDependencia, Status: http.StatusBadRequest, Message: "el usuario ya tiene esa dependencia asignada"},
 	{Err: ErrUsuarioEsCiudadano, Status: http.StatusBadRequest, Message: "no se puede asignar una dependencia a un ciudadano"},
+	{Err: ErrDependenciaSinGerentes, Status: http.StatusConflict, Message: "no se puede dejar la dependencia sin gerentes"},
 }
