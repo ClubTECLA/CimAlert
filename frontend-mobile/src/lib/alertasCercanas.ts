@@ -56,15 +56,7 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
     // El centro de la región es el del reporte: con esto el mapa puede volar a él al tocarla.
     { tipo: 'zona', reporteId: id, titulo, lat: data.region.latitude, lng: data.region.longitude },
   );
-  /*
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '⚠️ Estás entrando a una zona de peligro',
-      body: `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
-    },
-    trigger: { channelId: CANAL_ALERTAS },
-  });
-  */
+  
 });
 // Cada REFRESCO_M recorridos llega una posición nueva y se vuelven a tomar los incidentes de alrededor.
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENTO, async ({ data, error }) => {
@@ -74,10 +66,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENT
     console.warn('[alertas] no se pudieron refrescar las zonas tras moverse:', err),
   );
 });
-
-
-
-
 
 /*
 // Sin esto, una alerta que llega con la app abierta no se muestra.
@@ -90,6 +78,7 @@ Notifications.setNotificationHandler({
   }),
 });
 */
+
 /** Pide la ubicación "todo el tiempo" (requiere tener ya la de primer plano). Devuelve si quedó concedida.
  *
  * En Android 11+ abre la página de ajustes de la app: la pantalla que lo llama debe explicar antes por qué. */
