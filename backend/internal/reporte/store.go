@@ -47,7 +47,22 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // toca reportes de su propia dependencia, o cualquier reporte sin
 // dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
 // cuando no está autorizado.
-func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, rol string, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
+//
+// El rol se lee de la base de datos dentro de la transacción, no se confía en
+// el rol que trae el JWT: entre que el middleware admitió la petición y esta
+// obtiene el bloqueo del reporte, un administrador pudo cambiar el rol del
+// usuario. Leer el rol vigente evita que una petición "en vuelo" se complete
+// con un rol ya revocado.
+func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
+	estado, err := q.GetAuthStateByUserId(ctx, userID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	rol := estado.RolName
+
 	if rol == "admin" {
 		return true, nil
 	}
@@ -149,7 +164,7 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 		if err != nil {
 			return err
 		}
-		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.ActorID, reporteDependenciaID)
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporteDependenciaID)
 		if err != nil {
 			return err
 		}
@@ -199,7 +214,7 @@ func (s *Store) CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxPar
 		if err != nil {
 			return err
 		}
-		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.ActorID, reporteDependenciaID)
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporteDependenciaID)
 		if err != nil {
 			return err
 		}
@@ -325,7 +340,7 @@ func (s *Store) EliminarReporte(ctx context.Context, rol string, id, actorID uui
 
 		// Autorización por dependencia dentro de la misma transacción, antes
 		// de borrar.
-		puede, err := puedeTocarReporteTx(ctx, q, rol, actorID, reporte.DependenciaID)
+		puede, err := puedeTocarReporteTx(ctx, q, actorID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}
@@ -369,7 +384,7 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		}
 
 		// Autorización por dependencia dentro de la misma transacción.
-		puede, err := puedeTocarReporteTx(ctx, q, arg.Rol, arg.ActorID, reporte.DependenciaID)
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}
