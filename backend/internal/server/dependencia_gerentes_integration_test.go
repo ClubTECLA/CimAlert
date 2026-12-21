@@ -1,10 +1,12 @@
 package server_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/google/uuid"
@@ -252,5 +254,50 @@ func TestBloqueosDependenciaSinErrores(t *testing.T) {
 		if status[0] == http.StatusOK && status[1] == http.StatusOK {
 			t.Fatal("el reporte se reabrió y su dependencia se quedó sin gerentes")
 		}
+	}
+}
+
+// Al asignarle una dependencia a un reporte, mientras se espera a la
+// dependencia el reporte sigue libre. Reabrir un histórico bloquea primero la
+// dependencia y luego el reporte: con el orden contrario aquí, las dos
+// peticiones se esperarían entre sí y una acabaría en 500.
+func TestAsignarReporteBloqueaAntesLaDependencia(t *testing.T) {
+	e := nuevoEquipo(t, 1)
+	reporte := e.admin.crearReporte().Id
+
+	tx, err := testPool(t).Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM dependencias WHERE id = $1 FOR UPDATE`, e.dep); err != nil {
+		t.Fatal(err)
+	}
+
+	listo := make(chan int, 1)
+	go func() {
+		listo <- e.admin.do(http.MethodPatch, "/v1/reportes/"+reporte.String()+"/dependencia",
+			map[string]any{"dependencia_id": e.dep, "dependencia_id_esperada": nil}).Code
+	}()
+
+	esperando := false
+	for limite := time.Now().Add(10 * time.Second); !esperando && time.Now().Before(limite); time.Sleep(20 * time.Millisecond) {
+		if err := tx.QueryRow(t.Context(),
+			`SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))`,
+		).Scan(&esperando); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !esperando {
+		t.Fatal("la asignación no llegó a esperar a la dependencia")
+	}
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM reporte WHERE id = $1 FOR UPDATE NOWAIT`, reporte); err != nil {
+		t.Fatalf("la asignación bloqueó el reporte antes que la dependencia: %v", err)
+	}
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if status := <-listo; status != http.StatusOK {
+		t.Fatalf("asignar la dependencia: status = %d, quería 200", status)
 	}
 }

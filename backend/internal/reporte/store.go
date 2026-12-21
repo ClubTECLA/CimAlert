@@ -397,6 +397,15 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 	cambio := false
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// La dependencia destino se bloquea antes que el reporte, en el mismo
+		// orden que CambiarHistorico y CambiarRolTx; al revés se esperarían
+		// entre sí. Si existe y está activa se comprueba más abajo.
+		if arg.DependenciaID != nil {
+			if err := q.LockDependencias(ctx, []uuid.UUID{*arg.DependenciaID}); err != nil {
+				return err
+			}
+		}
+
 		reporte, err := q.GetReporteForUpdate(ctx, arg.ReporteID)
 		if err != nil {
 			return err // pgx.ErrNoRows
