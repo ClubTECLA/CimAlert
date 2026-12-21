@@ -48,25 +48,26 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
 // cuando no está autorizado.
 //
-// El rol se lee de la base de datos dentro de la transacción, no se confía en
-// el rol que trae el JWT: entre que el middleware admitió la petición y esta
-// obtiene el bloqueo del reporte, un administrador pudo cambiar el rol del
-// usuario. Leer el rol vigente evita que una petición "en vuelo" se complete
-// con un rol ya revocado.
+// El rol se lee de la base de datos dentro de la transacción con FOR UPDATE,
+// no se confía en el rol que trae el JWT. Bloquear la fila del actor evita la
+// ventana TOCTOU con CambiarRolTx: entre que el middleware admitió la petición
+// y esta lee el rol, un administrador pudo degradar al usuario. FOR UPDATE se
+// mantiene hasta el commit, así que CambiarRolTx (que también bloquea filas
+// de usuario con FOR UPDATE) se serializa correctamente con esta transacción.
 func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
-	estado, err := q.GetAuthStateByUserId(ctx, userID)
+	rolActor, err := q.GetUserRolNameForUpdate(ctx, userID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return false, nil
 		}
 		return false, err
 	}
-	rol := estado.RolName
+	rol := rolActor.RolName
 
 	if rol == "admin" {
 		return true, nil
 	}
-	if !PuedeGestionar(rol) {
+	if rolActor.Suspendido || !PuedeGestionar(rol) {
 		return false, nil
 	}
 	if reporteDependenciaID == nil {
