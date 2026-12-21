@@ -114,6 +114,7 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 		UserID:     userID,
 		RolID:      rol.ID,
 		RolAdminID: admin.ID,
+		RolNombre:  rol.Nombre,
 		ActorID:    actorID,
 	})
 	if db.IsNotFound(err) {

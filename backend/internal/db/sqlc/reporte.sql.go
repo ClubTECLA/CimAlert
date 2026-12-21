@@ -231,6 +231,17 @@ func (q *Queries) DeleteTagsUsuarioNotIn(ctx context.Context, arg DeleteTagsUsua
 	return items, nil
 }
 
+const desasignarReportesPorDependencia = `-- name: DesasignarReportesPorDependencia :exec
+UPDATE reporte
+SET dependencia_id = NULL
+WHERE dependencia_id = $1
+`
+
+func (q *Queries) DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, desasignarReportesPorDependencia, dependenciaID)
+	return err
+}
+
 const existeReporte = `-- name: ExisteReporte :one
 SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1)
 `

@@ -125,6 +125,20 @@ func (q *Queries) GetDependenciaPorId(ctx context.Context, id uuid.UUID) (Depend
 	return i, err
 }
 
+const getRolNombreDeUsuario = `-- name: GetRolNombreDeUsuario :one
+SELECT r.nombre
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+`
+
+func (q *Queries) GetRolNombreDeUsuario(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getRolNombreDeUsuario, id)
+	var nombre string
+	err := row.Scan(&nombre)
+	return nombre, err
+}
+
 const listDependencias = `-- name: ListDependencias :many
 SELECT id, nombre, esta_activa
 FROM dependencias

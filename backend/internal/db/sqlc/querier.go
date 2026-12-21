@@ -100,6 +100,7 @@ type Querier interface {
 	// no se va por cascade.
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
 	DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error)
+	DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
@@ -133,6 +134,7 @@ type Querier interface {
 	GetRolByID(ctx context.Context, id int) (Role, error)
 	GetRolByIDForUpdate(ctx context.Context, id int) (Role, error)
 	GetRolByNombre(ctx context.Context, nombre string) (Role, error)
+	GetRolNombreDeUsuario(ctx context.Context, id uuid.UUID) (string, error)
 	// Encuentra la sesión por su token actual o por el anterior (ya rotado).
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetTipoCentroById(ctx context.Context, id int) (TiposCentro, error)

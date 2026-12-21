@@ -16,6 +16,7 @@ var (
 	ErrDependenciaSinUsuarios   = errors.New("dependencia sin usuarios ligados")
 	ErrUsuarioNotFound          = errors.New("usuario not found")
 	ErrUsuarioYaTieneDependencia = errors.New("usuario ya tiene esa dependencia asignada")
+	ErrUsuarioEsCiudadano       = errors.New("no se puede asignar una dependencia a un ciudadano")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -29,4 +30,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrDependenciaSinUsuarios, Status: http.StatusBadRequest, Message: "no se puede asignar un reporte a una dependencia sin usuarios ligados"},
 	{Err: ErrUsuarioNotFound, Status: http.StatusNotFound, Message: "usuario no encontrado"},
 	{Err: ErrUsuarioYaTieneDependencia, Status: http.StatusBadRequest, Message: "el usuario ya tiene esa dependencia asignada"},
+	{Err: ErrUsuarioEsCiudadano, Status: http.StatusBadRequest, Message: "no se puede asignar una dependencia a un ciudadano"},
 }

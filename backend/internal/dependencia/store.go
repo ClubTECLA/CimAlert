@@ -2,6 +2,7 @@ package dependencia
 
 import (
 	"context"
+	"strings"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
@@ -127,6 +128,15 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 				return ErrUsuarioNotFound
 			}
 			return err
+		}
+
+		// Un ciudadano no puede tener una dependencia asignada.
+		rolNombre, err := q.GetRolNombreDeUsuario(ctx, arg.UserID)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(rolNombre, "ciudadano") {
+			return ErrUsuarioEsCiudadano
 		}
 
 		// Idempotencia: si ya tiene esa dependencia, no hacer nada.

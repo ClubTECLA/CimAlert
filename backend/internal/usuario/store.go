@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
@@ -305,6 +306,31 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		if objetivo.RolID == arg.RolID {
 			return nil // mismo rol: nada que registrar
 		}
+
+		// Si el usuario cambia a ciudadano, pierde su dependencia asignada.
+		// Si era el único usuario de esa dependencia, sus reportes quedan
+		// sin dependencia asignada.
+		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
+			// Desasignar la dependencia del usuario.
+			if _, err = q.DesasignarDependenciaUsuario(ctx, arg.UserID); err != nil {
+				return err
+			}
+			// Si era el único usuario de esa dependencia, desasignar sus reportes.
+			n, err := q.CountUsuariosByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				if err = q.DesasignarReportesPorDependencia(ctx, objetivoCompleto.DependenciaID); err != nil {
+					return err
+				}
+			}
+		}
+
 		return historial.Registrar(ctx, q, arg.ActorID, "usuario.cambiar_rol", "usuario", arg.UserID.String(),
 			map[string]any{"de": objetivo.RolID, "a": arg.RolID})
 	})

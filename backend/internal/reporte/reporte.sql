@@ -204,6 +204,15 @@ SET dependencia_id = sqlc.narg(dependencia_id),
 WHERE id = $1
 RETURNING *;
 
+-- name: DesasignarReportesPorDependencia :exec
+-- Cuando el último usuario que puede gestionar una dependencia deja de serlo
+-- (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
+-- sin dependencia asignada para que no queden "atrapados" sin quien los
+-- gestione.
+UPDATE reporte
+SET dependencia_id = NULL, updated_at = now()
+WHERE dependencia_id = $1;
+
 -- name: GetDependenciaById :one
 SELECT id, nombre, esta_activa
 FROM dependencias
@@ -237,3 +246,8 @@ WHERE id = $1;
 SELECT dependencia_id
 FROM reporte
 WHERE id = $1;
+
+-- name: DesasignarReportesPorDependencia :exec
+UPDATE reporte
+SET dependencia_id = NULL
+WHERE dependencia_id = $1;

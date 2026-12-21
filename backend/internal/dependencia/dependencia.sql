@@ -30,6 +30,12 @@ SELECT count(*)::int
 FROM users
 WHERE dependencia_id = $1;
 
+-- name: GetRolNombreDeUsuario :one
+SELECT r.nombre
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1;
+
 -- name: AsignarDependenciaUsuario :one
 UPDATE users
 SET dependencia_id = $1, updated_at = now()
