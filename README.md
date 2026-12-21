@@ -185,10 +185,9 @@ migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1
 
 - tiene el esquema anterior (migraciones 001–006 sueltas) o tablas sin `schema_migrations`;
 - quedó a medias (`dirty`);
-- quedó a medias (`dirty`);
-- no está exactamente en la versión que espera el código.
+- es más nueva que el código (el binario no sabría manejar un esquema futuro).
 
-Si está vacía o en una versión menor pasa, y `migrate` la crea o la actualiza. Para recrearla: `docker compose down -v && docker compose up -d --build` (borra los datos).
+Si está vacía o en una versión menor o igual pasa, y `migrate` la crea o la actualiza. Para recrearla: `docker compose down -v && docker compose up -d --build` (borra los datos).
 
 **Agregar un cambio.** Crea `002_nombre.up.sql` y `002_nombre.down.sql` en `backend/internal/db/migrations/` y levanta el stack; no hay que tocar nada más. No edites `001_baseline` una vez desplegada.
 
@@ -221,20 +220,27 @@ Para volver a la versión anterior hay dos caminos:
    migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1   # de 009 a 008
    ```
 
-   **Verifica que binario y esquema coincidan antes de recibir tráfico.** Levanta primero `dbcheck` y `migrate` (sin el backend) y confirma que `dbcheck` reporta la versión esperada:
+   **Verifica que binario y esquema coincidan antes de recibir tráfico.** Como `dbcheck` ahora permite bases en una versión menor o igual que el código (para que `migrate` pueda subirlas), no puedes hacer rollback simplemente bajando el binario y levantando el stack normalmente: `migrate` subiría el esquema de nuevo. Para un rollback limpio:
 
-   ```bash
-   docker compose up -d --wait postgres dbcheck migrate
-   docker compose logs dbcheck
-   ```
+    1. Baja el binario a la versión anterior (cambia `VERSION` en `.env` o usa la imagen etiquetada).
+    2. Baja el esquema manualmente fuera del flujo de compose:
+       ```bash
+       migrate -path backend/internal/db/migrations -database "$DATABASE_URL" down 1
+       ```
+    3. Levanta solo Postgres (sin `migrate` ni `backend`) para verificar:
+       ```bash
+       docker compose up -d --wait postgres
+       ```
+    4. Confirma que la base está en la versión esperada:
+       ```bash
+       docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM schema_migrations;"'
+       ```
+    5. Solo entonces levanta el resto del stack:
+       ```bash
+       docker compose up -d --build
+       ```
 
-   `dbcheck` ahora falla si el esquema no está exactamente en la versión que espera el código (`dbcheck.sh` compara `version == esperada`, no `version <= esperada`). Solo después de que `dbcheck` pase, levanta el backend:
-
-   ```bash
-   docker compose up -d --build backend
-   ```
-
-   Si `dbcheck` falla con "la base está en la versión X pero el código espera la Y", no levantes el backend: baja o sube el esquema hasta que coincidan, o restaura el respaldo.
+    Si `dbcheck` falla con "la base está en la versión X, más nueva que la del código (Y)", no levantes el backend: baja el binario o restaura un respaldo.
 
 Lo que **no** deshace el down de `007_editar_tags_incidente`, y por lo que en ese caso conviene el respaldo:
 

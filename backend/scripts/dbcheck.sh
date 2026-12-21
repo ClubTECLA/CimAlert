@@ -40,6 +40,9 @@ if [ -z "$version" ]; then
 fi
 
 [ "$sucia" = "0" ] || fail "la base está en la versión $version con una migración a medias (dirty)"
-[ "$version" -eq "$esperada" ] || fail "la base está en la versión $version pero el código espera la $esperada; baja o sube el esquema hasta coincidir antes de arrancar"
+# La base puede estar en una versión menor o igual a la del código: migrate se
+# encarga de subirla. Solo se rechaza si la base es más nueva que el código,
+# porque el binario no sabría manejar un esquema futuro.
+[ "$version" -le "$esperada" ] || fail "la base está en la versión $version, más nueva que la del código ($esperada); baja el binario o restaura un respaldo antes de arrancar"
 
 echo "dbcheck: base en la versión $version; el código espera la $esperada"
