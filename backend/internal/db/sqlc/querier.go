@@ -113,6 +113,11 @@ type Querier interface {
 	// quedan sin dependencia asignada para que no queden "atrapados" sin quien los
 	// gestione. Los cerrados la conservan: es quién los atendió.
 	DesasignarReportesAbiertosPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
+	// Cuando el último usuario que puede gestionar una dependencia deja de serlo
+	// (p. ej. su rol pasa a ciudadano), todos los reportes de esa dependencia se
+	// quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+	// gestione.
+	DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
@@ -158,11 +163,6 @@ type Querier interface {
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
-	// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
-	// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
-	// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
-	// filas mientras se borra.
-	GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
 	// Bloquea la fila del usuario y devuelve su rol, nombre de rol y dependencia
 	// para revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa
@@ -266,12 +266,6 @@ type Querier interface {
 	// Bloquea la fila de la dependencia durante la transacción para que el
 	// administrador no pueda desactivarla entre el chequeo y la asignación.
 	LockDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
-	// Bloquea las dependencias hasta el final de la transacción, para que sus
-	// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
-	// orden de id, para que dos transacciones con las mismas filas no se esperen
-	// entre sí. Si también se bloquea un usuario, va antes que la dependencia; si
-	// también se bloquea un reporte de la dependencia, va después.
-	LockDependencias(ctx context.Context, ids []uuid.UUID) error
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
 	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
@@ -321,8 +315,9 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
-	// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
-	// ni en el histórico.
+	// Verifica si hay reportes abiertos (no resueltos, no descartados, no históricos)
+	// en una dependencia. Se usa al degradar al último gerente para saber si
+	// hay reportes que requieran un dueño rutinario.
 	TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error)
 	UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error)
 	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)

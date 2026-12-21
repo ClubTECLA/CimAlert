@@ -526,27 +526,6 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User,
 	return i, err
 }
 
-const getUserRolForNoKeyUpdate = `-- name: GetUserRolForNoKeyUpdate :one
-SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
-FROM users WHERE id = $1 FOR NO KEY UPDATE
-`
-
-type GetUserRolForNoKeyUpdateRow struct {
-	RolID      int  `json:"rol_id"`
-	Suspendido bool `json:"suspendido"`
-}
-
-// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
-// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
-// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
-// filas mientras se borra.
-func (q *Queries) GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getUserRolForNoKeyUpdate, id)
-	var i GetUserRolForNoKeyUpdateRow
-	err := row.Scan(&i.RolID, &i.Suspendido)
-	return i, err
-}
-
 const getUserRolForUpdate = `-- name: GetUserRolForUpdate :one
 SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR UPDATE

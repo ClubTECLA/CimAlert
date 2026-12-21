@@ -403,12 +403,15 @@ func ValidarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) er
 	if u.DependenciaID == nil || suspendido {
 		return nil // no se pierde un gerente que hoy pueda operar
 	}
-	n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+	otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+		DependenciaID: u.DependenciaID,
+		ID:            u.ID,
+	})
 	if err != nil {
 		return err
 	}
-	if n > 1 {
-		return nil
+	if otrosElegibles >= 1 {
+		return nil // hay otros gerentes elegibles
 	}
 	abiertos, err := q.TieneReportesAbiertos(ctx, u.DependenciaID)
 	if err != nil {

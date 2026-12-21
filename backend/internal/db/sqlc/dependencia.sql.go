@@ -191,23 +191,6 @@ func (q *Queries) ListDependencias(ctx context.Context, incluirInactivas bool) (
 	return items, nil
 }
 
-const lockDependencias = `-- name: LockDependencias :exec
-SELECT id FROM dependencias
-WHERE id = ANY($1::uuid[])
-ORDER BY id
-FOR NO KEY UPDATE
-`
-
-// Bloquea las dependencias hasta el final de la transacción, para que sus
-// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
-// orden de id, para que dos transacciones con las mismas filas no se esperen
-// entre sí. Si también se bloquea un usuario, va antes que la dependencia; si
-// también se bloquea un reporte de la dependencia, va después.
-func (q *Queries) LockDependencias(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockDependencias, ids)
-	return err
-}
-
 const tieneReportesAbiertos = `-- name: TieneReportesAbiertos :one
 SELECT EXISTS (
     SELECT 1 FROM reporte
@@ -217,8 +200,9 @@ SELECT EXISTS (
 )
 `
 
-// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
-// ni en el histórico.
+// Verifica si hay reportes abiertos (no resueltos, no descartados, no históricos)
+// en una dependencia. Se usa al degradar al último gerente para saber si
+// hay reportes que requieran un dueño rutinario.
 func (q *Queries) TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, tieneReportesAbiertos, dependenciaID)
 	var exists bool

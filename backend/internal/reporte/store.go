@@ -168,7 +168,7 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 				return err
 			}
 			if dependenciaBloqueada != nil {
-				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
+				if _, err := q.LockDependenciaById(ctx, *dependenciaBloqueada); err != nil {
 					return err
 				}
 			}
@@ -199,11 +199,14 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 			if !igualUUIDPtr(reporte.DependenciaID, dependenciaBloqueada) {
 				return ErrReporteModificado
 			}
-			n, err := q.CountGerentesByDependenciaId(ctx, reporte.DependenciaID)
+			otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+				DependenciaID: reporte.DependenciaID,
+				ID:            uuid.Nil,
+			})
 			if err != nil {
 				return err
 			}
-			if n == 0 {
+			if otrosElegibles == 0 {
 				return ErrReabrirSinGerentes
 			}
 		}
@@ -404,7 +407,7 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		// orden que CambiarHistorico y CambiarRolTx; al revés se esperarían
 		// entre sí. Si existe y está activa se comprueba más abajo.
 		if arg.DependenciaID != nil {
-			if err := q.LockDependencias(ctx, []uuid.UUID{*arg.DependenciaID}); err != nil {
+			if _, err := q.LockDependenciaById(ctx, *arg.DependenciaID); err != nil {
 				return err
 			}
 		}
@@ -438,12 +441,15 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 				return err
 			}
 			if arg.DependenciaID != nil {
-				n, err := q.CountGerentesByDependenciaId(ctx, arg.DependenciaID)
+				otrosElegibles, err := q.CountOtrosGerentesElegiblesByDependenciaId(ctx, sqlc.CountOtrosGerentesElegiblesByDependenciaIdParams{
+					DependenciaID: arg.DependenciaID,
+					ID:            uuid.Nil,
+				})
 				if err != nil {
 					return err
 				}
-				if n == 0 {
-					return dependencia.ErrDependenciaSinGerentesActivos
+				if otrosElegibles == 0 {
+					return dependencia.ErrDependenciaSinGerentes
 				}
 			}
 			if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{

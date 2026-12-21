@@ -42,6 +42,17 @@ AND u.id <> $2
 AND LOWER(r.nombre) <> 'ciudadano'
 AND u.state IS DISTINCT FROM 'Suspendido';
 
+-- name: TieneReportesAbiertos :one
+-- Verifica si hay reportes abiertos (no resueltos, no descartados, no históricos)
+-- en una dependencia. Se usa al degradar al último gerente para saber si
+-- hay reportes que requieran un dueño rutinario.
+SELECT EXISTS (
+    SELECT 1 FROM reporte
+    WHERE dependencia_id = $1
+    AND NOT es_historico
+    AND estado_actual NOT IN ('Resuelto', 'Descartado')
+);
+
 -- name: GetRolNombreDeUsuario :one
 SELECT r.nombre
 FROM users u
