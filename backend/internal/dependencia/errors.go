@@ -20,6 +20,9 @@ var (
 	// ErrDependenciaSinGerentes: al quitar o mover a un gerente se dejaría a
 	// su dependencia sin ningún gerente activo.
 	ErrDependenciaSinGerentes = errors.New("no se puede dejar la dependencia sin gerentes")
+	// ErrActorYaNoEsAdmin: el actor que realiza la asignación/desasignación
+	// ya no es administrador al momento de ejecutar la transacción.
+	ErrActorYaNoEsAdmin = errors.New("el actor ya no es administrador")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -35,4 +38,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrUsuarioYaTieneDependencia, Status: http.StatusBadRequest, Message: "el usuario ya tiene esa dependencia asignada"},
 	{Err: ErrUsuarioEsCiudadano, Status: http.StatusBadRequest, Message: "no se puede asignar una dependencia a un ciudadano"},
 	{Err: ErrDependenciaSinGerentes, Status: http.StatusConflict, Message: "no se puede dejar la dependencia sin gerentes"},
+	{Err: ErrActorYaNoEsAdmin, Status: http.StatusForbidden, Message: "solo un administrador puede asignar o quitar dependencias"},
 }

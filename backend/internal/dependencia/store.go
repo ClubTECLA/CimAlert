@@ -138,6 +138,20 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			return err
 		}
 
+		// Revalidar que el actor siga siendo administrador dentro de la
+		// transacción: entre que el middleware admitió la petición y esta
+		// obtuvo el bloqueo del usuario objetivo, el actor pudo ser destituido.
+		estadoActor, err := q.GetAuthStateByUserId(ctx, arg.ActorID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrActorYaNoEsAdmin
+			}
+			return err
+		}
+		if !strings.EqualFold(estadoActor.RolName, "admin") {
+			return ErrActorYaNoEsAdmin
+		}
+
 		// Idempotencia: si ya tiene esa dependencia, no hacer nada.
 		if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 			usuario = u
@@ -228,6 +242,20 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 				return ErrUsuarioNotFound
 			}
 			return err
+		}
+
+		// Revalidar que el actor siga siendo administrador dentro de la
+		// transacción: entre que el middleware admitió la petición y esta
+		// obtuvo el bloqueo del usuario objetivo, el actor pudo ser destituido.
+		estadoActor, err := q.GetAuthStateByUserId(ctx, actorID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrActorYaNoEsAdmin
+			}
+			return err
+		}
+		if !strings.EqualFold(estadoActor.RolName, "admin") {
+			return ErrActorYaNoEsAdmin
 		}
 
 		// Idempotencia: si ya no tiene dependencia, no hacer nada.
