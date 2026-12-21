@@ -13,6 +13,9 @@ export interface IncidenteApi {
   esta_activo: boolean;
 }
 
+//Etiqueta del catalogo de un tipo de incidente (shared/openapi: TagCatalogo)
+export type TagCatalogo = IncidenteApi['tags'][number];
+
 export interface ReporteResumenApi {
   id: string;
   incidente_id: number;

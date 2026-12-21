@@ -234,6 +234,17 @@ let reportes = [...seed];
 const comentariosPorReporte = new Map<string, ComentarioConAutor[]>(Object.entries(seedComentarios));
 let siguienteComentarioId = 100;
 
+//Etiquetas por categoria, iguales a las de backend/seeds/dev.sql para que mock y real coincidan
+const TAGS_SEED: Record<string, Array<[string, number]>> = {
+  luz: [['Poste caído', 3], ['Cables expuestos', 3], ['Zona oscura', 1], ['Falla intermitente', 1]],
+  socavon: [['Vehículo atascado', 3], ['Bloquea el paso', 2], ['Sin señalización', 2], ['Crece rápido', 3]],
+  arbol: [['Obstruye la calle', 2], ['Riesgo de caída', 3], ['Sobre cables', 3], ['Ramas rotas', 1]],
+  drenaje: [['Mal olor', 1], ['Desborda', 3], ['Tapa faltante', 3], ['Aguas negras', 2]],
+  deslave: [['Bloquea la vía', 3], ['Casas en riesgo', 3], ['Material suelto', 2], ['Grietas visibles', 2]],
+  inundacion: [['Auto varado', 3], ['Calle intransitable', 2], ['Agua entra a casas', 3], ['Nivel subiendo', 2]],
+  incendio: [['Vegetación', 2], ['Humo denso', 2], ['Cerca de casas', 3], ['Lote baldío', 1]],
+};
+
 // Mismo catálogo que el backend (slugs, etiquetas y colores) para que mock y real se vean igual.
 const incidentes: IncidenteApi[] = [
   ['luz', 'Luz', '#F5C518'],
@@ -250,9 +261,14 @@ const incidentes: IncidenteApi[] = [
   tiempo_limite: 60,
   radio: 100,
   color,
-  tags: [],
+  //IDs unicos en todo el catalogo: 101, 102... para luz; 201, 202... para socavon
+  tags: (TAGS_SEED[nombre] ?? []).map(([nombreTag, peso], j) => ({ id: (i + 1) * 100 + j + 1, nombre: nombreTag, peso })),
   esta_activo: true,
 }));
+
+//Nombres de las etiquetas con esos IDs, que es como los guarda Reporte.tags
+const nombresDeTags = (ids: number[]): string[] =>
+  incidentes.flatMap((i) => i.tags).filter((t) => ids.includes(t.id)).map((t) => t.nombre);
 
 export const reportesMock: ReportesApi = {
   async incidentes() {
@@ -282,7 +298,8 @@ export const reportesMock: ReportesApi = {
       id: Math.random().toString(36).substring(2),
       titulo: req.titulo,
       categorias: req.categorias,
-      tags: req.tags,
+      //Como el backend, crear no guarda etiquetas, llegan despues con actualizarTags
+      tags: [],
       lat: req.lat,
       lng: req.lng,
       status: 'pendiente',
@@ -301,6 +318,15 @@ export const reportesMock: ReportesApi = {
     if (!reportes.some((r) => r.id === reporteId)) throw new Error(`Reporte ${reporteId} no encontrado`);
     reportes = reportes.map((r) => (r.id === reporteId ? { ...r, image_url: uri } : r));
     return uri;
+  },
+
+  //Reemplaza las etiquetas del reporte por las de esos IDs; falla si el reporte no existe
+  async actualizarTags(id, tagIds) {
+    await delay(300);
+    reportes = reportes.map((r) => (r.id === id ? { ...r, tags: nombresDeTags(tagIds) } : r));
+    const actualizado = reportes.find((r) => r.id === id);
+    if (!actualizado) throw new Error(`Reporte ${id} no encontrado`);
+    return actualizado;
   },
 
   async apoyar(id) {
