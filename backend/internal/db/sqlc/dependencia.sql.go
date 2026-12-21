@@ -12,6 +12,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const asignarDependenciaUsuario = `-- name: AsignarDependenciaUsuario :one
+UPDATE users
+SET dependencia_id = $1, updated_at = now()
+WHERE id = $2
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+`
+
+type AsignarDependenciaUsuarioParams struct {
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
+	ID            uuid.UUID  `json:"id"`
+}
+
+func (q *Queries) AsignarDependenciaUsuario(ctx context.Context, arg AsignarDependenciaUsuarioParams) (User, error) {
+	row := q.db.QueryRow(ctx, asignarDependenciaUsuario, arg.DependenciaID, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Username,
+		&i.RolID,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PasswordChangedAt,
+		&i.State,
+		&i.TerminosVersion,
+		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
+	)
+	return i, err
+}
+
 const countUsuariosByDependenciaId = `-- name: CountUsuariosByDependenciaId :one
 SELECT count(*)::int
 FROM users
@@ -49,6 +82,34 @@ func (q *Queries) DeleteDependencia(ctx context.Context, id uuid.UUID) (int64, e
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const desasignarDependenciaUsuario = `-- name: DesasignarDependenciaUsuario :one
+UPDATE users
+SET dependencia_id = NULL, updated_at = now()
+WHERE id = $1
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+`
+
+func (q *Queries) DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, desasignarDependenciaUsuario, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Username,
+		&i.RolID,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PasswordChangedAt,
+		&i.State,
+		&i.TerminosVersion,
+		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
+	)
+	return i, err
 }
 
 const getDependenciaPorId = `-- name: GetDependenciaPorId :one

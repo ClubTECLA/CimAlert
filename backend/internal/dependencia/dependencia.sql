@@ -29,3 +29,15 @@ WHERE id = $1;
 SELECT count(*)::int
 FROM users
 WHERE dependencia_id = $1;
+
+-- name: AsignarDependenciaUsuario :one
+UPDATE users
+SET dependencia_id = $1, updated_at = now()
+WHERE id = $2
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id;
+
+-- name: DesasignarDependenciaUsuario :one
+UPDATE users
+SET dependencia_id = NULL, updated_at = now()
+WHERE id = $1
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id;

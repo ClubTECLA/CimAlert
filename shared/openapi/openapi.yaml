@@ -111,6 +111,8 @@ paths:
     $ref: './paths/dependencias.yaml#/coleccionDependencias'
   /dependencias/{dependenciaId}:
     $ref: './paths/dependencias.yaml#/dependenciaPorId'
+  /usuarios/{userId}/dependencia:
+    $ref: './paths/dependencias.yaml#/usuarioDependencia'
   /areas/buscar:
     $ref: './paths/areas.yaml#/buscarArea'
   /riesgo/mapa-calor:
@@ -274,6 +276,8 @@ components:
       $ref: './schemas/dependencias/crear_dependencia_request.yaml'
     ActualizarDependenciaRequest:
       $ref: './schemas/dependencias/actualizar_dependencia_request.yaml'
+    AsignarDependenciaUsuarioRequest:
+      $ref: './schemas/dependencias/asignar_dependencia_usuario_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
     UsuarioRol:

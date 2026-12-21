@@ -36,3 +36,11 @@ type Dependencia struct {
 	Nombre     string
 	EstaActiva bool
 }
+
+// AsignarDependenciaUsuarioTxParams agrupa los datos para asignar una
+// dependencia a un usuario. DependenciaID nil desasigna.
+type AsignarDependenciaUsuarioTxParams struct {
+	UserID        uuid.UUID
+	DependenciaID *uuid.UUID
+	ActorID       uuid.UUID
+}

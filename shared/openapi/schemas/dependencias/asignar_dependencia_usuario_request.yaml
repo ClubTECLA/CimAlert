@@ -1,0 +1,9 @@
+description: Datos para asignar (o desasignar) una dependencia a un usuario.
+type: object
+properties:
+  dependencia_id:
+    type: string
+    format: uuid
+    nullable: true
+    description: ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
+    example: "550e8400-e29b-41d4-a716-446655440000"

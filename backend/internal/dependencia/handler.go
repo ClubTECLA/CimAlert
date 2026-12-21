@@ -3,9 +3,12 @@ package dependencia
 import (
 	"context"
 
+	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/google/uuid"
 )
 
 // Handler implementa las operaciones de dependencias del contrato; el
@@ -93,4 +96,59 @@ func (h *Handler) BorrarDependencia(ctx context.Context, request httpapi.BorrarD
 		return nil, err
 	}
 	return httpapi.BorrarDependencia204Response{}, nil
+}
+
+// toUsuarioRespuesta convierte una fila de sqlc.User en el tipo de respuesta
+// HTTP. Nota: httpapi.Usuario no incluye dependencia_id, así que solo se
+// devuelven los campos comunes.
+func toUsuarioRespuesta(u sqlc.User) httpapi.Usuario {
+	var email openapi_types.Email
+	if u.Email != nil {
+		email = openapi_types.Email(*u.Email)
+	}
+	return httpapi.Usuario{
+		Id:             u.ID,
+		Email:          email,
+		RolId:          u.RolID,
+		Username:       u.Username,
+		CreatedAt:      u.CreatedAt,
+		TerminosVersion: u.TerminosVersion,
+	}
+}
+
+// AsignarDependenciaUsuario asigna (o desasigna, con dependencia_id nulo) una
+// dependencia a un usuario. Solo administradores.
+func (h *Handler) AsignarDependenciaUsuario(ctx context.Context, request httpapi.AsignarDependenciaUsuarioRequestObject) (httpapi.AsignarDependenciaUsuarioResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	var dependenciaID *uuid.UUID
+	if request.Body != nil {
+		dependenciaID = request.Body.DependenciaId
+	}
+
+	u, err := h.svc.AsignarDependenciaUsuario(ctx, userID, request.UserId, dependenciaID)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.AsignarDependenciaUsuario200JSONResponse(toUsuarioRespuesta(u)), nil
+}
+
+// DesasignarDependenciaUsuario quita la dependencia de un usuario. Solo
+// administradores.
+func (h *Handler) DesasignarDependenciaUsuario(ctx context.Context, request httpapi.DesasignarDependenciaUsuarioRequestObject) (httpapi.DesasignarDependenciaUsuarioResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	u, err := h.svc.DesasignarDependenciaUsuario(ctx, userID, request.UserId)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.DesasignarDependenciaUsuario200JSONResponse(toUsuarioRespuesta(u)), nil
 }

@@ -110,3 +110,107 @@ func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID u
 			id.String(), nil)
 	})
 }
+
+// AsignarDependenciaUsuarioTx asigna una dependencia a un usuario (o la
+// desasigna, con dependenciaID nil) dentro de una transacción. Verifica que
+// el usuario exista y que la dependencia, si se asigna, exista y esté activa.
+// Registra el cambio en el historial. Idempotente: si el usuario ya tiene
+// esa dependencia, no escribe ni registra historial.
+func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error) {
+	var usuario sqlc.User
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Verificar que el usuario exista.
+		u, err := q.GetUserByID(ctx, arg.UserID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrUsuarioNotFound
+			}
+			return err
+		}
+
+		// Idempotencia: si ya tiene esa dependencia, no hacer nada.
+		if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
+			usuario = u
+			return nil
+		}
+
+		// Si se asigna una dependencia, verificar que exista y esté activa.
+		if arg.DependenciaID != nil {
+			d, err := q.GetDependenciaActivaById(ctx, *arg.DependenciaID)
+			if err != nil {
+				if db.IsNotFound(err) {
+					return ErrDependenciaNotFound
+				}
+				return err
+			}
+			_ = d
+		}
+
+		// Asignar (o desasignar, con nil).
+		u, err = q.AsignarDependenciaUsuario(ctx, sqlc.AsignarDependenciaUsuarioParams{
+			DependenciaID: arg.DependenciaID,
+			ID:            arg.UserID,
+		})
+		if err != nil {
+			return err
+		}
+		usuario = u
+
+		return historial.Registrar(ctx, q, arg.ActorID, "dependencia.asignar_usuario", "usuario",
+			arg.UserID.String(),
+			map[string]any{"dependencia_id": arg.DependenciaID})
+	})
+	if err != nil {
+		return sqlc.User{}, err
+	}
+
+	return usuario, nil
+}
+
+// DesasignarDependenciaUsuarioTx quita la dependencia de un usuario dentro de
+// una transacción. Verifica que el usuario exista. Idempotente: si el usuario
+// ya no tiene dependencia, no escribe ni registra historial.
+func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error) {
+	var usuario sqlc.User
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Verificar que el usuario exista.
+		u, err := q.GetUserByID(ctx, userID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrUsuarioNotFound
+			}
+			return err
+		}
+
+		// Idempotencia: si ya no tiene dependencia, no hacer nada.
+		if u.DependenciaID == nil {
+			usuario = u
+			return nil
+		}
+
+		// Desasignar.
+		u, err = q.DesasignarDependenciaUsuario(ctx, userID)
+		if err != nil {
+			return err
+		}
+		usuario = u
+
+		return historial.Registrar(ctx, q, actorID, "dependencia.desasignar_usuario", "usuario",
+			userID.String(), nil)
+	})
+	if err != nil {
+		return sqlc.User{}, err
+	}
+
+	return usuario, nil
+}
+
+// igualUUIDPtr compara dos punteros a UUID por valor.
+func igualUUIDPtr(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}

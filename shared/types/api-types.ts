@@ -793,6 +793,30 @@ export interface paths {
         patch: operations["actualizarDependencia"];
         trace?: never;
     };
+    "/usuarios/{userId}/dependencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Asignar una dependencia a un usuario
+         * @description Asigna una dependencia a un usuario. Solo los administradores pueden hacerlo. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente). Enviar dependencia_id nulo para quitarle la dependencia. La dependencia destino debe existir y estar activa.
+         */
+        put: operations["asignarDependenciaUsuario"];
+        post?: never;
+        /**
+         * Quitar la dependencia de un usuario
+         * @description Quita la dependencia asignada a un usuario (la deja sin dependencia). Solo los administradores pueden hacerlo. Si el usuario ya no tiene dependencia asignada, no cambia nada (idempotente).
+         */
+        delete: operations["desasignarDependenciaUsuario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/areas/buscar": {
         parameters: {
             query?: never;
@@ -962,6 +986,7 @@ export interface components {
         Dependencia: components["schemas"]["dependencia"];
         CrearDependenciaRequest: components["schemas"]["crear_dependencia_request"];
         ActualizarDependenciaRequest: components["schemas"]["actualizar_dependencia_request"];
+        AsignarDependenciaUsuarioRequest: components["schemas"]["asignar_dependencia_usuario_request"];
         UsuarioResumen: components["schemas"]["usuario_resumen"];
         UsuarioRol: components["schemas"]["usuario_rol"];
         UsuarioCorreo: components["schemas"]["usuario_correo"];
@@ -1764,6 +1789,15 @@ export interface components {
              * @example true
              */
             esta_activa?: boolean;
+        };
+        /** @description Datos para asignar (o desasignar) una dependencia a un usuario. */
+        asignar_dependencia_usuario_request: {
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            dependencia_id?: string | null;
         };
         /**
          * @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice.
@@ -5134,6 +5168,137 @@ export interface operations {
             };
             /** @description Ya existe una dependencia con ese nombre */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    asignarDependenciaUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del usuario. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["asignar_dependencia_usuario_request"];
+            };
+        };
+        responses: {
+            /** @description Dependencia asignada al usuario; devuelve el usuario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["usuario"];
+                };
+            };
+            /** @description Datos inválidos o dependencia inexistente o inactiva */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario o dependencia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    desasignarDependenciaUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del usuario. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dependencia quitada del usuario; devuelve el usuario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["usuario"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario no encontrado */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

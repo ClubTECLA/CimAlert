@@ -15,6 +15,7 @@ type Querier interface {
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
 	AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error
+	AsignarDependenciaUsuario(ctx context.Context, arg AsignarDependenciaUsuarioParams) (User, error)
 	// Serializa las importaciones del mismo archivo hasta el fin de la
 	// transacción: sha256 no es único (un renglón por reporte), así que sin esto
 	// dos importaciones simultáneas del mismo archivo pasarían las dos.
@@ -98,6 +99,7 @@ type Querier interface {
 	// Ahora sí hace falta: ya no se borran los reportes, así que esta fila
 	// no se va por cascade.
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
+	DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error)
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.

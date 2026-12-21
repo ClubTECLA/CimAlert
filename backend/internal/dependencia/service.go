@@ -2,6 +2,7 @@ package dependencia
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -23,6 +24,8 @@ type store interface {
 	UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenciaTxParams) (sqlc.Dependencia, error)
 	DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error
 	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
+	AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error)
+	DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error)
 }
 
 type Service struct {
@@ -133,4 +136,38 @@ func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id u
 		return err
 	}
 	return nil
+}
+
+// AsignarDependenciaUsuario asigna (o desasigna, con dependenciaID nil) una
+// dependencia a un usuario. Solo administradores. Verifica que el usuario
+// exista y que la dependencia exista y esté activa. Idempotente.
+func (s *Service) AsignarDependenciaUsuario(ctx context.Context, actorID uuid.UUID, userID uuid.UUID, dependenciaID *uuid.UUID) (sqlc.User, error) {
+	u, err := s.store.AsignarDependenciaUsuarioTx(ctx, AsignarDependenciaUsuarioTxParams{
+		UserID:        userID,
+		DependenciaID: dependenciaID,
+		ActorID:       actorID,
+	})
+	if err != nil {
+		if errors.Is(err, ErrUsuarioNotFound) {
+			return sqlc.User{}, ErrUsuarioNotFound
+		}
+		if errors.Is(err, ErrDependenciaNotFound) {
+			return sqlc.User{}, ErrDependenciaNotFound
+		}
+		return sqlc.User{}, err
+	}
+	return u, nil
+}
+
+// DesasignarDependenciaUsuario quita la dependencia de un usuario. Solo
+// administradores. Idempotente.
+func (s *Service) DesasignarDependenciaUsuario(ctx context.Context, actorID uuid.UUID, userID uuid.UUID) (sqlc.User, error) {
+	u, err := s.store.DesasignarDependenciaUsuarioTx(ctx, userID, actorID)
+	if err != nil {
+		if errors.Is(err, ErrUsuarioNotFound) {
+			return sqlc.User{}, ErrUsuarioNotFound
+		}
+		return sqlc.User{}, err
+	}
+	return u, nil
 }

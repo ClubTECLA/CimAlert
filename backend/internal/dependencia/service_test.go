@@ -16,6 +16,7 @@ import (
 // fakeDependenciaStore cumple la interfaz store en memoria.
 type fakeDependenciaStore struct {
 	dependencias   map[uuid.UUID]sqlc.Dependencia
+	usuarios       map[uuid.UUID]sqlc.User
 	createErr      error
 	deleteErr      error
 	deleteFKErr    bool
@@ -25,6 +26,7 @@ type fakeDependenciaStore struct {
 func newFakeDependenciaStore() *fakeDependenciaStore {
 	return &fakeDependenciaStore{
 		dependencias:   map[uuid.UUID]sqlc.Dependencia{},
+		usuarios:       map[uuid.UUID]sqlc.User{},
 		usuariosLigados: map[uuid.UUID]int{},
 	}
 }
@@ -247,6 +249,29 @@ func TestBorrarDependencia(t *testing.T) {
 	require.NoError(t, err)
 	err = svc4.BorrarDependencia(context.Background(), actorID, d4.ID)
 	require.ErrorIs(t, err, ErrDependenciaTieneReportes)
+}
+
+func (f *fakeDependenciaStore) AsignarDependenciaUsuarioTx(_ context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error) {
+	u, ok := f.usuarios[arg.UserID]
+	if !ok {
+		return sqlc.User{}, pgx.ErrNoRows
+	}
+	if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
+		return u, nil
+	}
+	u.DependenciaID = arg.DependenciaID
+	f.usuarios[arg.UserID] = u
+	return u, nil
+}
+
+func (f *fakeDependenciaStore) DesasignarDependenciaUsuarioTx(_ context.Context, userID uuid.UUID, _ uuid.UUID) (sqlc.User, error) {
+	u, ok := f.usuarios[userID]
+	if !ok {
+		return sqlc.User{}, pgx.ErrNoRows
+	}
+	u.DependenciaID = nil
+	f.usuarios[userID] = u
+	return u, nil
 }
 
 // Verifica que db mapea correctamente los errores de Postgres.

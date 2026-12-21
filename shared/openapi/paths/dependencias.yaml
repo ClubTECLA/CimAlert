@@ -244,6 +244,119 @@ dependenciaPorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+usuarioDependencia:
+  put:
+    operationId: asignarDependenciaUsuario
+    summary: Asignar una dependencia a un usuario
+    description: >-
+      Asigna una dependencia a un usuario. Solo los administradores pueden
+      hacerlo. Si el usuario ya tiene esa dependencia asignada, no cambia nada
+      (idempotente). Enviar dependencia_id nulo para quitarle la dependencia.
+      La dependencia destino debe existir y estar activa.
+    tags: [Dependencias]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: ID del usuario.
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AsignarDependenciaUsuarioRequest'
+    responses:
+      '200':
+        description: Dependencia asignada al usuario; devuelve el usuario actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Usuario'
+      '400':
+        description: Datos inválidos o dependencia inexistente o inactiva
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Usuario o dependencia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+  delete:
+    operationId: desasignarDependenciaUsuario
+    summary: Quitar la dependencia de un usuario
+    description: >-
+      Quita la dependencia asignada a un usuario (la deja sin dependencia).
+      Solo los administradores pueden hacerlo. Si el usuario ya no tiene
+      dependencia asignada, no cambia nada (idempotente).
+    tags: [Dependencias]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: ID del usuario.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: Dependencia quitada del usuario; devuelve el usuario actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Usuario'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Usuario no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 components:
   schemas:
     Dependencia:
@@ -252,5 +365,9 @@ components:
       $ref: '../schemas/dependencias/crear_dependencia_request.yaml'
     ActualizarDependenciaRequest:
       $ref: '../schemas/dependencias/actualizar_dependencia_request.yaml'
+    AsignarDependenciaUsuarioRequest:
+      $ref: '../schemas/dependencias/asignar_dependencia_usuario_request.yaml'
+    Usuario:
+      $ref: '../schemas/auth/usuario.yaml'
     ErrorResponse:
       $ref: '../schemas/error_response.yaml'
