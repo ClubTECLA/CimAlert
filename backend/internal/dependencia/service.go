@@ -133,6 +133,9 @@ func (s *Service) BorrarDependencia(ctx context.Context, actorID uuid.UUID, id u
 		if db.IsForeignKeyViolation(err, "reporte_dependencia_id_fkey") {
 			return ErrDependenciaTieneReportes
 		}
+		if db.IsForeignKeyViolation(err, "users_dependencia_id_fkey") {
+			return ErrDependenciaTieneUsuarios
+		}
 		return err
 	}
 	return nil

@@ -542,6 +542,31 @@ func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUse
 	return i, err
 }
 
+const getUserRolNameForUpdate = `-- name: GetUserRolNameForUpdate :one
+SELECT u.rol_id, r.nombre AS rol_name, ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+FOR UPDATE
+`
+
+type GetUserRolNameForUpdateRow struct {
+	RolID      int    `json:"rol_id"`
+	RolName    string `json:"rol_name"`
+	Suspendido bool   `json:"suspendido"`
+}
+
+// Bloquea la fila del usuario y devuelve su rol y nombre de rol para
+// revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa para
+// coordinar con CambiarRolTx y evitar que un actor destituido complete una
+// operacion de membresia tras ser degradado.
+func (q *Queries) GetUserRolNameForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolNameForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getUserRolNameForUpdate, id)
+	var i GetUserRolNameForUpdateRow
+	err := row.Scan(&i.RolID, &i.RolName, &i.Suspendido)
+	return i, err
+}
+
 const getUserWithRolByEmailForUpdate = `-- name: GetUserWithRolByEmailForUpdate :one
 SELECT
     u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,
@@ -677,6 +702,7 @@ SELECT
     u.id,
     u.username,
     u.email,
+    u.dependencia_id,
     r.nombre AS rol_name,
     COUNT(ur.reporte_id)::int AS reportes_count
 FROM
@@ -685,17 +711,19 @@ FROM
     LEFT JOIN users_reports ur ON ur.user_id = u.id
 GROUP BY
     u.id,
+    u.dependencia_id,
     r.nombre
 ORDER BY
     u.username DESC
 `
 
 type ListAllUsersRow struct {
-	ID            uuid.UUID `json:"id"`
-	Username      string    `json:"username"`
-	Email         *string   `json:"email"`
-	RolName       string    `json:"rol_name"`
-	ReportesCount int       `json:"reportes_count"`
+	ID            uuid.UUID  `json:"id"`
+	Username      string     `json:"username"`
+	Email         *string    `json:"email"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
+	RolName       string     `json:"rol_name"`
+	ReportesCount int        `json:"reportes_count"`
 }
 
 func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
@@ -711,6 +739,7 @@ func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 			&i.ID,
 			&i.Username,
 			&i.Email,
+			&i.DependenciaID,
 			&i.RolName,
 			&i.ReportesCount,
 		); err != nil {
@@ -896,7 +925,7 @@ const updateUserRol = `-- name: UpdateUserRol :one
 UPDATE users
 SET rol_id = $1, updated_at = now()
 WHERE id = $2
-RETURNING id, email, username, rol_id
+RETURNING id, email, username, rol_id, dependencia_id
 `
 
 type UpdateUserRolParams struct {
@@ -905,10 +934,11 @@ type UpdateUserRolParams struct {
 }
 
 type UpdateUserRolRow struct {
-	ID       uuid.UUID `json:"id"`
-	Email    *string   `json:"email"`
-	Username string    `json:"username"`
-	RolID    int       `json:"rol_id"`
+	ID            uuid.UUID  `json:"id"`
+	Email         *string    `json:"email"`
+	Username      string     `json:"username"`
+	RolID         int        `json:"rol_id"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
 }
 
 func (q *Queries) UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (UpdateUserRolRow, error) {
@@ -919,6 +949,7 @@ func (q *Queries) UpdateUserRol(ctx context.Context, arg UpdateUserRolParams) (U
 		&i.Email,
 		&i.Username,
 		&i.RolID,
+		&i.DependenciaID,
 	)
 	return i, err
 }

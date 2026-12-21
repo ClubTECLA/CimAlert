@@ -96,11 +96,12 @@ type DeleteUserTxParams struct {
 
 // UsuarioConRol es el usuario ya actualizado, con el nombre de su rol.
 type UsuarioConRol struct {
-	ID        uuid.UUID
-	Email     *string
-	Username  string
-	RolID     int
-	RolNombre string
+	ID            uuid.UUID
+	Email         *string
+	Username      string
+	RolID         int
+	RolNombre     string
+	DependenciaID *uuid.UUID
 }
 
 // emailAutoritativo dice si Google es la autoridad del email: una cuenta

@@ -298,22 +298,17 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			}
 		}
 
-		u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
-		if err != nil {
-			return err
-		}
-
-		if objetivo.RolID == arg.RolID {
-			return nil // mismo rol: nada que registrar
-		}
-
+		// Leer datos completos del objetivo antes de mutar (para validar
+		// gerentes y desasignar dependencia después).
 		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
 		if err != nil {
 			return err
 		}
 
 		// Si el usuario deja de ser gerente y tiene una dependencia,
-		// evitar que la dependencia se quede sin gerentes.
+		// evitar que la dependencia se quede sin gerentes. Se cuenta ANTES de
+		// cambiar el rol, así que este usuario aún se incluye en el conteo:
+		// n == 1 significa que es el único gerente.
 		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
 			n, err := q.CountGerentesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
 			if err != nil {
@@ -327,6 +322,10 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
 		if err != nil {
 			return err
+		}
+
+		if objetivo.RolID == arg.RolID {
+			return nil // mismo rol: nada que registrar
 		}
 
 		// Si el usuario cambia a ciudadano, pierde su dependencia asignada.

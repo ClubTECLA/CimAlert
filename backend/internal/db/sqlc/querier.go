@@ -155,6 +155,11 @@ type Querier interface {
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
+	// Bloquea la fila del usuario y devuelve su rol y nombre de rol para
+	// revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa para
+	// coordinar con CambiarRolTx y evitar que un actor destituido complete una
+	// operacion de membresia tras ser degradado.
+	GetUserRolNameForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolNameForUpdateRow, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)

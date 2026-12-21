@@ -60,6 +60,7 @@ SELECT
     u.id,
     u.username,
     u.email,
+    u.dependencia_id,
     r.nombre AS rol_name,
     COUNT(ur.reporte_id)::int AS reportes_count
 FROM
@@ -68,6 +69,7 @@ FROM
     LEFT JOIN users_reports ur ON ur.user_id = u.id
 GROUP BY
     u.id,
+    u.dependencia_id,
     r.nombre
 ORDER BY
     u.username DESC;
@@ -272,6 +274,17 @@ WHERE id = $1 AND state IS DISTINCT FROM 'Suspendido';
 SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR UPDATE;
 
+-- name: GetUserRolNameForUpdate :one
+-- Bloquea la fila del usuario y devuelve su rol y nombre de rol para
+-- revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa para
+-- coordinar con CambiarRolTx y evitar que un actor destituido complete una
+-- operacion de membresia tras ser degradado.
+SELECT u.rol_id, r.nombre AS rol_name, ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+FOR UPDATE;
+
 -- name: LockCambioRol :exec
 -- Serializa los cambios de rol: sin esto, dos admins que se degradan entre
 -- sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
@@ -282,7 +295,7 @@ SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0));
 UPDATE users
 SET rol_id = sqlc.arg(rol_id), updated_at = now()
 WHERE id = sqlc.arg(id)
-RETURNING id, email, username, rol_id;
+RETURNING id, email, username, rol_id, dependencia_id;
 
 -- name: DeleteComentariosByUserID :exec
 DELETE FROM comentarios WHERE user_id = $1;

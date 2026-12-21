@@ -25,3 +25,8 @@ properties:
   reportes_count:
     type: integer
     description: Reportes que ha creado.
+  dependencia_id:
+    type: string
+    format: uuid
+    nullable: true
+    description: ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.

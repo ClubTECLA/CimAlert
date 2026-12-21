@@ -99,6 +99,19 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 // asignados.
 func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Bloquear la fila de la dependencia para serializar con asignaciones
+		// de usuarios concurrentes (AsignarDependenciaUsuarioTx también la
+		// bloquea con LockDependenciaById). Así el conteo de usuarios y el
+		// DELETE son atómicos respecto a otras peticiones sobre la misma
+		// dependencia, evitando que un asignamiento se meta entre medio y deje
+		// una FK huérfana o un error de FK no mapeado (500).
+		if _, err := q.LockDependenciaById(ctx, id); err != nil {
+			if db.IsNotFound(err) {
+				return pgx.ErrNoRows
+			}
+			return err
+		}
+
 		n, err := q.CountUsuariosByDependenciaId(ctx, &id)
 		if err != nil {
 			return err
@@ -128,6 +141,13 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Serializar con CambiarRolTx (advisory lock de transacción) para que
+		// una degradación del actor no pueda comprometerse entre la
+		// revalidación y la mutación de membresía.
+		if err := q.LockCambioRol(ctx); err != nil {
+			return err
+		}
+
 		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
 		// que modifiquen la misma dependencia de usuario al mismo tiempo.
 		u, err := q.GetUserByIDForUpdate(ctx, arg.UserID)
@@ -138,17 +158,18 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			return err
 		}
 
-		// Revalidar que el actor siga siendo administrador dentro de la
-		// transacción: entre que el middleware admitió la petición y esta
-		// obtuvo el bloqueo del usuario objetivo, el actor pudo ser destituido.
-		estadoActor, err := q.GetAuthStateByUserId(ctx, arg.ActorID)
+		// Revalidar que el actor siga siendo administrador activo dentro de la
+		// transacción, bloqueando su fila (FOR UPDATE) para eliminar la ventana
+		// TOCTOU con CambiarRolTx. Entre que el middleware admitió la petición
+		// y esta obtiene el bloqueo, el actor pudo ser destituido.
+		rolActor, err := q.GetUserRolNameForUpdate(ctx, arg.ActorID)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return ErrActorYaNoEsAdmin
 			}
 			return err
 		}
-		if !strings.EqualFold(estadoActor.RolName, "admin") {
+		if !strings.EqualFold(rolActor.RolName, "admin") || rolActor.Suspendido {
 			return ErrActorYaNoEsAdmin
 		}
 
@@ -233,29 +254,38 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
-		// que modifiquen la misma dependencia de usuario al mismo tiempo (p. ej.
-		// dos remociones concurrentes que escriban ambas el historial de remoción).
-		u, err := q.GetUserByIDForUpdate(ctx, userID)
-		if err != nil {
-			if db.IsNotFound(err) {
-				return ErrUsuarioNotFound
-			}
+		// Serializar con CambiarRolTx (advisory lock de transacción) para que
+		// una degradación del actor no pueda comprometerse entre la
+		// revalidación y la mutación de membresía.
+		if err := q.LockCambioRol(ctx); err != nil {
 			return err
 		}
 
-		// Revalidar que el actor siga siendo administrador dentro de la
-		// transacción: entre que el middleware admitió la petición y esta
-		// obtuvo el bloqueo del usuario objetivo, el actor pudo ser destituido.
-		estadoActor, err := q.GetAuthStateByUserId(ctx, actorID)
+		// Bloquear la fila del actor y revalidar que siga siendo
+		// administrador activo dentro de la transacción. FOR UPDATE se
+		// mantiene hasta el commit, así que una degradación concurrente se
+		// serializa después de esta operación o espera a que termine.
+		rolActor, err := q.GetUserRolNameForUpdate(ctx, actorID)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return ErrActorYaNoEsAdmin
 			}
 			return err
 		}
-		if !strings.EqualFold(estadoActor.RolName, "admin") {
+		if rolActor.Suspendido || !strings.EqualFold(rolActor.RolName, "admin") {
 			return ErrActorYaNoEsAdmin
+		}
+
+		// Bloquear la fila del usuario objetivo para evitar carreras entre
+		// dos peticiones que modifiquen la misma dependencia de usuario al
+		// mismo tiempo (p. ej. dos remociones concurrentes que escriban ambas
+		// el historial de remoción).
+		u, err := q.GetUserByIDForUpdate(ctx, userID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrUsuarioNotFound
+			}
+			return err
 		}
 
 		// Idempotencia: si ya no tiene dependencia, no hacer nada.

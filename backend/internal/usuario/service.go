@@ -125,8 +125,12 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 	}
 
 	return UsuarioConRol{
-		ID: u.ID, Email: u.Email, Username: u.Username,
-		RolID: u.RolID, RolNombre: rol.Nombre,
+		ID:            u.ID,
+		Email:         u.Email,
+		Username:      u.Username,
+		RolID:         u.RolID,
+		RolNombre:     rol.Nombre,
+		DependenciaID: u.DependenciaID,
 	}, nil
 }
 
