@@ -48,25 +48,27 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // dependencia; un ciudadano o rol no gestor nunca. Devuelve false (sin error)
 // cuando no está autorizado.
 //
-// El rol se lee de la base de datos dentro de la transacción, no se confía en
-// el rol que trae el JWT: entre que el middleware admitió la petición y esta
-// obtiene el bloqueo del reporte, un administrador pudo cambiar el rol del
-// usuario. Leer el rol vigente evita que una petición "en vuelo" se complete
-// con un rol ya revocado.
+// El rol y la dependencia se leen de la base de datos dentro de la transacción
+// con FOR SHARE, no se confía en el rol que trae el JWT. FOR SHARE permite
+// que varias transacciones lean al mismo actor sin bloquearse entre sí,
+// evitando 500 cuando dos peticiones tocan al mismo usuario (p. ej. borrar y
+// asignar una dependencia a la vez). El orden de bloqueo es usuario ->
+// dependencia -> reporte: se bloquea el actor primero, luego la dependencia
+// si es necesario, y finalmente el reporte.
 func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
-	estado, err := q.GetAuthStateByUserId(ctx, userID)
+	rolActor, err := q.GetUserRolNameForShare(ctx, userID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return false, nil
 		}
 		return false, err
 	}
-	rol := estado.RolName
+	rol := rolActor.RolName
 
 	if rol == "admin" {
 		return true, nil
 	}
-	if !PuedeGestionar(rol) {
+	if rolActor.Suspendido || !PuedeGestionar(rol) {
 		return false, nil
 	}
 	if reporteDependenciaID == nil {
@@ -74,17 +76,10 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		return true, nil
 	}
 	// Reporte con dependencia: el usuario debe tener la misma dependencia.
-	d, err := q.GetDependenciaIdByUserId(ctx, userID)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	if d == nil {
+	if rolActor.DependenciaID == nil {
 		return false, nil
 	}
-	return *d == *reporteDependenciaID, nil
+	return *rolActor.DependenciaID == *reporteDependenciaID, nil
 }
 
 // CreateReporte inserta un reporte con su ubicación inicial y asociación al

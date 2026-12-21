@@ -265,8 +265,11 @@ func (s *Store) crearConGoogle(ctx context.Context, q *sqlc.Queries, p GoogleLog
 // CambiarRolTx cambia el rol de un usuario y lo registra en el historial, todo
 // en una transacción. El lock global serializa los cambios de rol: sin él, dos
 // admins que se degradan entre sí a la vez podrían dejar cero administradores.
-func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error) {
+// Devuelve el UpdateUserRolRow y el dependencia_id vigente tras el cambio
+// (null si el usuario pasó a ciudadano y perdió su dependencia).
+func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, *uuid.UUID, error) {
 	var u sqlc.UpdateUserRolRow
+	var dependenciaID *uuid.UUID
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		if err := q.LockCambioRol(ctx); err != nil {
@@ -331,30 +334,32 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		// Si el usuario cambia a ciudadano, pierde su dependencia asignada.
 		// Si era el único usuario de esa dependencia, sus reportes abiertos
 		// quedan sin dependencia asignada.
-		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
+		dependenciaID = objetivoCompleto.DependenciaID
+		if strings.EqualFold(arg.RolNombre, "ciudadano") && dependenciaID != nil {
 			// Desasignar la dependencia del usuario.
 			if _, err = q.DesasignarDependenciaUsuario(ctx, arg.UserID); err != nil {
 				return err
 			}
 			// Si era el único usuario de esa dependencia, desasignar sus reportes abiertos.
-			n, err := q.CountUsuariosByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+			n, err := q.CountUsuariosByDependenciaId(ctx, dependenciaID)
 			if err != nil {
 				return err
 			}
 			if n == 0 {
-				if err = q.DesasignarReportesAbiertosPorDependencia(ctx, objetivoCompleto.DependenciaID); err != nil {
+				if err = q.DesasignarReportesAbiertosPorDependencia(ctx, dependenciaID); err != nil {
 					return err
 				}
 			}
+			dependenciaID = nil // pasó a ciudadano: ya no tiene dependencia
 		}
 
 		return historial.Registrar(ctx, q, arg.ActorID, "usuario.cambiar_rol", "usuario", arg.UserID.String(),
 			map[string]any{"de": objetivo.RolID, "a": arg.RolID})
 	})
 	if err != nil {
-		return sqlc.UpdateUserRolRow{}, err
+		return sqlc.UpdateUserRolRow{}, nil, err
 	}
-	return u, nil
+	return u, dependenciaID, nil
 }
 
 func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.AuthState, error) {

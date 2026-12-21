@@ -370,6 +370,7 @@ func (s *Auth) GetUser(ctx context.Context, id uuid.UUID) (ConRol, error) {
 		Username:        row.Username,
 		RolName:         row.RolName,
 		TerminosVersion: row.TerminosVersion,
+		DependenciaID:   row.DependenciaID,
 	}, nil
 }
 

@@ -130,6 +130,13 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Serializar con CambiarRolTx (advisory lock de transacción) para que
+		// una degradación del actor no pueda comprometerse entre la
+		// revalidación y la mutación de membresía.
+		if err := q.LockCambioRol(ctx); err != nil {
+			return err
+		}
+
 		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
 		// que modifiquen la misma dependencia de usuario al mismo tiempo.
 		u, err := q.GetUserByIDForUpdate(ctx, arg.UserID)
@@ -138,6 +145,21 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 				return ErrUsuarioNotFound
 			}
 			return err
+		}
+
+		// Revalidar que el actor siga siendo administrador activo dentro de la
+		// transacción. FOR SHARE no bloquea escrituras concurrentes sobre el
+		// actor (evita 500 al borrar y asignar una dependencia a la vez), pero
+		// sí serializa con CambiarRolTx que usa FOR UPDATE sobre la misma fila.
+		rolActor, err := q.GetUserRolNameForShare(ctx, arg.ActorID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrActorYaNoEsAdmin
+			}
+			return err
+		}
+		if rolActor.Suspendido || !strings.EqualFold(rolActor.RolName, "admin") {
+			return ErrActorYaNoEsAdmin
 		}
 
 		// Idempotencia: si ya tiene esa dependencia, no hacer nada.
@@ -214,6 +236,13 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	var usuario sqlc.User
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Serializar con CambiarRolTx (advisory lock de transacción) para que
+		// una degradación del actor no pueda comprometerse entre la
+		// revalidación y la mutación de membresía.
+		if err := q.LockCambioRol(ctx); err != nil {
+			return err
+		}
+
 		// Bloquear la fila del usuario para evitar carreras entre dos peticiones
 		// que modifiquen la misma dependencia de usuario al mismo tiempo (p. ej.
 		// dos remociones concurrentes que escriban ambas el historial de remoción).
@@ -223,6 +252,21 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 				return ErrUsuarioNotFound
 			}
 			return err
+		}
+
+		// Revalidar que el actor siga siendo administrador activo dentro de la
+		// transacción. FOR SHARE no bloquea escrituras concurrentes sobre el
+		// actor (evita 500 al borrar y asignar una dependencia a la vez), pero
+		// sí serializa con CambiarRolTx que usa FOR UPDATE sobre la misma fila.
+		rolActor, err := q.GetUserRolNameForShare(ctx, actorID)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return ErrActorYaNoEsAdmin
+			}
+			return err
+		}
+		if rolActor.Suspendido || !strings.EqualFold(rolActor.RolName, "admin") {
+			return ErrActorYaNoEsAdmin
 		}
 
 		// Idempotencia: si ya no tiene dependencia, no hacer nada.

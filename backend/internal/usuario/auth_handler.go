@@ -275,6 +275,7 @@ func toUsuario(user sqlc.User) httpapi.Usuario {
 		RolId:           user.RolID,
 		CreatedAt:       user.CreatedAt,
 		TerminosVersion: user.TerminosVersion,
+		DependenciaId:   user.DependenciaID,
 	}
 }
 
@@ -292,5 +293,6 @@ func toUsuarioMeResponse(user ConRol) httpapi.UsuarioMeResponse {
 		Username:        user.Username,
 		RolName:         user.RolName,
 		TerminosVersion: user.TerminosVersion,
+		DependenciaId:   user.DependenciaID,
 	}
 }
