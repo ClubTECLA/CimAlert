@@ -498,12 +498,13 @@ FROM
     users
 WHERE
     id = $1
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
-// Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
-// evitar carreras entre dos peticiones que modifiquen la misma dependencia
-// de usuario al mismo tiempo.
+// Bloquea la fila del usuario durante la transacción para evitar carreras
+// entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+// tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+// creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
 func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByIDForUpdate, id)
 	var i User
@@ -522,6 +523,27 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User,
 		&i.TerminosAceptadosAt,
 		&i.DependenciaID,
 	)
+	return i, err
+}
+
+const getUserRolForNoKeyUpdate = `-- name: GetUserRolForNoKeyUpdate :one
+SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+type GetUserRolForNoKeyUpdateRow struct {
+	RolID      int  `json:"rol_id"`
+	Suspendido bool `json:"suspendido"`
+}
+
+// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
+// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
+// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
+// filas mientras se borra.
+func (q *Queries) GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getUserRolForNoKeyUpdate, id)
+	var i GetUserRolForNoKeyUpdateRow
+	err := row.Scan(&i.RolID, &i.Suspendido)
 	return i, err
 }
 

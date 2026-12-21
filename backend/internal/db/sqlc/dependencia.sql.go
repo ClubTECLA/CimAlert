@@ -197,7 +197,8 @@ FOR NO KEY UPDATE
 // Bloquea las dependencias hasta el final de la transacción, para que sus
 // usuarios y su estado activo no cambien entre el chequeo y la escritura. En
 // orden de id, para que dos transacciones con las mismas filas no se esperen
-// entre sí. NO KEY deja crear reportes de esas dependencias mientras tanto.
+// entre sí. Si también se bloquea un usuario, va antes que la dependencia; si
+// también se bloquea un reporte de la dependencia, va después.
 func (q *Queries) LockDependencias(ctx context.Context, ids []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockDependencias, ids)
 	return err

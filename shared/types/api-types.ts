@@ -248,7 +248,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar la marca de histórico
-         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
+         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. Si el reporte sigue abierto y su dependencia no tiene gerentes activos, responde 409.
          */
         delete: operations["desmarcarReporteHistorico"];
         options?: never;
@@ -3042,6 +3042,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description Error interno del servidor */
             500: {
                 headers: {
@@ -4270,7 +4279,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description La operación dejaría al sistema sin administradores */
+            /** @description La operación dejaría al sistema sin administradores, o sin gerentes activos a una dependencia con reportes abiertos */
             409: {
                 headers: {
                     [name: string]: unknown;

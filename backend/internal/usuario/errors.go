@@ -42,9 +42,6 @@ var (
 	ErrRolProtegido        = errors.New("no se puede eliminar/actualizar un rol protegido")
 
 	ErrUltimoAdmin           = errors.New("no se puede dejar el sistema sin administradores")
-	// ErrDependenciaSinGerentes: al cambiar el rol de un usuario se dejaría a
-	// su dependencia sin ningún gerente activo.
-	ErrDependenciaSinGerentes = errors.New("no se puede dejar la dependencia sin gerentes")
 	ErrCambiarRolPropio      = errors.New("no puedes cambiar tu propio rol")
 	ErrCambiarRolNoPermitido = errors.New("solo un administrador puede cambiar roles")
 	// ErrCambiarRolAdminPrincipal: el admin de ADMIN_EMAIL conserva su rol.
@@ -83,7 +80,6 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrNombreRolInvalido, Status: http.StatusBadRequest, Message: "nombre de rol inválido"},
 	{Err: ErrRolProtegido, Status: http.StatusConflict, Message: "no se puede eliminar/actualizar un rol protegido"},
 	{Err: ErrUltimoAdmin, Status: http.StatusConflict, Message: "no se puede dejar el sistema sin administradores"},
-	{Err: ErrDependenciaSinGerentes, Status: http.StatusConflict, Message: "no se puede dejar la dependencia sin gerentes"},
 	{Err: ErrCambiarRolPropio, Status: http.StatusForbidden, Message: "no puedes cambiar tu propio rol"},
 	{Err: ErrCambiarRolNoPermitido, Status: http.StatusForbidden, Message: "solo un administrador puede cambiar roles"},
 	{Err: ErrCambiarRolAdminPrincipal, Status: http.StatusForbidden, Message: "no se puede cambiar el rol del administrador principal"},

@@ -99,12 +99,12 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 			return err
 		}
 		if arg.Reporte.DependenciaID != nil {
-			n, err := q.CountUsuariosByDependenciaId(ctx, arg.Reporte.DependenciaID)
+			n, err := q.CountGerentesByDependenciaId(ctx, arg.Reporte.DependenciaID)
 			if err != nil {
 				return err
 			}
 			if n == 0 {
-				return dependencia.ErrDependenciaSinUsuarios
+				return dependencia.ErrDependenciaSinGerentesActivos
 			}
 		}
 		reporte, err := q.CreateReporte(ctx, arg.Reporte)
@@ -151,20 +151,34 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 // si el usuario no tiene permiso sobre la dependencia, devuelve 403 aunque el
 // valor solicitado ya sea el actual. Solo si está autorizado y no hay cambios
 // reales, no escribe en la base de datos ni crea historial (idempotente).
+// Desmarcarlo puede volver a abrir el reporte: devuelve ErrReabrirSinGerentes si
+// su dependencia ya no tiene gerentes activos.
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		anterior, err := q.GetHistoricoReporteForUpdate(ctx, arg.ID)
+		// Para reabrir, la dependencia se bloquea antes que el reporte, en el
+		// mismo orden que CambiarRolTx al soltar los reportes de una
+		// dependencia; al revés se esperarían entre sí.
+		var dependenciaBloqueada *uuid.UUID
+		if !arg.EsHistorico {
+			var err error
+			if dependenciaBloqueada, err = q.GetDependenciaIdByReporteId(ctx, arg.ID); err != nil {
+				return err
+			}
+			if dependenciaBloqueada != nil {
+				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
+					return err
+				}
+			}
+		}
+
+		reporte, err := q.GetReporteForUpdate(ctx, arg.ID)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
 		}
 
 		// Autorización por dependencia dentro de la misma transacción, antes
 		// de decidir si hay cambios reales.
-		reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, arg.ID)
-		if err != nil {
-			return err
-		}
-		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporteDependenciaID)
+		puede, err := puedeTocarReporteTx(ctx, q, arg.ActorID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}
@@ -172,8 +186,23 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 			return ErrDependenciaSinPermiso
 		}
 
-		if anterior == arg.EsHistorico {
+		if reporte.EsHistorico == arg.EsHistorico {
 			return nil
+		}
+
+		abierto := reporte.EstadoActual != sqlc.EstadoResuelto && reporte.EstadoActual != sqlc.EstadoDescartado
+		if !arg.EsHistorico && abierto && reporte.DependenciaID != nil {
+			// Le cambiaron la dependencia mientras se esperaba el bloqueo.
+			if !igualUUIDPtr(reporte.DependenciaID, dependenciaBloqueada) {
+				return ErrReporteModificado
+			}
+			n, err := q.CountGerentesByDependenciaId(ctx, reporte.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return ErrReabrirSinGerentes
+			}
 		}
 
 		if err := q.UpdateHistoricoReporte(ctx, sqlc.UpdateHistoricoReporteParams{
@@ -397,12 +426,12 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 				return err
 			}
 			if arg.DependenciaID != nil {
-				n, err := q.CountUsuariosByDependenciaId(ctx, arg.DependenciaID)
+				n, err := q.CountGerentesByDependenciaId(ctx, arg.DependenciaID)
 				if err != nil {
 					return err
 				}
 				if n == 0 {
-					return dependencia.ErrDependenciaSinUsuarios
+					return dependencia.ErrDependenciaSinGerentesActivos
 				}
 			}
 			if reporte, err = q.UpdateDependenciaReporte(ctx, sqlc.UpdateDependenciaReporteParams{

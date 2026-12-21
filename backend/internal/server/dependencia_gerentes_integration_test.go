@@ -63,20 +63,31 @@ func (e *equipo) ligados() int {
 	return n
 }
 
-// Con dos gerentes se puede bajar a uno, pero no al que queda.
+// Con dos gerentes se puede bajar a uno, pero al que queda solo cuando ya no
+// hay reportes abiertos. El reporte cerrado conserva su dependencia.
 func TestCambiarRolConservaUnGerente(t *testing.T) {
 	e := nuevoEquipo(t, 2)
+	reporte := e.reporteAbierto()
 	ciudadano := map[string]any{"rol": "ciudadano"}
 	e.admin.expect(http.StatusOK, http.MethodPatch, cambiarRolRuta(e.gerentes[0]), ciudadano)
 	e.admin.expect(http.StatusConflict, http.MethodPatch, cambiarRolRuta(e.gerentes[1]), ciudadano)
 	if n := e.ligados(); n != 1 {
 		t.Fatalf("quedaron %d usuarios ligados, quería 1", n)
 	}
+
+	ruta := "/v1/reportes/" + reporte.String()
+	e.admin.expect(http.StatusOK, http.MethodPatch, ruta+"/estado", map[string]any{"estado": "Resuelto"})
+	e.admin.expect(http.StatusOK, http.MethodPatch, cambiarRolRuta(e.gerentes[1]), ciudadano)
+	r := decode[httpapi.Reporte](t, e.admin.expect(http.StatusOK, http.MethodGet, ruta, nil))
+	if r.DependenciaId == nil || *r.DependenciaId != e.dep {
+		t.Fatalf("el reporte cerrado quedó con dependencia %v, quería %s", r.DependenciaId, e.dep)
+	}
 }
 
 // Un suspendido no cuenta como gerente, y a él sí se le puede bajar.
 func TestCambiarRolNoCuentaSuspendidos(t *testing.T) {
 	e := nuevoEquipo(t, 3)
+	e.reporteAbierto()
 	e.suspender(e.gerentes[1])
 	e.suspender(e.gerentes[2])
 	ciudadano := map[string]any{"rol": "ciudadano"}
@@ -104,6 +115,24 @@ func TestQuitarUltimoGerente(t *testing.T) {
 	e.admin.expect(http.StatusOK, http.MethodDelete, ruta, nil)
 	e.admin.expect(http.StatusOK, http.MethodDelete, rutaDependenciaDe(e.gerentes[1]), nil)
 	e.admin.expect(http.StatusOK, http.MethodPatch, "/v1/dependencias/"+e.dep.String(), map[string]any{"esta_activa": false})
+}
+
+// Un histórico no cuenta como abierto, así que se puede quitar al último
+// gerente; pero entonces no se puede reabrir, ni asignarle otros reportes.
+func TestReabrirExigeGerente(t *testing.T) {
+	e := nuevoEquipo(t, 2)
+	ruta := "/v1/reportes/" + e.reporteAbierto().String() + "/historico"
+	e.admin.expect(http.StatusOK, http.MethodPut, ruta, nil)
+	e.suspender(e.gerentes[1])
+	e.admin.expect(http.StatusOK, http.MethodDelete, rutaDependenciaDe(e.gerentes[0]), nil)
+
+	e.admin.expect(http.StatusConflict, http.MethodDelete, ruta, nil)
+	e.admin.expect(http.StatusBadRequest, http.MethodPost, "/v1/reportes", map[string]any{
+		"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382, "dependencia_id": e.dep,
+	})
+
+	e.admin.expect(http.StatusOK, http.MethodPut, rutaDependenciaDe(e.gerentes[0]), map[string]any{"dependencia_id": e.dep})
+	e.admin.expect(http.StatusOK, http.MethodDelete, ruta, nil)
 }
 
 // Omitir dependencia_id no es lo mismo que mandarlo nulo: es un 400.
@@ -167,6 +196,61 @@ func TestGerentesConcurrentes(t *testing.T) {
 		}
 		if n := vacia.ligados(); n > 0 && !activa {
 			t.Fatalf("asignar y desactivar a la vez: status %v, quedó inactiva con %d usuarios", status, n)
+		}
+	}
+}
+
+// Las mismas filas bloqueadas por dos caminos a la vez no acaban en un 500 (por
+// un bloqueo mutuo o una clave foránea) ni dejan reportes abiertos sin gerente.
+func TestBloqueosDependenciaSinErrores(t *testing.T) {
+	revisar := func(caso string, status []int) {
+		t.Helper()
+		for _, s := range status {
+			if s >= http.StatusInternalServerError {
+				t.Fatalf("%s: status %v", caso, status)
+			}
+		}
+	}
+	for range 8 {
+		// Un gerente crea reportes mientras se le quita la dependencia.
+		e := nuevoEquipo(t, 1)
+		gerente := newTestClient(t)
+		gerente.loginComo("rescatista")
+		id := gerente.usuarioActual()
+		e.admin.expect(http.StatusOK, http.MethodPut, rutaDependenciaDe(id), map[string]any{"dependencia_id": e.dep})
+		crear := func() *httptest.ResponseRecorder {
+			return gerente.do(http.MethodPost, "/v1/reportes", map[string]any{
+				"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382, "dependencia_id": e.dep,
+			})
+		}
+		revisar("crear reporte y quitar gerente", e.aLaVez(crear, crear, func() *httptest.ResponseRecorder {
+			return e.admin.do(http.MethodDelete, rutaDependenciaDe(id), nil)
+		}, crear))
+
+		// Se borra una dependencia mientras se le asigna un usuario.
+		vacia := nuevoEquipo(t, 0)
+		revisar("borrar dependencia y asignarla", e.aLaVez(
+			func() *httptest.ResponseRecorder {
+				return e.admin.do(http.MethodPut, rutaDependenciaDe(id), map[string]any{"dependencia_id": vacia.dep})
+			},
+			func() *httptest.ResponseRecorder {
+				return e.admin.do(http.MethodDelete, "/v1/dependencias/"+vacia.dep.String(), nil)
+			},
+		))
+
+		// Se reabre un histórico mientras se quita al último gerente.
+		h := nuevoEquipo(t, 1)
+		ruta := "/v1/reportes/" + h.reporteAbierto().String() + "/historico"
+		h.admin.expect(http.StatusOK, http.MethodPut, ruta, nil)
+		status := h.aLaVez(
+			func() *httptest.ResponseRecorder { return h.admin.do(http.MethodDelete, ruta, nil) },
+			func() *httptest.ResponseRecorder {
+				return h.admin.do(http.MethodDelete, rutaDependenciaDe(h.gerentes[0]), nil)
+			},
+		)
+		revisar("reabrir y quitar gerente", status)
+		if status[0] == http.StatusOK && status[1] == http.StatusOK {
+			t.Fatal("el reporte se reabrió y su dependencia se quedó sin gerentes")
 		}
 	}
 }

@@ -107,10 +107,10 @@ type Querier interface {
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
 	DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error)
 	// Cuando el último usuario que puede gestionar una dependencia deja de serlo
-	// (p. ej. su rol pasa a ciudadano), los reportes de esa dependencia se quedan
-	// sin dependencia asignada para que no queden "atrapados" sin quien los
-	// gestione.
-	DesasignarReportesPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
+	// (p. ej. su rol pasa a ciudadano), los reportes abiertos de esa dependencia se
+	// quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+	// gestione. Los cerrados la conservan: es quién los atendió.
+	DesasignarReportesAbiertosPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
@@ -131,7 +131,6 @@ type Querier interface {
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
-	GetHistoricoReporteForUpdate(ctx context.Context, id uuid.UUID) (bool, error)
 	GetIncidenteById(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
@@ -150,12 +149,18 @@ type Querier interface {
 	GetTipoCentroById(ctx context.Context, id int) (TiposCentro, error)
 	GetUserByEmail(ctx context.Context, email *string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
-	// Bloquea la fila del usuario (FOR UPDATE) durante la transacción para
-	// evitar carreras entre dos peticiones que modifiquen la misma dependencia
-	// de usuario al mismo tiempo.
+	// Bloquea la fila del usuario durante la transacción para evitar carreras
+	// entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+	// tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+	// creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
+	// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
+	// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
+	// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
+	// filas mientras se borra.
+	GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
@@ -256,7 +261,8 @@ type Querier interface {
 	// Bloquea las dependencias hasta el final de la transacción, para que sus
 	// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
 	// orden de id, para que dos transacciones con las mismas filas no se esperen
-	// entre sí. NO KEY deja crear reportes de esas dependencias mientras tanto.
+	// entre sí. Si también se bloquea un usuario, va antes que la dependencia; si
+	// también se bloquea un reporte de la dependencia, va después.
 	LockDependencias(ctx context.Context, ids []uuid.UUID) error
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la

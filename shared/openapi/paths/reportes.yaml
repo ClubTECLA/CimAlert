@@ -465,7 +465,8 @@ historicoReporte:
     description: >-
       Quita la marca de histórico: el reporte vuelve a Incidentes y deja de
       contar para el riesgo. Solo pueden hacerlo los roles distintos de
-      ciudadano. Es idempotente y queda en el historial.
+      ciudadano. Es idempotente y queda en el historial. Si el reporte sigue
+      abierto y su dependencia no tiene gerentes activos, responde 409.
     tags: [Reportes]
     security:
     - bearerAuth: []
@@ -498,6 +499,12 @@ historicoReporte:
               $ref: '#/components/schemas/ErrorResponse'
       '400':
         description: ID de reporte inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto
         content:
           application/json:
             schema:

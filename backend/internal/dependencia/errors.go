@@ -13,7 +13,7 @@ var (
 	ErrNombreInvalido           = errors.New("dependencia name invalid")
 	ErrDependenciaTieneReportes = errors.New("dependencia tiene reportes asignados")
 	ErrDependenciaTieneUsuarios = errors.New("dependencia tiene usuarios ligados")
-	ErrDependenciaSinUsuarios   = errors.New("dependencia sin usuarios ligados")
+	ErrDependenciaSinGerentesActivos   = errors.New("dependencia sin gerentes activos")
 	// ErrDependenciaSinGerentes: quitar al usuario dejaría sin gerentes activos
 	// a una dependencia con reportes abiertos.
 	ErrDependenciaSinGerentes   = errors.New("dependencia con reportes abiertos se quedaria sin gerentes")
@@ -30,7 +30,7 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrNombreInvalido, Status: http.StatusBadRequest, Message: "nombre de dependencia inválido"},
 	{Err: ErrDependenciaTieneReportes, Status: http.StatusBadRequest, Message: "no se puede borrar una dependencia que tiene reportes asignados"},
 	{Err: ErrDependenciaTieneUsuarios, Status: http.StatusBadRequest, Message: "no se puede desactivar ni borrar una dependencia que tiene usuarios ligados"},
-	{Err: ErrDependenciaSinUsuarios, Status: http.StatusBadRequest, Message: "no se puede asignar un reporte a una dependencia sin usuarios ligados"},
+	{Err: ErrDependenciaSinGerentesActivos, Status: http.StatusBadRequest, Message: "no se puede asignar un reporte a una dependencia sin gerentes activos"},
 	{Err: ErrDependenciaSinGerentes, Status: http.StatusConflict, Message: "es el último gerente activo de la dependencia y esta tiene reportes abiertos; asigna otro gerente o reasigna los reportes"},
 	{Err: ErrUsuarioNotFound, Status: http.StatusNotFound, Message: "usuario no encontrado"},
 	{Err: ErrUsuarioYaTieneDependencia, Status: http.StatusBadRequest, Message: "el usuario ya tiene esa dependencia asignada"},

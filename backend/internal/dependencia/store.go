@@ -95,6 +95,11 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 // asignados.
 func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Bloquear antes de contar: si a la vez se le asigna un usuario, uno
+		// espera al otro en vez de chocar con la clave foránea.
+		if err := q.LockDependencias(ctx, []uuid.UUID{id}); err != nil {
+			return err
+		}
 		n, err := q.CountUsuariosByDependenciaId(ctx, &id)
 		if err != nil {
 			return err
@@ -176,7 +181,7 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			_ = d
 		}
 
-		if err := validarQuedanGerentes(ctx, q, u); err != nil {
+		if err := ValidarQuedanGerentes(ctx, q, u); err != nil {
 			return err
 		}
 
@@ -229,7 +234,7 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 		if err := q.LockDependencias(ctx, []uuid.UUID{*u.DependenciaID}); err != nil {
 			return err
 		}
-		if err := validarQuedanGerentes(ctx, q, u); err != nil {
+		if err := ValidarQuedanGerentes(ctx, q, u); err != nil {
 			return err
 		}
 
@@ -250,12 +255,13 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	return usuario, nil
 }
 
-// validarQuedanGerentes devuelve ErrDependenciaSinGerentes si el usuario es el
+// ValidarQuedanGerentes devuelve ErrDependenciaSinGerentes si el usuario es el
 // último gerente activo de su dependencia y esta tiene reportes abiertos: solo
 // un admin podría gestionarlos. Sin reportes abiertos sí se permite, porque
 // para desactivar o borrar una dependencia hay que quitarle todos los usuarios.
-// Se llama antes de quitarlo, con la dependencia ya bloqueada.
-func validarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) error {
+// Se llama antes de quitarlo o de bajarlo a ciudadano, con la dependencia ya
+// bloqueada.
+func ValidarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) error {
 	suspendido := u.State.Valid && u.State.UserState == sqlc.UserStateSuspendido
 	if u.DependenciaID == nil || suspendido {
 		return nil // no se pierde un gerente que hoy pueda operar
