@@ -11,10 +11,22 @@ function tagNameKey(name: string) {
     return Array.from(name, char => char === "İ" ? "i" : char.toLowerCase()).join("");
 }
 
+const ESPACIO = /\p{White_Space}/u;
+
+// Como strings.TrimSpace de Go; trim() no quita los mismos espacios. Desde los extremos y no con una regex anclada al
+// final, que con un nombre lleno de espacios por dentro tarda segundos y congela la página.
+function trimSpace(text: string) {
+    let start = 0;
+    let end = text.length;
+    while (start < end && ESPACIO.test(text[start])) start++;
+    while (end > start && ESPACIO.test(text[end - 1])) end--;
+    return text.slice(start, end);
+}
+
 export function prepareTags(drafts: TagDraft[], category?: ApiIncidente | null) {
     const tags = drafts.map(({ id, nombre, peso }) => ({
         ...(id === undefined ? {} : { id }),
-        nombre: nombre.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, ""),
+        nombre: trimSpace(nombre),
         peso: Number(peso),
     }));
     const names = tags.map(tag => tagNameKey(tag.nombre));

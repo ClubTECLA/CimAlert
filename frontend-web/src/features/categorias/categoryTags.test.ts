@@ -20,6 +20,20 @@ describe("etiquetas de categoría", () => {
         }
     );
 
+    it("quita solo los espacios de los extremos", () => {
+        const result = prepareTags([{ key: -1, nombre: "\u0085\u3000 Zona  oscura \t", peso: "1" }]);
+        expect(result.tags).toEqual([{ nombre: "Zona  oscura", peso: 1 }]);
+        expect(prepareTags([{ key: -1, nombre: " \u00a0 ", peso: "1" }]).error).toContain("entre 1 y 50");
+    });
+
+    it("rechaza sin congelarse un nombre lleno de espacios por dentro", () => {
+        const start = performance.now();
+        const result = prepareTags([{ key: -1, nombre: `a${" ".repeat(100_000)}b`, peso: "1" }]);
+        expect(result.error).toContain("entre 1 y 50");
+        // Con la regex tardaba segundos; así, milisegundos.
+        expect(performance.now() - start).toBeLessThan(1000);
+    });
+
     it("distingue la i con punto combinado de la mayúscula İ", () => {
         expect(prepareTags([
             { key: -1, nombre: "İ", peso: "1" },

@@ -208,7 +208,9 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                     </button>
                 </div>
             )}
+            {/* El selector guarda su propia selección: con otra key se reinicia al cargar la versión actual. */}
             <ColorSwatchSelector
+                key={baseline?.version_tags}
                 format='row'
                 onChangeColor={(color) => setCategoryForEdit({...categoryForEdit, color: color})}
                 title="Color en el mapa"
