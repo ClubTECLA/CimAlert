@@ -75,17 +75,13 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		return true, nil
 	}
 	// Reporte con dependencia: el usuario debe tener la misma dependencia.
-	d, err := q.GetDependenciaIdByUserId(ctx, userID)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	if d == nil {
+	// La dependencia ya se leyó con FOR UPDATE en GetUserRolNameForUpdate,
+	// así que no hay valor stale ni carrera con asignaciones concurrentes
+	// de usuarios a dependencias.
+	if rolActor.DependenciaID == nil {
 		return false, nil
 	}
-	return *d == *reporteDependenciaID, nil
+	return *rolActor.DependenciaID == *reporteDependenciaID, nil
 }
 
 // CreateReporte inserta un reporte con su ubicación inicial y asociación al

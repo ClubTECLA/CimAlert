@@ -275,11 +275,13 @@ SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR UPDATE;
 
 -- name: GetUserRolNameForUpdate :one
--- Bloquea la fila del usuario y devuelve su rol y nombre de rol para
--- revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa para
--- coordinar con CambiarRolTx y evitar que un actor destituido complete una
--- operacion de membresia tras ser degradado.
-SELECT u.rol_id, r.nombre AS rol_name, ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+-- Bloquea la fila del usuario y devuelve su rol, nombre de rol y dependencia
+-- para revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa
+-- para coordinar con CambiarRolTx y evitar que un actor destituido complete
+-- una operación de membresía tras ser degradado, y para leer la dependencia
+-- del usuario sin valor stale.
+SELECT u.rol_id, r.nombre AS rol_name, u.dependencia_id,
+       ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.id = $1

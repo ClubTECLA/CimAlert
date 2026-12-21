@@ -543,7 +543,8 @@ func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUse
 }
 
 const getUserRolNameForUpdate = `-- name: GetUserRolNameForUpdate :one
-SELECT u.rol_id, r.nombre AS rol_name, ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+SELECT u.rol_id, r.nombre AS rol_name, u.dependencia_id,
+       ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.id = $1
@@ -551,19 +552,26 @@ FOR UPDATE
 `
 
 type GetUserRolNameForUpdateRow struct {
-	RolID      int    `json:"rol_id"`
-	RolName    string `json:"rol_name"`
-	Suspendido bool   `json:"suspendido"`
+	RolID         int        `json:"rol_id"`
+	RolName       string     `json:"rol_name"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
+	Suspendido    bool       `json:"suspendido"`
 }
 
-// Bloquea la fila del usuario y devuelve su rol y nombre de rol para
-// revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa para
-// coordinar con CambiarRolTx y evitar que un actor destituido complete una
-// operacion de membresia tras ser degradado.
+// Bloquea la fila del usuario y devuelve su rol, nombre de rol y dependencia
+// para revalidar privilegios dentro de una transacción (FOR UPDATE). Se usa
+// para coordinar con CambiarRolTx y evitar que un actor destituido complete
+// una operación de membresía tras ser degradado, y para leer la dependencia
+// del usuario sin valor stale.
 func (q *Queries) GetUserRolNameForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolNameForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getUserRolNameForUpdate, id)
 	var i GetUserRolNameForUpdateRow
-	err := row.Scan(&i.RolID, &i.RolName, &i.Suspendido)
+	err := row.Scan(
+		&i.RolID,
+		&i.RolName,
+		&i.DependenciaID,
+		&i.Suspendido,
+	)
 	return i, err
 }
 
