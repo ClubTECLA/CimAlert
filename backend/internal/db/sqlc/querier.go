@@ -26,9 +26,11 @@ type Querier interface {
 	// Cierra el token de reset; 0 filas si ya se usó, se canceló o expiró.
 	ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, error)
 	CountActiveUsersByRol(ctx context.Context, rolID int) (int, error)
-	// Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
-	// (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
-	// dependencia sin gerentes al cambiar el rol de su último gerente.
+	// Cuenta los usuarios activos de una dependencia cuyo rol puede gestionar
+	// reportes (cualquier rol que no sea ciudadano). Un suspendido no cuenta: no
+	// puede entrar a gestionarlos. Se usa para no dejar una dependencia sin
+	// gerentes; hay que llamar antes a LockDependencias, para que dos bajas a la
+	// vez no cuenten lo mismo.
 	CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
@@ -251,6 +253,11 @@ type Querier interface {
 	// Bloquea la fila de la dependencia durante la transacción para que el
 	// administrador no pueda desactivarla entre el chequeo y la asignación.
 	LockDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	// Bloquea las dependencias hasta el final de la transacción, para que sus
+	// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
+	// orden de id, para que dos transacciones con las mismas filas no se esperen
+	// entre sí. NO KEY deja crear reportes de esas dependencias mientras tanto.
+	LockDependencias(ctx context.Context, ids []uuid.UUID) error
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
 	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
@@ -300,6 +307,9 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
+	// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
+	// ni en el histórico.
+	TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error)
 	UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error)
 	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)

@@ -31,14 +31,37 @@ FROM users
 WHERE dependencia_id = $1;
 
 -- name: CountGerentesByDependenciaId :one
--- Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
--- (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
--- dependencia sin gerentes al cambiar el rol de su último gerente.
+-- Cuenta los usuarios activos de una dependencia cuyo rol puede gestionar
+-- reportes (cualquier rol que no sea ciudadano). Un suspendido no cuenta: no
+-- puede entrar a gestionarlos. Se usa para no dejar una dependencia sin
+-- gerentes; hay que llamar antes a LockDependencias, para que dos bajas a la
+-- vez no cuenten lo mismo.
 SELECT count(*)::int
 FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.dependencia_id = $1
-AND r.nombre <> 'ciudadano';
+AND r.nombre <> 'ciudadano'
+AND u.state IS DISTINCT FROM 'Suspendido';
+
+-- name: TieneReportesAbiertos :one
+-- Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
+-- ni en el histórico.
+SELECT EXISTS (
+    SELECT 1 FROM reporte
+    WHERE dependencia_id = $1
+    AND NOT es_historico
+    AND estado_actual NOT IN ('Resuelto', 'Descartado')
+);
+
+-- name: LockDependencias :exec
+-- Bloquea las dependencias hasta el final de la transacción, para que sus
+-- usuarios y su estado activo no cambien entre el chequeo y la escritura. En
+-- orden de id, para que dos transacciones con las mismas filas no se esperen
+-- entre sí. NO KEY deja crear reportes de esas dependencias mientras tanto.
+SELECT id FROM dependencias
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
 
 -- name: GetRolNombreDeUsuario :one
 SELECT r.nombre

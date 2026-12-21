@@ -298,13 +298,10 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			}
 		}
 
-		u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
-		if err != nil {
-			return err
-		}
-
 		if objetivo.RolID == arg.RolID {
-			return nil // mismo rol: nada que registrar
+			// Mismo rol: nada que registrar.
+			u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
+			return err
 		}
 
 		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
@@ -312,9 +309,14 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			return err
 		}
 
-		// Si el usuario deja de ser gerente y tiene una dependencia,
-		// evitar que la dependencia se quede sin gerentes.
-		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
+		// Si el usuario deja de ser gerente y tiene una dependencia, evitar que
+		// la dependencia se quede sin gerentes. Se cuenta antes de cambiarle el
+		// rol, así que él está incluido. Si está suspendido no se pierde un
+		// gerente que hoy pueda operar.
+		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil && !objetivo.Suspendido {
+			if err := q.LockDependencias(ctx, []uuid.UUID{*objetivoCompleto.DependenciaID}); err != nil {
+				return err
+			}
 			n, err := q.CountGerentesByDependenciaId(ctx, objetivoCompleto.DependenciaID)
 			if err != nil {
 				return err

@@ -51,11 +51,14 @@ FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.dependencia_id = $1
 AND r.nombre <> 'ciudadano'
+AND u.state IS DISTINCT FROM 'Suspendido'
 `
 
-// Cuenta los usuarios de una dependencia cuyo rol puede gestionar reportes
-// (cualquier rol que no sea ciudadano). Se usa para evitar dejar una
-// dependencia sin gerentes al cambiar el rol de su último gerente.
+// Cuenta los usuarios activos de una dependencia cuyo rol puede gestionar
+// reportes (cualquier rol que no sea ciudadano). Un suspendido no cuenta: no
+// puede entrar a gestionarlos. Se usa para no dejar una dependencia sin
+// gerentes; hay que llamar antes a LockDependencias, para que dos bajas a la
+// vez no cuenten lo mismo.
 func (q *Queries) CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error) {
 	row := q.db.QueryRow(ctx, countGerentesByDependenciaId, dependenciaID)
 	var column_1 int
@@ -182,6 +185,40 @@ func (q *Queries) ListDependencias(ctx context.Context, incluirInactivas bool) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockDependencias = `-- name: LockDependencias :exec
+SELECT id FROM dependencias
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+// Bloquea las dependencias hasta el final de la transacción, para que sus
+// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
+// orden de id, para que dos transacciones con las mismas filas no se esperen
+// entre sí. NO KEY deja crear reportes de esas dependencias mientras tanto.
+func (q *Queries) LockDependencias(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockDependencias, ids)
+	return err
+}
+
+const tieneReportesAbiertos = `-- name: TieneReportesAbiertos :one
+SELECT EXISTS (
+    SELECT 1 FROM reporte
+    WHERE dependencia_id = $1
+    AND NOT es_historico
+    AND estado_actual NOT IN ('Resuelto', 'Descartado')
+)
+`
+
+// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
+// ni en el histórico.
+func (q *Queries) TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, tieneReportesAbiertos, dependenciaID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const updateDependencia = `-- name: UpdateDependencia :one

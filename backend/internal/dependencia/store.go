@@ -54,6 +54,9 @@ func (s *Store) UpdateDependenciaTx(ctx context.Context, arg ActualizarDependenc
 		// Se bloquea dentro de la tx para evitar carreras entre el chequeo y
 		// el UPDATE (o un nuevo ligamiento de usuarios).
 		if arg.EstaActiva != nil && !*arg.EstaActiva {
+			if err := q.LockDependencias(ctx, []uuid.UUID{arg.ID}); err != nil {
+				return err
+			}
 			n, err := q.CountUsuariosByDependenciaId(ctx, &arg.ID)
 			if err != nil {
 				return err
@@ -115,8 +118,9 @@ func (s *Store) DeleteDependenciaTx(ctx context.Context, id uuid.UUID, actorID u
 // AsignarDependenciaUsuarioTx asigna una dependencia a un usuario (o la
 // desasigna, con dependenciaID nil) dentro de una transacción. Verifica que
 // el usuario exista y que la dependencia, si se asigna, exista y esté activa.
-// Registra el cambio en el historial. Idempotente: si el usuario ya tiene
-// esa dependencia, no escribe ni registra historial.
+// No deja sin gerentes activos a la dependencia anterior si tiene reportes
+// abiertos. Registra el cambio en el historial. Idempotente: si el usuario ya
+// tiene esa dependencia, no escribe ni registra historial.
 func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDependenciaUsuarioTxParams) (sqlc.User, error) {
 	var usuario sqlc.User
 
@@ -135,6 +139,18 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 		if igualUUIDPtr(u.DependenciaID, arg.DependenciaID) {
 			usuario = u
 			return nil
+		}
+
+		// Bloquear las dos dependencias: que nadie desactive la nueva ni quite
+		// a otro gerente de la anterior entre los chequeos y el UPDATE.
+		var ids []uuid.UUID
+		for _, id := range []*uuid.UUID{u.DependenciaID, arg.DependenciaID} {
+			if id != nil {
+				ids = append(ids, *id)
+			}
+		}
+		if err := q.LockDependencias(ctx, ids); err != nil {
+			return err
 		}
 
 		// Si se asigna una dependencia, verificar que exista y esté activa,
@@ -160,6 +176,10 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 			_ = d
 		}
 
+		if err := validarQuedanGerentes(ctx, q, u); err != nil {
+			return err
+		}
+
 		// Asignar (o desasignar, con nil).
 		u, err = q.AsignarDependenciaUsuario(ctx, sqlc.AsignarDependenciaUsuarioParams{
 			DependenciaID: arg.DependenciaID,
@@ -182,7 +202,8 @@ func (s *Store) AsignarDependenciaUsuarioTx(ctx context.Context, arg AsignarDepe
 }
 
 // DesasignarDependenciaUsuarioTx quita la dependencia de un usuario dentro de
-// una transacción. Verifica que el usuario exista. Idempotente: si el usuario
+// una transacción. Verifica que el usuario exista y que no deje sin gerentes
+// activos a una dependencia con reportes abiertos. Idempotente: si el usuario
 // ya no tiene dependencia, no escribe ni registra historial.
 func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.UUID, actorID uuid.UUID) (sqlc.User, error) {
 	var usuario sqlc.User
@@ -205,6 +226,13 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 			return nil
 		}
 
+		if err := q.LockDependencias(ctx, []uuid.UUID{*u.DependenciaID}); err != nil {
+			return err
+		}
+		if err := validarQuedanGerentes(ctx, q, u); err != nil {
+			return err
+		}
+
 		// Desasignar.
 		u, err = q.DesasignarDependenciaUsuario(ctx, userID)
 		if err != nil {
@@ -220,6 +248,33 @@ func (s *Store) DesasignarDependenciaUsuarioTx(ctx context.Context, userID uuid.
 	}
 
 	return usuario, nil
+}
+
+// validarQuedanGerentes devuelve ErrDependenciaSinGerentes si el usuario es el
+// último gerente activo de su dependencia y esta tiene reportes abiertos: solo
+// un admin podría gestionarlos. Sin reportes abiertos sí se permite, porque
+// para desactivar o borrar una dependencia hay que quitarle todos los usuarios.
+// Se llama antes de quitarlo, con la dependencia ya bloqueada.
+func validarQuedanGerentes(ctx context.Context, q *sqlc.Queries, u sqlc.User) error {
+	suspendido := u.State.Valid && u.State.UserState == sqlc.UserStateSuspendido
+	if u.DependenciaID == nil || suspendido {
+		return nil // no se pierde un gerente que hoy pueda operar
+	}
+	n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+	if err != nil {
+		return err
+	}
+	if n > 1 {
+		return nil
+	}
+	abiertos, err := q.TieneReportesAbiertos(ctx, u.DependenciaID)
+	if err != nil {
+		return err
+	}
+	if abiertos {
+		return ErrDependenciaSinGerentes
+	}
+	return nil
 }
 
 // igualUUIDPtr compara dos punteros a UUID por valor.
