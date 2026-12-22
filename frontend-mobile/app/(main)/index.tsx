@@ -43,6 +43,7 @@ import { useEsInvitado } from '@/lib/session';
 import type { Reporte } from '@/types/api';
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const VISTA_INICIAL: { center: [number, number]; zoom: number } = { center: [-117.0382, 32.5149], zoom: 11 };
 const TARGET_ZOOM = 15;
 const MI_UBICACION_ZOOM = 16;
 // Un fix nuevo del GPS solo vuelve a centrar el mapa si se movió al menos esto respecto a la caché.
@@ -99,6 +100,8 @@ export default function MainMap() {
   const [aviso, setAviso] = useState<{ texto: string } | null>(null);
 
   const cameraRef = useRef<MapLibreGL.CameraRef>(null);
+  // Dónde abre el mapa. Solo cuenta hasta que la cámara está lista; después se mueve con `cameraRef`.
+  const [vistaInicial, setVistaInicial] = useState(VISTA_INICIAL);
   // Para no quitarle el mapa al usuario cuando llega el fix refinado: se apaga al pedir la ubicación
   // y se enciende en cuanto algo más lo mueve (un gesto, abrir una tarjeta o una búsqueda).
   const huboGesto = useRef(false);
@@ -441,6 +444,8 @@ export default function MainMap() {
             : 'Sin conexión: no pudimos abrir el reporte.',
         });
         soltarCamara();
+        // Si la alerta abrió la app, la cámara puede no existir aún y el vuelo se perdería: entonces el mapa abre ahí.
+        setVistaInicial({ center: [target.lng, target.lat], zoom: TARGET_ZOOM });
         cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
         clearTarget();
       }
@@ -465,10 +470,7 @@ export default function MainMap() {
       >
         <MapLibreGL.Camera
           ref={cameraRef}
-          initialViewState={{
-            center: [-117.0382, 32.5149],
-            zoom: 11,
-          }}
+          initialViewState={vistaInicial}
         />
         {miPosicion && (
           <MapLibreGL.Marker id="mi-posicion" lngLat={[miPosicion.lng, miPosicion.lat]}>
