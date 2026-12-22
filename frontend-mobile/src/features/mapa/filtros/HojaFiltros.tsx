@@ -9,6 +9,7 @@ import { EscudoIcon } from '@/components/icons/EscudoIcon';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+import { useMapaTargetStore } from '@/features/mapa/mapaTargetStore';
 import { useCategorias } from '@/features/reportes/hooks';
 import { FILTROS_POR_DEFECTO } from './constantes';
 import { ChipCategoria } from './ChipCategoria';
@@ -56,6 +57,10 @@ export function HojaFiltros({ visible, onClose }: HojaFiltrosProps) {
     setBorrador((b) => ({ ...b, capas: { ...b.capas, [capa]: activa } }));
 
   const confirmar = () => {
+    // Al apagar los incidentes se descarta la alerta que siguiera cargando: si no, abriría su reporte al llegar.
+    // Con los demás cambios se conserva, porque una alerta se abre aunque los filtros dejen fuera su reporte.
+    const seApagan = useFiltrosStore.getState().filtros.capas.incidentes && !borrador.capas.incidentes;
+    if (seApagan) useMapaTargetStore.getState().clear();
     aplicar(borrador);
     onClose();
   };

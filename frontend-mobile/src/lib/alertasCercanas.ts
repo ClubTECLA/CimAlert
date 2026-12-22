@@ -1,10 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { reportesApi } from '@/features/reportes/api';
-import { asegurarCanalAlertas, CANAL_ALERTAS } from '@/lib/notificaciones';
+import { asegurarCanalAlertas, mostrarNotificacion } from '@/lib/notificaciones';
 import { registrarAlerta, type RegistroAlertas } from '@/lib/limiteAlertas';
 import { obtenerPosicionActual } from '@/lib/ubicacion';
 import { identificadorZona, leerIdentificadorZona } from '@/lib/identificadorZona';
@@ -49,13 +48,12 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (!registro) return;
   await AsyncStorage.setItem(CLAVE_REGISTRO, JSON.stringify(registro)).catch(() => {});
 
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '⚠️ Estás entrando a una zona de peligro',
-      body: `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
-    },
-    trigger: { channelId: CANAL_ALERTAS },
-  });
+  await mostrarNotificacion(
+    '⚠️ Estás entrando a una zona de peligro',
+    `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
+    // El centro de la región es el del reporte: con esto el mapa puede volar a él al tocarla.
+    { tipo: 'zona', reporteId: id, titulo, lat: data.region.latitude, lng: data.region.longitude },
+  );
 });
 
 // Cada REFRESCO_M recorridos llega una posición nueva y se vuelven a tomar los incidentes de alrededor.
@@ -65,16 +63,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENT
   await registrarZonas(ultima.coords.latitude, ultima.coords.longitude).catch((err) =>
     console.warn('[alertas] no se pudieron refrescar las zonas tras moverse:', err),
   );
-});
-
-// Sin esto, una alerta que llega con la app abierta no se muestra.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
 });
 
 /** Pide la ubicación "todo el tiempo" (requiere tener ya la de primer plano). Devuelve si quedó concedida.
