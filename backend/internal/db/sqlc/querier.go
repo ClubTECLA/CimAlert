@@ -230,6 +230,11 @@ type Querier interface {
 	// ST_Covers sobre geography aprovecha el índice GiST de puntos_origen.geom.
 	// Mismas columnas que ListReportesResumen para reutilizar el resumen del mapa.
 	ListReportesEnArea(ctx context.Context, poligono string) ([]ListReportesEnAreaRow, error)
+	// Lo que se exporta desde el panel web. Sin datos de usuarios, comentarios ni
+	// multimedia: el archivo sale del sistema. Los históricos incluyen los
+	// importados de un dataset, así que solo entran si se piden.
+	// estados viaja como text[]: pgx no sabe codificar el arreglo del enum estado.
+	ListReportesExportar(ctx context.Context, arg ListReportesExportarParams) ([]ListReportesExportarRow, error)
 	// sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 	// cast explícito; sin él se generaría como interface{}.
 	// ST_DWithin usa el índice GiST de puntos_origen.geom.

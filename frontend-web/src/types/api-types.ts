@@ -41,6 +41,7 @@ export type ApiListarReportesCercanosQuery =
     operations['listarReportesCercanos']['parameters']['query']
 export type ApiListarReportesCercanosResponse =
     operations['listarReportesCercanos']['responses'][200]['content']['application/json']
+export type ApiExportarReportesQuery = NonNullable<operations['exportarReportes']['parameters']['query']>
 export type ApiCrearReporteResponse =
     operations['crearReporte']['responses'][201]['content']['application/json']
 export type ApiObtenerReporteParams = operations['obtenerReporte']['parameters']['path']
@@ -116,6 +117,9 @@ export type ApiAgregarTagsRequest =
     operations['agregarTags']['requestBody']['content']['application/json']
 export type ApiAgregarTagsResponse =
     operations['agregarTags']['responses'][201]['content']['application/json']
+
+// Formato de los archivos que se descargan (reportes y riesgo)
+export type ApiFormatoExportacion = components['schemas']['formato_exportacion']
 
 // Riesgo e histórico: mapa de calor, zonas, colonias y conteo por categoría (solo reportes históricos)
 export type ApiNivelRiesgo = components['schemas']['nivel_riesgo']

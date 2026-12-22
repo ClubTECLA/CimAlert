@@ -3,7 +3,14 @@ import { LuDownload } from "react-icons/lu";
 import Button from "@/components/ui/Button";
 import { OptionsMenu, OptionsTile } from "@/components/ui/OptionsMenu";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
-import { exportarRiesgo, type FormatoExportacion } from "../riesgo.services";
+import { pedirEnLaMismaSesion } from "@/lib/descarga";
+import type { ApiFormatoExportacion } from "@/types/api-types";
+
+/** Archivo que devuelve la API, con el nombre que puso el backend. */
+export interface ArchivoExportado {
+    nombre: string
+    contenido: Blob
+}
 
 // El navegador guarda el archivo: un enlace temporal al Blob con el nombre que puso el backend.
 function guardarArchivo(contenido: Blob, nombre: string) {
@@ -18,14 +25,27 @@ function guardarArchivo(contenido: Blob, nombre: string) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// "Exportar" del encabezado de Riesgo: menú CSV / XLSX que descarga los reportes históricos con las columnas del
-// formato de importación (el archivo se puede volver a importar). Sin filtros en el panel, exporta todo.
-export default function ExportarMenu() {
+interface ExportarMenuProps {
+    /** Pide el archivo a la API en el formato elegido; el menú lo guarda o muestra el error. */
+    exportar: (formato: ApiFormatoExportacion) => Promise<ArchivoExportado>
+    /** Texto al pasar el ratón; por defecto, el título. */
+    tooltip?: string
+    disabled?: boolean
+    /** Algo que se debe saber antes de elegir el formato (p. ej. un filtro que no se aplica). */
+    aviso?: string
+}
+
+// "Exportar" del encabezado de un panel (Incidentes, Riesgo): menú CSV / XLSX que descarga el archivo.
+export default function ExportarMenu({ exportar, tooltip, disabled = false, aviso }: ExportarMenuProps) {
     const { showMessage } = useSysMessage();
     const [open, setOpen] = useState(false);
     const [exportando, setExportando] = useState(false);
     const menuId = useId();
     const wrapperRef = useRef<HTMLDivElement>(null);
+
+    // Si se deshabilita con el menú abierto (la lista se recargó y quedó vacía), se cierra: sus opciones seguirían
+    // descargando un archivo sin reportes.
+    if (disabled && open) setOpen(false);
 
     // Mismo cierre que IncidentMoreActions: al pulsar fuera del botón y del menú.
     useEffect(() => {
@@ -37,12 +57,13 @@ export default function ExportarMenu() {
         return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
     }, [open]);
 
-    const exportar = async (formato: FormatoExportacion) => {
+    const descargar = async (formato: ApiFormatoExportacion) => {
         setOpen(false);
+        if (disabled) return;
         setExportando(true);
         try {
-            const archivo = await exportarRiesgo(formato);
-            guardarArchivo(archivo.contenido, archivo.nombre);
+            const archivo = await pedirEnLaMismaSesion(() => exportar(formato));
+            if (archivo) guardarArchivo(archivo.contenido, archivo.nombre);
         } catch (error) {
             showMessage(error instanceof Error ? error.message : "No se pudo exportar.", {
                 color: "red",
@@ -69,15 +90,19 @@ export default function ExportarMenu() {
     return (
         <div ref={wrapperRef} className="relative shrink-0">
             {/* En teléfono solo el ícono, como los demás botones del encabezado. */}
-            <Button size="md" variant="subtle" icon={<LuDownload />} ariaLabel={titulo} tooltip={titulo} disabled={exportando}
+            <Button size="md" variant="subtle" icon={<LuDownload />} ariaLabel={titulo} tooltip={tooltip ?? titulo} disabled={disabled || exportando}
                 className="sm:hidden" onClick={toggle} />
-            <Button size="md" variant="subtle" icon={<LuDownload />} title={titulo} disabled={exportando}
+            <Button size="md" variant="subtle" icon={<LuDownload />} title={titulo} tooltip={tooltip} disabled={disabled || exportando}
                 className="max-sm:hidden" onClick={toggle} />
             {open &&
                 <div className="absolute right-0 top-full z-20 mt-2">
-                    <OptionsMenu id={menuId} ariaLabel="Formato de exportación" onClose={cerrar}>
-                        <OptionsTile id="csv" title="CSV (Excel, UTF-8)" onClick={() => void exportar("csv")} />
-                        <OptionsTile id="xlsx" title="XLSX" onClick={() => void exportar("xlsx")} />
+                    {/* El aviso también va en el nombre del menú: al abrirlo, el foco pasa a la opción y no se leería. */}
+                    {aviso &&
+                        <p className="mb-2 w-50 rounded-2xl bg-surface px-4 py-3 text-caption text-ink-muted shadow-float">{aviso}</p>
+                    }
+                    <OptionsMenu id={menuId} ariaLabel={["Formato de exportación", aviso].filter(Boolean).join(". ")} onClose={cerrar}>
+                        <OptionsTile id="csv" title="CSV (Excel, UTF-8)" onClick={() => void descargar("csv")} />
+                        <OptionsTile id="xlsx" title="XLSX" onClick={() => void descargar("xlsx")} />
                     </OptionsMenu>
                 </div>
             }

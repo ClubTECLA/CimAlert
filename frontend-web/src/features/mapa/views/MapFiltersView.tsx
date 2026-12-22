@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 import {
     ALL_STATUSES, DEFAULT_FILTERS, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, toggled, type MapPeriod, type ReportFilters,
 } from "@/features/reportes/reportFilters";
@@ -93,7 +94,7 @@ export default function MapFiltersView() {
                         {ALL_STATUSES.map((status) =>
                             <CategoryChip
                                 key={status}
-                                label={status}
+                                label={estadoLabel(status)}
                                 color="var(--color-brand)"
                                 isSelected={draft.statuses.includes(status)}
                                 onPress={() => update({ statuses: toggled(draft.statuses, status) })}

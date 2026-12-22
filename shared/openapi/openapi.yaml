@@ -11,7 +11,7 @@ tags:
   - name: Autenticación
     description: Registro de cuentas, inicio y cierre de sesión, renovación de tokens, recuperación de contraseña y consulta de la cuenta autenticada.
   - name: Reportes
-    description: Consulta, creación, actualización y eliminación de reportes de incidencias.
+    description: Consulta, creación, actualización, eliminación y exportación a CSV o XLSX de reportes de incidencias.
   - name: Incidentes
     description: Consulta y administración de tipos de incidente y sus etiquetas.
   - name: Comentarios
@@ -43,6 +43,8 @@ paths:
     $ref: './paths/reportes.yaml#/listarReportesCercanos'
   /reportes/me:
     $ref: './paths/reportes.yaml#/listarMisReportes'
+  /reportes/exportar:
+    $ref: './paths/reportes.yaml#/exportarReportes'
   /reportes/{reporteId}:
     $ref: './paths/reportes.yaml#/reportePorId'
   /reportes/{reporteId}/dependencia:
@@ -160,6 +162,13 @@ components:
         type: integer
         minimum: 1
         maximum: 2147483647
+    FormatoArchivo:
+      name: formato
+      in: query
+      required: false
+      description: Formato del archivo (csv por defecto).
+      schema:
+        $ref: '#/components/schemas/FormatoExportacion'
     RiesgoIncidenteId:
       name: incidente_id
       in: query
@@ -230,6 +239,8 @@ components:
       $ref: './schemas/reportes/crear_reporte_request.yaml'
     ErrorResponse:
       $ref: './schemas/error_response.yaml'
+    FormatoExportacion:
+      $ref: './schemas/formato_exportacion.yaml'
     BuscarAreaRequest:
       $ref: './schemas/areas/buscar_area_request.yaml'
     BuscarAreaResponse:

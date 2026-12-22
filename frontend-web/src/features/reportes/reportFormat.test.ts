@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { confirmaciones, folio, formatDateTime, fotoUrl, multimediaLabel, incidentBorderColor, incidentColor, incidentIconColor, pinOfficialFirst, shortDate, timeAgo } from "./reportFormat";
+import { confirmaciones, estadoLabel, folio, formatDateTime, fotoUrl, multimediaLabel, incidentBorderColor, incidentColor, incidentIconColor, pinOfficialFirst, shortDate, timeAgo } from "./reportFormat";
 import type { ApiEstadoReporte } from "@/types/api-types";
 
 const now = Date.parse("2026-10-26T12:00:00Z");
 
 describe("reportFormat", () => {
+    // Los mismos nombres que la app móvil (misReportes.test.ts).
+    it("muestra Pendiente como Recibido; los demás conservan su nombre", () => {
+        const estados: ApiEstadoReporte[] = ["Pendiente", "Probable", "Verificado", "Resuelto", "Descartado"];
+        expect(estados.map(estadoLabel)).toEqual(["Recibido", "Probable", "Verificado", "Resuelto", "Descartado"]);
+    });
+
     it("cada estado tiene su distinción en el icono del incidente", () => {
         const colores = (estado: ApiEstadoReporte) => [incidentColor(estado, "#f00"), incidentBorderColor(estado), incidentIconColor(estado)];
         expect(colores("Pendiente")).toEqual(["#f00", undefined, undefined]);

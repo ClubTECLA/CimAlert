@@ -1,11 +1,13 @@
 import type {
     ApiDatasetHistorico,
     ApiExportarRiesgoQuery,
+    ApiFormatoExportacion,
     ApiMapaCalor,
     ApiObtenerMapaCalorQuery,
     ApiObtenerResumenRiesgoQuery,
     ApiResumenRiesgo,
 } from '@/types/api-types'
+import type { ArchivoExportado } from '@/components/ui/ExportarMenu'
 import { apiRequest, apiResponse } from '@/lib/http'
 import { nombreDeArchivo } from './datasets'
 
@@ -47,15 +49,8 @@ export async function eliminarDataset(sha256: string): Promise<void> {
     return apiRequest(`/riesgo/datasets/${encodeURIComponent(sha256)}`, { method: 'DELETE' })
 }
 
-export type FormatoExportacion = NonNullable<ApiExportarRiesgoQuery['formato']>
-
-export interface ArchivoExportado {
-    nombre: string
-    contenido: Blob
-}
-
 // GET /riesgo/exportar: los reportes históricos en CSV o XLSX, con el nombre que pone el backend.
-export async function exportarRiesgo(formato: FormatoExportacion, query?: Omit<ApiExportarRiesgoQuery, 'formato'>): Promise<ArchivoExportado> {
+export async function exportarRiesgo(formato: ApiFormatoExportacion, query?: Omit<ApiExportarRiesgoQuery, 'formato'>): Promise<ArchivoExportado> {
     const response = await apiResponse('/riesgo/exportar', { query: { ...query, formato } })
     return {
         nombre: nombreDeArchivo(response.headers.get('Content-Disposition'), `riesgo-historico.${formato}`),

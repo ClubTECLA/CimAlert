@@ -15,7 +15,7 @@ import { useReporteDetalle } from "@/features/reportes/useReporteDetalle";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import type { ApiComentario, ApiEstadoReporte } from "@/types/api-types";
 import { categoryIcon } from "@/features/categorias/categories";
-import { esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
+import { estadoLabel, esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
 import { isOfficialRole, rolLabel } from "@/features/sesion/users";
 import { esEstadoFinal, estadosSiguientes } from "@/features/reportes/estadoTransiciones";
 import { prepararFoto } from "@/features/reportes/prepararFoto";
@@ -27,7 +27,7 @@ const noteStyle = "py-6 text-center text-sm text-ink-muted";
 // Acciones del Figma que aún no tienen endpoint: se muestran deshabilitadas.
 const SOON = "Próximamente";
 const STATE_FORBIDDEN = "Solo los roles oficiales pueden cambiar el estado";
-const stateFinal = (estado: ApiEstadoReporte) => `${estado} es un estado final: ya no se puede cambiar`;
+const stateFinal = (estado: ApiEstadoReporte) => `${estadoLabel(estado)} es un estado final: ya no se puede cambiar`;
 
 interface IncidentDetailViewProps {
     reporteId: string
@@ -171,7 +171,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
 
     return (
         // Ancho fijo del Figma (440 px aprox.): con w-fit, un comentario largo ensancharía el panel.
-        <div className="flex h-full min-h-0 w-full flex-col gap-2 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
+        <div className="flex h-full min-h-0 w-full flex-col gap-2 font-ui overflow-y-auto [@media(min-height:741px)]:overflow-visible sm:w-[max(25rem,calc(25vw-2rem))]">
             <input
                 ref={photoInputRef}
                 type="file"
@@ -182,6 +182,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 onChange={(e) => { void handlePhotoSelected(e) }}
             />
             <DetailHero
+                compactOnShortScreens
                 color={color}
                 icon={icon}
                 photo={photo && fotoUrl(photo.path)}
@@ -331,14 +332,14 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 {confirming
                     ? <div role="group" aria-label="Confirmar cambio de estado" className="flex flex-col gap-2.5 rounded-2xl bg-subtle p-3">
                         <p className="text-caption text-ink-secondary">
-                            ¿Marcar este incidente como <span className="font-semibold text-ink">{confirming}</span>? Es un estado final: después ya no se podrá cambiar.
+                            ¿Marcar este incidente como <span className="font-semibold text-ink">{estadoLabel(confirming)}</span>? Es un estado final: después ya no se podrá cambiar.
                         </p>
                         <div className="flex justify-end gap-2">
                             <Button size="sm" variant="secondary" title="Cancelar" onClick={() => setConfirming(null)} disabled={busy} />
                             <Button
                                 size="sm"
                                 variant={confirming === "Descartado" ? "danger" : "primary"}
-                                title={`Marcar como ${confirming}`}
+                                title={`Marcar como ${estadoLabel(confirming)}`}
                                 onClick={() => { void handleChangeState(confirming) }}
                                 disabled={busy}
                             />
@@ -355,25 +356,33 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                                 onClick={() => requestState(estado)}
                                 className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink transition hover:bg-brand-subtle disabled:cursor-wait disabled:opacity-60"
                             >
-                                {estado}
+                                {estadoLabel(estado)}
                             </button>
                         )}
                     </div>
                 }
             </div>
 
-            <SegmentedTabs format="row" activeTab={tab} onChange={setTab}>
+            <SegmentedTabs className="shrink-0" format="row" activeTab={tab} onChange={setTab}>
                 <TabItem tabTitle="Resumen" />
                 <TabItem tabTitle="Comentarios" tabBadge={commentCount} />
                 <TabItem tabTitle="Historial" />
             </SegmentedTabs>
 
-            {/* El scroll se extiende sobre el relleno del panel para quedar pegado a su borde derecho. */}
-            <div className="-mr-3 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pb-4 pr-3 pt-2 sm:-mr-4 sm:pr-4">
+            {/* En pantallas bajas se desplaza todo el panel para dejar espacio al resumen. */}
+            <div className="flex min-h-0 flex-none flex-col gap-3.5 pb-4 pt-2 [@media(min-height:741px)]:flex-1 [@media(min-height:741px)]:overflow-y-auto">
                 {error && <span className={noteStyle}>{error}</span>}
                 {!error && !reporte && <span className={noteStyle}>Cargando detalle…</span>}
 
                 {reporte && tab === 0 && <>
+                    <h3 className={sectionTitleStyle}>ETIQUETAS DEL REPORTE</h3>
+                    {reporte.tags.length
+                        ? <div className="flex flex-wrap gap-2">
+                            {reporte.tags.map((tag) => <Badge key={tag.id} tone="info">{`${tag.nombre} · ${tag.count}`}</Badge>)}
+                        </div>
+                        : <span className="text-caption text-ink-muted">Nadie ha agregado etiquetas todavía.</span>
+                    }
+
                     <section className="flex flex-col gap-1 rounded-2xl bg-subtle px-4 py-3.5">
                         <h3 className="text-sm font-semibold text-ink">Confirmaciones de vecinos</h3>
                         <p className="text-caption text-ink-secondary">
@@ -395,14 +404,6 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         }
                         <DetailRow icon={<LuMapPin />} label="Coordenadas" value={`${reporte.latitude.toFixed(5)}, ${reporte.longitude.toFixed(5)}`} />
                     </section>
-
-                    <h3 className={sectionTitleStyle}>ETIQUETAS DE LOS REPORTES</h3>
-                    {reporte.tags.length
-                        ? <div className="flex flex-wrap gap-2">
-                            {reporte.tags.map((tag) => <Badge key={tag.id}>{`${tag.nombre} · ${tag.count}`}</Badge>)}
-                        </div>
-                        : <span className="text-caption text-ink-muted">Nadie ha agregado etiquetas todavía.</span>
-                    }
                 </>}
 
                 {reporte && tab === 1 && (comments.length
@@ -413,10 +414,10 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 {reporte && tab === 2 && <>
                     <ol className="flex flex-col">
                         {[
-                            { title: "Reporte recibido", detail: formatDateTime(reporte.created_at) },
+                            { title: "Reporte enviado", detail: formatDateTime(reporte.created_at) },
                             {
-                                title: `Estado actual: ${reporte.estado_actual}`,
-                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se recibió",
+                                title: `Estado actual: ${estadoLabel(reporte.estado_actual)}`,
+                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se envió",
                             },
                         ].map((step, index, steps) =>
                             <li key={step.title} className="relative flex gap-3 pb-4 last:pb-0">

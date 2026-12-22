@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { reportesApi } from '@/features/reportes/api';
-import { asegurarCanalAlertas, CANAL_ALERTAS } from '@/lib/notificaciones';
+import { asegurarCanalAlertas, mostrarNotificacion } from '@/lib/notificaciones';
 import { registrarAlerta, type RegistroAlertas } from '@/lib/limiteAlertas';
 import { obtenerPosicionActual } from '@/lib/ubicacion';
+import { identificadorZona, leerIdentificadorZona } from '@/lib/identificadorZona';
 
 const TAREA_ZONAS = 'zonas-peligro';
 const CLAVE_REGISTRO = 'alertas:avisadas-hoy';
@@ -31,10 +31,9 @@ interface EventoZona {
 // monta ninguna vista, solo se carga este módulo (importado desde app/_layout.tsx).
 TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (error || data.eventType !== Location.GeofencingEventType.Enter) return;
-  // El identificador de la región es "id|título" para poder nombrar el incidente sin red.
-  const [id, ...resto] = (data.region.identifier ?? '').split('|');
-  if (!id) return;
-  const titulo = resto.join('|') || 'Incidente reportado';
+  const zona = leerIdentificadorZona(data.region.identifier);
+  if (!zona) return;
+  const { id, titulo } = zona;
 
   // Salir y volver a entrar (o el GPS oscilando en el borde) dispara otro Enter: se avisa una vez por día.
   const d = new Date();
@@ -49,13 +48,12 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (!registro) return;
   await AsyncStorage.setItem(CLAVE_REGISTRO, JSON.stringify(registro)).catch(() => {});
 
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '⚠️ Estás entrando a una zona de peligro',
-      body: `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
-    },
-    trigger: { channelId: CANAL_ALERTAS },
-  });
+  await mostrarNotificacion(
+    '⚠️ Estás entrando a una zona de peligro',
+    `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
+    // El centro de la región es el del reporte: con esto el mapa puede volar a él al tocarla.
+    { tipo: 'zona', reporteId: id, titulo, lat: data.region.latitude, lng: data.region.longitude },
+  );
 });
 
 // Cada REFRESCO_M recorridos llega una posición nueva y se vuelven a tomar los incidentes de alrededor.
@@ -65,16 +63,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENT
   await registrarZonas(ultima.coords.latitude, ultima.coords.longitude).catch((err) =>
     console.warn('[alertas] no se pudieron refrescar las zonas tras moverse:', err),
   );
-});
-
-// Sin esto, una alerta que llega con la app abierta no se muestra.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
 });
 
 /** Pide la ubicación "todo el tiempo" (requiere tener ya la de primer plano). Devuelve si quedó concedida.
@@ -141,7 +129,7 @@ async function registrarZonas(lat: number, lng: number): Promise<void> {
   await Location.startGeofencingAsync(
     TAREA_ZONAS,
     zonas.map((z) => ({
-      identifier: `${z.id}|${z.titulo}`,
+      identifier: identificadorZona(z.id, z.titulo),
       latitude: z.lat,
       longitude: z.lng,
       radius: radioM,
