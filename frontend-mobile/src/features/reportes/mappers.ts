@@ -53,13 +53,13 @@ export interface ReporteApi extends ReporteResumenApi {
   locations: unknown[];
 }
 
-// El backend tiene 5 estados y mobile 3: Pendiente y Probable se ven igual (aún sin
-// confirmar), Verificado es "en proceso". Descartado no se muestra: devuelve null.
+// Estado del backend -> el del mapa; Verificado es "en proceso". Descartado no se muestra: devuelve null.
 export function mapearEstado(estado: string): StatusReporte | null {
   switch (estado) {
     case 'Pendiente':
-    case 'Probable':
       return 'pendiente';
+    case 'Probable':
+      return 'probable';
     case 'Verificado':
       return 'en_proceso';
     case 'Resuelto':

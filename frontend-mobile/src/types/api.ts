@@ -1,7 +1,7 @@
 /** Slug de la categoría (`incidentes.nombre` del backend: luz, socavon, incendio…); 'otro' si no se conoce. */
 export type CategoriaReporte = string;
 
-export type StatusReporte = 'pendiente' | 'en_proceso' | 'resuelto';
+export type StatusReporte = 'pendiente' | 'probable' | 'en_proceso' | 'resuelto';
 
 export interface Usuario {
   id: string;

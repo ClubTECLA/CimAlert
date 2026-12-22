@@ -49,12 +49,12 @@ const resumen = (parcial: Partial<ReporteResumenApi> = {}): ReporteResumenApi =>
   ...parcial,
 });
 
-// El backend tiene 5 estados y mobile muestra 3. Comprueba cada equivalencia y que lo que no se
+// El backend tiene 5 estados y el mapa muestra 4. Comprueba cada equivalencia y que lo que no se
 // debe mostrar (Descartado o un estado nuevo que mobile no conozca) quede fuera del mapa.
 describe('mapearEstado', () => {
   it.each([
     ['Pendiente', 'pendiente'],
-    ['Probable', 'pendiente'],
+    ['Probable', 'probable'],
     ['Verificado', 'en_proceso'],
     ['Resuelto', 'resuelto'],
   ])('%s -> %s', (backend, esperado) => {

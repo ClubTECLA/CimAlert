@@ -2,18 +2,19 @@ import type { EstadoReporte } from '@/theme/perfilTokens';
 import type { Reporte } from '@/types/reporte';
 import type { ReporteMioApi } from './api';
 
-/** Estados del backend -> los que sabe pintar StatusBadge. Un estado desconocido cuenta como pendiente. */
+/** Estados del backend -> los que sabe pintar StatusBadge. Un estado desconocido cuenta como recibido. */
 export function mapearEstadoMio(estado: string): EstadoReporte {
   switch (estado) {
     case 'Resuelto':
       return 'resuelto';
     case 'Descartado':
       return 'descartado';
-    //case 'Probable':
+    case 'Probable':
+      return 'probable';
     case 'Verificado':
-      return 'asignado'; // Antes en_revision
-    default: // Pendiente, Probable, Otro
-      return 'recibido'; 
+      return 'verificado';
+    default:
+      return 'recibido';
   }
 }
 
