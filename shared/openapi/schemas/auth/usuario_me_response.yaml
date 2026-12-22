@@ -1,6 +1,6 @@
 description: Cuenta del usuario autenticado.
 type: object
-required: [id, email, username, rol_name]
+required: [id, email, username, rol_name, dependencia_id]
 properties:
   id:
     type: string

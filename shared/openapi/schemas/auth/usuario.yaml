@@ -1,6 +1,6 @@
 description: Cuenta de usuario.
 type: object
-required: [id, email, username, rol_id, created_at]
+required: [id, email, username, rol_id, created_at, dependencia_id]
 properties:
   id:
     type: string
