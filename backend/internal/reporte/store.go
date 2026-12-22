@@ -150,11 +150,14 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 // su dependencia ya no tiene gerentes activos.
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Para reabrir, primero se bloquea al usuario (actor) y luego la
-	// dependencia, en el mismo orden que AsignarDependenciaUsuarioTx y
-	// DesasignarDependenciaUsuarioTx (usuario -> dependencia). Esto evita
-	// deadlocks cuando un administrador quita al manager de una dependencia
-	// mientras este intenta reabrir un reporte de la misma dependencia.
+		// Para reabrir, primero se lee al usuario (actor) con FOR SHARE y luego
+	// se bloquea la dependencia, en el mismo orden que
+	// AsignarDependenciaUsuarioTx y DesasignarDependenciaUsuarioTx
+	// (usuario -> dependencia). FOR SHARE es compatible con las lecturas
+	// compartidas que hacen EliminarReporte y el marcado histórico sobre el
+	// mismo actor, evitando deadlocks cuando un administrador quita al
+	// manager de una dependencia mientras este intenta reabrir un reporte
+	// de la misma dependencia.
 		var dependenciaBloqueada *uuid.UUID
 		if !arg.EsHistorico {
 			var err error
@@ -162,8 +165,8 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 				return err
 			}
 			if dependenciaBloqueada != nil {
-				// Bloquear primero al usuario, luego la dependencia.
-				if _, err := q.GetUserByIDForUpdate(ctx, arg.ActorID); err != nil {
+				// Leer primero al usuario (FOR SHARE), luego bloquear la dependencia.
+				if _, err := q.GetUserRolNameForShare(ctx, arg.ActorID); err != nil {
 					if db.IsNotFound(err) {
 						return ErrDependenciaSinPermiso
 					}
