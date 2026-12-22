@@ -43,6 +43,10 @@ export default function ExportarMenu({ exportar, tooltip, disabled = false, avis
     const menuId = useId();
     const wrapperRef = useRef<HTMLDivElement>(null);
 
+    // Si se deshabilita con el menú abierto (la lista se recargó y quedó vacía), se cierra: sus opciones seguirían
+    // descargando un archivo sin reportes.
+    if (disabled && open) setOpen(false);
+
     // Mismo cierre que IncidentMoreActions: al pulsar fuera del botón y del menú.
     useEffect(() => {
         if (!open) return;
@@ -55,6 +59,7 @@ export default function ExportarMenu({ exportar, tooltip, disabled = false, avis
 
     const descargar = async (formato: ApiFormatoExportacion) => {
         setOpen(false);
+        if (disabled) return;
         setExportando(true);
         try {
             const archivo = await pedirEnLaMismaSesion(() => exportar(formato));
