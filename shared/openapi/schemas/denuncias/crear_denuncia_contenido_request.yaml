@@ -1,0 +1,20 @@
+description: Datos para denunciar un comentario o un archivo multimedia.
+type: object
+required: [motivo_ids]
+properties:
+  motivo_ids:
+    type: array
+    description: Motivos de la denuncia. Se aceptan uno o más; si se repite un motivo ya registrado para la misma denuncia, se ignora sin error.
+    minItems: 1
+    maxItems: 10
+    uniqueItems: true
+    items:
+      type: integer
+      description: ID de un motivo de denuncia válido y activo.
+      minimum: 1
+      example: 1
+  detalle:
+    type: string
+    description: Detalle opcional de la denuncia (máximo 500 caracteres).
+    maxLength: 500
+    example: El comentario contiene lenguaje ofensivo y spam repetido.

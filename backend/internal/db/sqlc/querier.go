@@ -31,6 +31,8 @@ type Querier interface {
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
+	CreateComentarioDenuncia(ctx context.Context, arg CreateComentarioDenunciaParams) (ComentarioDenuncia, error)
+	CreateComentarioDenunciaMotivos(ctx context.Context, arg CreateComentarioDenunciaMotivosParams) error
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
 	CreateGoogleAuthProvider(ctx context.Context, arg CreateGoogleAuthProviderParams) error
 	CreateHistorialEvento(ctx context.Context, arg CreateHistorialEventoParams) error
@@ -42,7 +44,10 @@ type Querier interface {
 	CreateLocation(ctx context.Context, arg CreateLocationParams) (Location, error)
 	// El trigger trg_update_puntos_origen crea el puntos_origen de cada reporte.
 	CreateLocationsHistoricas(ctx context.Context, arg CreateLocationsHistoricasParams) error
+	CreateMotivoDenuncia(ctx context.Context, arg CreateMotivoDenunciaParams) (MotivosDenuncium, error)
 	CreateMultimedia(ctx context.Context, arg CreateMultimediaParams) (Multimedia, error)
+	CreateMultimediaDenuncia(ctx context.Context, arg CreateMultimediaDenunciaParams) (MultimediaDenuncia, error)
+	CreateMultimediaDenunciaMotivos(ctx context.Context, arg CreateMultimediaDenunciaMotivosParams) error
 	CreatePIN(ctx context.Context, arg CreatePINParams) error
 	CreateReporte(ctx context.Context, arg CreateReporteParams) (Reporte, error)
 	// Una fila por reporte, en una sola sentencia. Los ids los genera Go para
@@ -75,6 +80,7 @@ type Querier interface {
 	DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
+	DeleteMotivoDenuncia(ctx context.Context, id int) error
 	DeleteMultimediaByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteMultimediaDeReporte(ctx context.Context, arg DeleteMultimediaDeReporteParams) (Multimedia, error)
 	DeleteMultimediaPorPaths(ctx context.Context, paths []string) (int64, error)
@@ -105,6 +111,8 @@ type Querier interface {
 	GetActiveUserRol(ctx context.Context, id uuid.UUID) (int, error)
 	GetAuthStateByUserId(ctx context.Context, id uuid.UUID) (GetAuthStateByUserIdRow, error)
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
+	GetComentarioDenunciaByUsuario(ctx context.Context, arg GetComentarioDenunciaByUsuarioParams) (ComentarioDenuncia, error)
+	GetComentarioPertenecienteAReporte(ctx context.Context, arg GetComentarioPertenecienteAReporteParams) (GetComentarioPertenecienteAReporteRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
 	GetDefaultRole(ctx context.Context) (Role, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
@@ -115,7 +123,10 @@ type Querier interface {
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
 	GetLatestActivePINByUserID(ctx context.Context, userID uuid.UUID) (RecoveryPin, error)
+	GetMotivoDenunciaById(ctx context.Context, id int) (MotivosDenuncium, error)
 	GetMultimediaDeReporte(ctx context.Context, arg GetMultimediaDeReporteParams) (Multimedia, error)
+	// Reusa GetMultimediaDeReporte de multimedia.sql para validar pertenencia.
+	GetMultimediaDenunciaByUsuario(ctx context.Context, arg GetMultimediaDenunciaByUsuarioParams) (MultimediaDenuncia, error)
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
@@ -177,6 +188,12 @@ type Querier interface {
 	// administración).
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]Incidente, error)
 	ListLocationsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Location, error)
+	ListMotivosDeDenunciaComentario(ctx context.Context, denunciaID int) ([]MotivosDenuncium, error)
+	ListMotivosDeDenunciaMultimedia(ctx context.Context, denunciaID int) ([]MotivosDenuncium, error)
+	// Consultas para el catálogo de motivos de denuncia y las denuncias
+	// de comentarios y multimedia.
+	ListMotivosDenuncia(ctx context.Context, incluirInactivos bool) ([]MotivosDenuncium, error)
+	ListMotivosDenunciaByIds(ctx context.Context, motivoIds []int) ([]MotivosDenuncium, error)
 	ListMultimediaByReporteId(ctx context.Context, reporteID uuid.UUID) ([]Multimedia, error)
 	// Rutas de las filas creadas desde (incluido) hasta (no incluido).
 	ListMultimediaPathsCreadas(ctx context.Context, arg ListMultimediaPathsCreadasParams) ([]string, error)
@@ -274,6 +291,7 @@ type Querier interface {
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)
+	UpdateMotivoDenuncia(ctx context.Context, arg UpdateMotivoDenunciaParams) (MotivosDenuncium, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
 	// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
 	// el servicio ya lo haya comprobado.

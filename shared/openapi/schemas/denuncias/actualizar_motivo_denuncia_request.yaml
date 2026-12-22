@@ -1,0 +1,16 @@
+description: Datos para actualizar un motivo de denuncia.
+type: object
+properties:
+  nombre:
+    type: string
+    description: Nuevo nombre del motivo (debe ser único).
+    minLength: 1
+    maxLength: 100
+    example: Spam
+  descripcion:
+    type: string
+    description: Nueva descripción opcional del motivo.
+    example: Contenido repetitivo o publicidad no solicitada.
+  esta_activo:
+    type: boolean
+    description: Si el motivo está disponible para denunciar.

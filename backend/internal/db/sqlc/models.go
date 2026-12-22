@@ -142,6 +142,21 @@ type Comentario struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type ComentarioDenuncia struct {
+	ID           int       `json:"id"`
+	ComentarioID int       `json:"comentario_id"`
+	ReporteID    uuid.UUID `json:"reporte_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	Detalle      *string   `json:"detalle"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type ComentarioDenunciaMotivo struct {
+	DenunciaID int       `json:"denuncia_id"`
+	MotivoID   int       `json:"motivo_id"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type DatasetHistorico struct {
 	ReporteID uuid.UUID `json:"reporte_id"`
 	Sha256    string    `json:"sha256"`
@@ -200,12 +215,36 @@ type MantenimientoEstado struct {
 	UltimoCorte time.Time `json:"ultimo_corte"`
 }
 
+type MotivosDenuncium struct {
+	ID          int       `json:"id"`
+	Nombre      string    `json:"nombre"`
+	Descripcion *string   `json:"descripcion"`
+	EstaActivo  bool      `json:"esta_activo"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
 type Multimedia struct {
 	ID        int       `json:"id"`
 	ReporteID uuid.UUID `json:"reporte_id"`
 	Path      string    `json:"path"`
 	UserID    uuid.UUID `json:"user_id"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type MultimediaDenuncia struct {
+	ID           int       `json:"id"`
+	MultimediaID int       `json:"multimedia_id"`
+	ReporteID    uuid.UUID `json:"reporte_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	Detalle      *string   `json:"detalle"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type MultimediaDenunciaMotivo struct {
+	DenunciaID int       `json:"denuncia_id"`
+	MotivoID   int       `json:"motivo_id"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type Notificacione struct {

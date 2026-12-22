@@ -10,6 +10,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/area"
 	"github.com/ClubTECLA/cimalert/backend/internal/centro"
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
+	"github.com/ClubTECLA/cimalert/backend/internal/denuncia"
 	"github.com/ClubTECLA/cimalert/backend/internal/config"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
@@ -93,6 +94,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 	hub := realtime.NewHub()
 	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono, hub)
 	centros := centro.NewService(centro.NewStore(pool))
+	denuncias := denuncia.NewService(denuncia.NewStore(pool))
 
 	return NewRouter(Handlers{
 		Reportes:    reporte.NewHandler(reportes),
@@ -109,6 +111,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 			MaxDuracion: time.Duration(cfg.MaxVideoSegundos) * time.Second,
 		})),
 		Centros: centro.NewHandler(centros),
+		Denuncias: denuncia.NewHandler(denuncias),
 		Areas:   area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:  riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(pool), cfg.ReportePoligono)),
 	}, cfg.JWTSecret, usuarios.GetAuthState,

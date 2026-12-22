@@ -30,6 +30,10 @@ tags:
     description: Búsqueda de reportes y centros dentro de un polígono dibujado en el mapa.
   - name: Riesgo
     description: Mapa de calor y resumen de riesgo a partir de reportes históricos, importación y borrado de datasets históricos y exportación a CSV o XLSX. Solo para roles distintos de ciudadano.
+  - name: Motivos de denuncia
+    description: Catálogo de motivos para denunciar comentarios y multimedia del sistema.
+  - name: Denuncias
+    description: Denunciar comentarios y multimedia de reportes para moderación.
 
 security:
   - bearerAuth: []
@@ -115,6 +119,14 @@ paths:
     $ref: './paths/riesgo.yaml#/datasetHistoricoPorId'
   /riesgo/exportar:
     $ref: './paths/riesgo.yaml#/exportarRiesgo'
+  /motivos-denuncia:
+    $ref: './paths/motivos_denuncia.yaml#/coleccionMotivosDenuncia'
+  /motivos-denuncia/{motivoId}:
+    $ref: './paths/motivos_denuncia.yaml#/motivoDenunciaPorId'
+  /reportes/{reporteId}/comentarios/{comentarioId}/denuncias:
+    $ref: './paths/denuncias_contenido.yaml#/denunciarComentario'
+  /reportes/{reporteId}/multimedia/{multimediaId}/denuncias:
+    $ref: './paths/denuncias_contenido.yaml#/denunciarMultimedia'
 
 components:
   parameters:
@@ -146,6 +158,24 @@ components:
       in: path
       required: true
       description: ID del archivo (foto o video).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    ComentarioId:
+      name: comentarioId
+      in: path
+      required: true
+      description: ID del comentario.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    MotivoId:
+      name: motivoId
+      in: path
+      required: true
+      description: ID del motivo de denuncia.
       schema:
         type: integer
         minimum: 1
@@ -300,6 +330,20 @@ components:
       $ref: './schemas/riesgo/error_importacion.yaml'
     CambiarRolRequest:
       $ref: './schemas/users/cambiar_rol_request.yaml'
+    MotivoDenuncia:
+      $ref: './schemas/denuncias/motivo_denuncia.yaml'
+    CrearMotivoDenunciaRequest:
+      $ref: './schemas/denuncias/crear_motivo_denuncia_request.yaml'
+    ActualizarMotivoDenunciaRequest:
+      $ref: './schemas/denuncias/actualizar_motivo_denuncia_request.yaml'
+    CrearDenunciaContenidoRequest:
+      $ref: './schemas/denuncias/crear_denuncia_contenido_request.yaml'
+    DenunciaComentario:
+      $ref: './schemas/denuncias/denuncia_comentario.yaml'
+    DenunciaMultimedia:
+      $ref: './schemas/denuncias/denuncia_multimedia.yaml'
+    MotivoDenunciaItem:
+      $ref: './schemas/denuncias/motivo_denuncia_item.yaml'
   securitySchemes:
     bearerAuth:
       type: http
