@@ -51,7 +51,7 @@ func escribirCSV(filas []sqlc.ListReportesExportarRow) ([]byte, error) {
 			f.ID.String(),
 			f.CreatedAt.In(exportacion.ZonaTijuana).Format("2006-01-02 15:04"),
 			exportacion.TextoSeguro(f.Categoria),
-			string(f.EstadoActual),
+			etiquetaEstado(f.EstadoActual),
 			exportacion.TextoSeguro(textoDe(f.Direccion)),
 			strconv.FormatFloat(f.Latitude, 'f', -1, 64),
 			strconv.FormatFloat(f.Longitude, 'f', -1, 64),
@@ -105,7 +105,7 @@ func escribirXLSX(filas []sqlc.ListReportesExportarRow) ([]byte, error) {
 			fila.ID.String(),
 			excelize.Cell{StyleID: estiloFecha, Value: horaLocal(fila.CreatedAt)},
 			fila.Categoria,
-			string(fila.EstadoActual),
+			etiquetaEstado(fila.EstadoActual),
 			textoDe(fila.Direccion),
 			fila.Latitude,
 			fila.Longitude,
@@ -131,6 +131,16 @@ func escribirXLSX(filas []sqlc.ListReportesExportarRow) ([]byte, error) {
 func horaLocal(t time.Time) time.Time {
 	l := t.In(exportacion.ZonaTijuana)
 	return time.Date(l.Year(), l.Month(), l.Day(), l.Hour(), l.Minute(), l.Second(), 0, time.UTC)
+}
+
+// etiquetaEstado es el nombre con el que la web y la app muestran el estado
+// (ESTADO_LABELS en la web): Pendiente se ve como "Recibido" y los demás
+// conservan su nombre.
+func etiquetaEstado(e sqlc.Estado) string {
+	if e == sqlc.EstadoPendiente {
+		return "Recibido"
+	}
+	return string(e)
 }
 
 func textoDe(s *string) string {

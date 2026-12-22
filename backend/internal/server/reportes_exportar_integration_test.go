@@ -96,6 +96,10 @@ func TestExportarReportes(t *testing.T) {
 		if err := testPool(t).QueryRow(t.Context(), `SELECT estado_actual::text FROM reporte WHERE id = $1`, junio).Scan(&estado); err != nil {
 			t.Fatal(err)
 		}
+		// En el archivo, Pendiente lleva el nombre que muestra la web.
+		if estado == "Pendiente" {
+			estado = "Recibido"
+		}
 		want := junio + "|2026-06-01 00:30|" + inc.Etiqueta + "|" + estado + "|'=1+1 · Centro|32.4501|-116.9001|0|No|No"
 		if got := strings.Join(filas[len(filas)-1], "|"); got != want {
 			t.Errorf("última fila = %s, quería %s", got, want)

@@ -33,7 +33,7 @@ func TestEscribirCSV(t *testing.T) {
 		t.Fatalf("escribirCSV() error = %v, want nil", err)
 	}
 	want := "\xEF\xBB\xBFID,Fecha (hora de Tijuana),Categoría,Estado,Dirección,Latitud,Longitud,Avistamientos,Oficial,Histórico\n" +
-		"d0000000-0000-0000-0000-000000000001,2026-06-01 00:30,Inundación,Pendiente,\"Calle 1, Núm. 5 · Centro\",32.5149,-117.0382,3,No,No\n" +
+		"d0000000-0000-0000-0000-000000000001,2026-06-01 00:30,Inundación,Recibido,\"Calle 1, Núm. 5 · Centro\",32.5149,-117.0382,3,No,No\n" +
 		"d0000000-0000-0000-0000-000000000002,2026-01-15 12:05,Socavón,Resuelto,,32.5,-117,0,Sí,Sí\n"
 	if string(contenido) != want {
 		t.Errorf("escribirCSV() =\n%s\nwant\n%s", contenido, want)
@@ -69,7 +69,7 @@ func TestEscribirXLSX(t *testing.T) {
 	}
 	want := []string{
 		strings.Join(columnasExportadas, "|"),
-		"d0000000-0000-0000-0000-000000000001|2026-06-01 00:30|Inundación|Pendiente|=1+1|32.5149|-117.0382|3|No|No",
+		"d0000000-0000-0000-0000-000000000001|2026-06-01 00:30|Inundación|Recibido|=1+1|32.5149|-117.0382|3|No|No",
 		"d0000000-0000-0000-0000-000000000002|2026-01-15 12:05|Socavón|Resuelto||32.5|-117|0|Sí|Sí",
 	}
 	if len(filas) != len(want) {
