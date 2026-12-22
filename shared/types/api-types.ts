@@ -68,6 +68,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar reportes
+         * @description Descarga los reportes que cumplen el filtro en CSV o XLSX, del más reciente al más antiguo. Solo para roles distintos de ciudadano. Columnas: ID, Fecha (hora de Tijuana), Categoría, Estado, Dirección, Latitud, Longitud, Avistamientos, Oficial e Histórico; no incluye datos de usuarios, comentarios ni fotos. Sin incluir_historicos salen solo los activos, como en el mapa. El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto que empieza con =, +, - o @ lleva ' adelante para que no se tome como fórmula. Hasta 50,000 reportes; si el filtro deja más, responde 422 y hay que acotarlo. Solo lectura: no registra nada en el historial.
+         */
+        get: operations["exportarReportes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reportes/{reporteId}": {
         parameters: {
             query?: never;
@@ -1055,6 +1075,7 @@ export interface components {
         Location: components["schemas"]["location"];
         CrearReporteRequest: components["schemas"]["crear_reporte_request"];
         ErrorResponse: components["schemas"]["error_response"];
+        FormatoExportacion: components["schemas"]["formato_exportacion"];
         BuscarAreaRequest: components["schemas"]["buscar_area_request"];
         BuscarAreaResponse: components["schemas"]["buscar_area_response"];
         Poligono: components["schemas"]["poligono"];
@@ -1334,6 +1355,12 @@ export interface components {
              */
             distancia_m: number;
         };
+        /**
+         * @description Formato de un archivo exportado.
+         * @default csv
+         * @enum {string}
+         */
+        formato_exportacion: "csv" | "xlsx";
         /** @description Datos para asignar (o desasignar) la dependencia de un reporte. */
         asignar_dependencia_reporte_request: {
             /**
@@ -2250,12 +2277,16 @@ export interface components {
         ComentarioId: number;
         /** @description ID del motivo de denuncia. */
         MotivoId: number;
+        /** @description Formato del archivo (csv por defecto). */
+        FormatoArchivo: components["schemas"]["formato_exportacion"];
         /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
         RiesgoIncidenteId: number[];
         /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */
         RiesgoDesde: string;
         /** @description Solo los reportes con fecha igual o anterior (RFC 3339). Con desde, no puede ser anterior a él. */
         RiesgoHasta: string;
+        /** @description Formato del archivo (csv por defecto). */
+        "parameters-FormatoArchivo": components["schemas"]["formato_exportacion"];
     };
     requestBodies: never;
     headers: never;
@@ -2473,6 +2504,90 @@ export interface operations {
             };
             /** @description No autenticado */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    exportarReportes: {
+        parameters: {
+            query?: {
+                /** @description Formato del archivo (csv por defecto). */
+                formato?: components["parameters"]["parameters-FormatoArchivo"];
+                /** @description Tipos de incidente a incluir. Se repite para pedir varios (`incidente_id=1&incidente_id=4`); sin él entran todos. */
+                incidente_id?: number[];
+                /** @description Tipos de incidente a dejar fuera. Se repite para varios; entran todos los demás, incluidos los creados después. */
+                excluir_incidente_id?: number[];
+                /** @description Estados a incluir. Se repite para pedir varios (`estado=Pendiente&estado=Verificado`); sin él entran todos. */
+                estado?: components["schemas"]["estado_reporte"][];
+                /** @description Solo los reportes creados en esta fecha o después (RFC 3339). */
+                desde?: string;
+                /** @description Solo los reportes creados en esta fecha o antes (RFC 3339). Con desde, no puede ser anterior a él. */
+                hasta?: string;
+                /** @description Solo los avisos oficiales. */
+                solo_oficiales?: boolean;
+                /** @description Incluye también los reportes históricos, tanto los de la app como los importados de un dataset. */
+                incluir_historicos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo con los reportes */
+            200: {
+                headers: {
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Datos inválidos (formato o estado desconocido, desde posterior a hasta o incidente_id fuera de rango) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Un ciudadano no puede exportar reportes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El filtro deja más de 50,000 reportes */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5966,7 +6081,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Formato del archivo (csv por defecto). */
-                formato?: "csv" | "xlsx";
+                formato?: components["parameters"]["parameters-FormatoArchivo"];
                 /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
                 incidente_id?: components["parameters"]["RiesgoIncidenteId"];
                 /** @description Solo los reportes con fecha igual o posterior (RFC 3339). En los importados de un dataset, la fecha es el día 1 del mes del incidente. */

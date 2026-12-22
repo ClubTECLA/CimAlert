@@ -53,13 +53,13 @@ export interface ReporteApi extends ReporteResumenApi {
   locations: unknown[];
 }
 
-// El backend tiene 5 estados y mobile 3: Pendiente y Probable se ven igual (aún sin
-// confirmar), Verificado es "en proceso". Descartado no se muestra: devuelve null.
+// Estado del backend -> el del mapa; Verificado es "en proceso". Descartado no se muestra: devuelve null.
 export function mapearEstado(estado: string): StatusReporte | null {
   switch (estado) {
     case 'Pendiente':
-    case 'Probable':
       return 'pendiente';
+    case 'Probable':
+      return 'probable';
     case 'Verificado':
       return 'en_proceso';
     case 'Resuelto':
@@ -141,8 +141,8 @@ export function mapearComentario(c: ComentarioApi): ComentarioConAutor {
   };
 }
 
-/** Detalle -> `Reporte` con fecha real, tags y la primera foto. Un Descartado (solo se llega por
- * id directo; la lista lo excluye) se muestra como pendiente. */
+/** Detalle -> `Reporte` con fecha real, tags y la primera foto. Un Descartado solo llega
+ * por aquí (por id o al confirmar un duplicado): la lista lo excluye. Un estado desconocido cuenta como pendiente. */
 export function mapearDetalle(r: ReporteApi, catalogo: IncidenteApi[], apiUrl: string): Reporte {
   const fotos = r.multimedia.map((m) => ({ url: urlMultimedia(m.path, apiUrl), user_id: m.user_id }));
   return {
@@ -150,7 +150,7 @@ export function mapearDetalle(r: ReporteApi, catalogo: IncidenteApi[], apiUrl: s
     tags: r.tags.map((t) => t.nombre),
     fotos,
     image_url: fotos[0]?.url,
-    status: mapearEstado(r.estado_actual) ?? 'pendiente',
+    status: r.estado_actual === 'Descartado' ? 'descartado' : (mapearEstado(r.estado_actual) ?? 'pendiente'),
     created_at: r.created_at,
   };
 }

@@ -49,12 +49,12 @@ const resumen = (parcial: Partial<ReporteResumenApi> = {}): ReporteResumenApi =>
   ...parcial,
 });
 
-// El backend tiene 5 estados y mobile muestra 3. Comprueba cada equivalencia y que lo que no se
+// El backend tiene 5 estados y el mapa muestra 4. Comprueba cada equivalencia y que lo que no se
 // debe mostrar (Descartado o un estado nuevo que mobile no conozca) quede fuera del mapa.
 describe('mapearEstado', () => {
   it.each([
     ['Pendiente', 'pendiente'],
-    ['Probable', 'pendiente'],
+    ['Probable', 'probable'],
     ['Verificado', 'en_proceso'],
     ['Resuelto', 'resuelto'],
   ])('%s -> %s', (backend, esperado) => {
@@ -231,9 +231,11 @@ describe('mapearDetalle', () => {
     expect(mapearDetalle(detalle({ multimedia: [] }), catalogo, 'http://10.0.2.2/api/v1').image_url).toBeUndefined();
   });
 
-  it('un detalle Descartado se muestra como pendiente (solo se llega por id directo)', () => {
-    const r = mapearDetalle(detalle({ estado_actual: 'Descartado' }), catalogo, 'http://10.0.2.2/api/v1');
-    expect(r.status).toBe('pendiente');
+  it('un detalle Descartado conserva su estado, y uno desconocido cuenta como pendiente', () => {
+    const status = (estado_actual: string) =>
+      mapearDetalle(detalle({ estado_actual }), catalogo, 'http://10.0.2.2/api/v1').status;
+    expect(status('Descartado')).toBe('descartado');
+    expect(status('Otro')).toBe('pendiente');
   });
 });
 

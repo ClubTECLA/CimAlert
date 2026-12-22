@@ -8,11 +8,15 @@ import type {
     ApiListarReportesCercanosResponse,
     ApiAgregarAvistamientoResponse,
     ApiEstadoReporte,
+    ApiExportarReportesQuery,
+    ApiFormatoExportacion,
     ApiObtenerReporteResponse,
     ApiReporte,
     ApiSubirMultimediaResponse,
 } from '@/types/api-types'
-import { apiRequest } from '@/lib/http'
+import type { ArchivoExportado } from '@/components/ui/ExportarMenu'
+import { nombreDeArchivo } from '@/features/riesgo/datasets'
+import { apiRequest, apiResponse } from '@/lib/http'
 
 // El id va codificado: un valor con "/" o "?" no debe poder cambiar la ruta de la petición.
 const reportePath = (reporteId: string) => `/reportes/${encodeURIComponent(reporteId)}`
@@ -30,6 +34,18 @@ export async function listarReportesCercanos(
     query: ApiListarReportesCercanosQuery,
 ): Promise<ApiListarReportesCercanosResponse> {
     return apiRequest('/reportes/cercanos', { query })
+}
+
+// GET /reportes/exportar: los reportes del filtro en CSV o XLSX (cualquier rol menos ciudadano), con el nombre que pone el backend.
+export async function exportarReportes(
+    formato: ApiFormatoExportacion,
+    query?: Omit<ApiExportarReportesQuery, 'formato'>,
+): Promise<ArchivoExportado> {
+    const response = await apiResponse('/reportes/exportar', { query: { ...query, formato } })
+    return {
+        nombre: nombreDeArchivo(response.headers.get('Content-Disposition'), `reportes.${formato}`),
+        contenido: await response.blob(),
+    }
 }
 
 // GET /reportes/{reporteId}: detalle con comentarios, etiquetas, ubicaciones y multimedia

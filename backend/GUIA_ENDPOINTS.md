@@ -63,6 +63,7 @@ tipos. La única excepción es `historial`, que todas usan dentro de sus transac
 | `internal/httperr/` | La tabla de errores (`Regla`, `Tabla`) y los errores de transporte (`ErrNoAutenticado`, …). No importa a ninguna funcionalidad. |
 | `internal/historial/` | `Registrar`, para guardar quién hizo qué dentro de una transacción. |
 | `internal/googleid/` | Verifica ID tokens de Google; único paquete que importa go-oidc. |
+| `internal/exportacion/` | Lo común de los archivos CSV y XLSX que se descargan: formatos, hora de Tijuana y protección contra fórmulas (`TextoSeguro`). Las columnas las pone cada funcionalidad. |
 | `internal/almacen/` | El cliente HTTP del servicio multimedia, que guarda y borra archivos. |
 
 ### Archivos generados

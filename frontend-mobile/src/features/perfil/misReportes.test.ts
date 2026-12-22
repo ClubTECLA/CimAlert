@@ -1,17 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import { estadoDeStatus, estadoStyles } from '@/theme/perfilTokens';
+import { mapearEstado } from '@/features/reportes/mappers';
 import { mapearEstadoMio, separarMisReportes } from './misReportes';
 
 describe('mapearEstadoMio', () => {
   it('traduce los cinco estados del backend', () => {
-    expect(mapearEstadoMio('Pendiente')).toBe('pendiente');
-    expect(mapearEstadoMio('Probable')).toBe('en_revision');
-    expect(mapearEstadoMio('Verificado')).toBe('en_revision');
+    expect(mapearEstadoMio('Pendiente')).toBe('recibido');
+    expect(mapearEstadoMio('Probable')).toBe('probable');
+    expect(mapearEstadoMio('Verificado')).toBe('verificado');
     expect(mapearEstadoMio('Resuelto')).toBe('resuelto');
     expect(mapearEstadoMio('Descartado')).toBe('descartado');
   });
 
-  it('trata un estado desconocido como pendiente', () => {
-    expect(mapearEstadoMio('Otro')).toBe('pendiente');
+  it('trata un estado desconocido como recibido', () => {
+    expect(mapearEstadoMio('Otro')).toBe('recibido');
+  });
+
+  // Los mismos nombres que `estadoLabel` del web (reportFormat.test.ts).
+  it('muestra Pendiente como Recibido; los demás conservan su nombre', () => {
+    const estados = ['Pendiente', 'Probable', 'Verificado', 'Resuelto', 'Descartado'];
+    expect(estados.map((e) => estadoStyles[mapearEstadoMio(e)].label)).toEqual([
+      'Recibido', 'Probable', 'Verificado', 'Resuelto', 'Descartado',
+    ]);
+  });
+
+  it.each(['Pendiente', 'Probable', 'Verificado', 'Resuelto'])('%s se ve igual al reportar que en Mis reportes', (estado) => {
+    expect(estadoDeStatus[mapearEstado(estado)!]).toBe(mapearEstadoMio(estado));
   });
 });
 

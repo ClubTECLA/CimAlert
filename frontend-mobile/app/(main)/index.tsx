@@ -8,7 +8,7 @@ import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
 import { AvisoFlotante } from '@/components/estado/AvisoFlotante';
 import { avisoDeReportes, PERIODO_MAS_AMPLIO } from '@/features/reportes/avisos';
-import { useCategorias, useReportes } from '@/features/reportes/hooks';
+import { useCategorias, useReporteDetalle, useReportes } from '@/features/reportes/hooks';
 import { ReporteDetalle } from '@/features/reportes/detalle/ReporteDetalle';
 import { CapasFab } from '@/features/mapa/CapasFab';
 import { aplicarFiltros } from '@/features/mapa/filtros/aplicarFiltros';
@@ -43,6 +43,7 @@ import { useEsInvitado } from '@/lib/session';
 import type { Reporte } from '@/types/api';
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const VISTA_INICIAL: { center: [number, number]; zoom: number } = { center: [-117.0382, 32.5149], zoom: 11 };
 const TARGET_ZOOM = 15;
 const MI_UBICACION_ZOOM = 16;
 // Un fix nuevo del GPS solo vuelve a centrar el mapa si se movió al menos esto respecto a la caché.
@@ -95,9 +96,12 @@ export default function MainMap() {
   // Como en Google Maps: tras tocar "Mi ubicación" la cámara sigue al usuario hasta que mueva el mapa.
   const [siguiendoCamara, setSiguiendoCamara] = useState(false);
   const vueloHasta = useRef(0);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // Objeto y no texto suelto: si se repite el mismo mensaje, es un aviso nuevo y vuelve a contar AVISO_MS.
+  const [aviso, setAviso] = useState<{ texto: string } | null>(null);
 
   const cameraRef = useRef<MapLibreGL.CameraRef>(null);
+  // Dónde abre el mapa. Solo cuenta hasta que la cámara está lista; después se mueve con `cameraRef`.
+  const [vistaInicial, setVistaInicial] = useState(VISTA_INICIAL);
   // Para no quitarle el mapa al usuario cuando llega el fix refinado: se apaga al pedir la ubicación
   // y se enciende en cuanto algo más lo mueve (un gesto, abrir una tarjeta o una búsqueda).
   const huboGesto = useRef(false);
@@ -109,6 +113,15 @@ export default function MainMap() {
   const fixesSeguimiento = useRef(0);
   const target = useMapaTargetStore((s) => s.target);
   const clearTarget = useMapaTargetStore((s) => s.clear);
+  // Si el reporte del target no está en la lista (que tiene ventana de tiempo), se resuelve por su id.
+  const reporteIdTarget = target?.reporteId;
+  const reporteEnLista = reporteIdTarget ? reportes.find((r) => r.id === reporteIdTarget) : undefined;
+  const detalleTarget = useReporteDetalle(
+    reporteIdTarget ?? '',
+    !!reporteIdTarget && !reporteEnLista && !actualizandoReportes,
+  );
+  // Reporte abierto desde el target: puede quedar fuera de la lista/filtros y no debe cerrarse por eso.
+  const reporteDeTarget = useRef<string | null>(null);
 
   const buscadorTop = insets.top + 8;
   const fabBottom = Math.max(insets.bottom + 8, 42);
@@ -142,7 +155,13 @@ export default function MainMap() {
 
   // Si los filtros dejan fuera al reporte abierto, se cierra su tarjeta.
   useEffect(() => {
-    if (selectedReporte && !reportesVisibles.some((r) => r.id === selectedReporte.id)) setSelectedReporte(null);
+    if (
+      selectedReporte &&
+      selectedReporte.id !== reporteDeTarget.current &&
+      !reportesVisibles.some((r) => r.id === selectedReporte.id)
+    ) {
+      setSelectedReporte(null);
+    }
   }, [reportesVisibles, selectedReporte]);
 
   // Si el refugio abierto ya no viene en la lista (lo desactivaron), se cierra su tarjeta.
@@ -158,12 +177,16 @@ export default function MainMap() {
     setSiguiendoCamara(false);
   }, []);
 
-  /** Pasa a las siguientes capas del mapa; cierra la tarjeta abierta, que podría ser de una capa que ya no se ve. */
+  /**
+   * Pasa a las siguientes capas del mapa; cierra la tarjeta abierta, que podría ser de una capa que ya no se ve, y
+   * descarta el target que siguiera cargando: si no, al llegar devolvería las capas a los incidentes.
+   */
   const alternarCapas = useCallback(() => {
+    clearTarget();
     setSelectedReporte(null);
     setSelectedRefugioId(null);
     setCapas(siguienteCapas);
-  }, []);
+  }, [clearTarget]);
 
   /**
    * Abre la tarjeta y desplaza el mapa para que el pin quede en la franja libre bajo ella
@@ -172,6 +195,10 @@ export default function MainMap() {
   const seleccionar = useCallback(
     (reporte: Reporte) => {
       soltarCamara();
+      // Abrir un reporte a mano (por su pin) quita la exención de la notificación y descarta el target que
+      // siguiera cargando: si no, al llegar taparía o cerraría lo que el usuario acaba de abrir.
+      reporteDeTarget.current = null;
+      clearTarget();
       setSelectedRefugioId(null);
       setSelectedReporte(reporte);
       cameraRef.current?.flyTo({
@@ -180,15 +207,17 @@ export default function MainMap() {
         padding: { ...SIN_PADDING, top: pantallaAlto - tarjetaBottom },
       });
     },
-    [pantallaAlto, tarjetaBottom, soltarCamara],
+    [pantallaAlto, tarjetaBottom, soltarCamara, clearTarget],
   );
 
   /** Abre la tarjeta del refugio (anclada abajo); el efecto de abajo centra el mapa en su marcador. */
   const seleccionarRefugio = useCallback((refugio: Refugio) => {
     soltarCamara();
+    // Igual que con los reportes: lo que el usuario abre a mano gana a un target que siguiera cargando.
+    clearTarget();
     setSelectedReporte(null);
     setSelectedRefugioId(refugio.id);
-  }, [soltarCamara]);
+  }, [soltarCamara, clearTarget]);
 
   // Centra el marcador del refugio abierto en la franja que deja libre su tarjeta (alto medido + separación
   // inferior). Se repite si cambia el alto medido o el de la pantalla; depende de las coordenadas y no del
@@ -336,7 +365,7 @@ export default function MainMap() {
       if (!posicion) {
         // Sin primer fix pero con permiso concedido, el seguimiento puede conseguirlo después.
         if (await tienePermisoUbicacion().catch(() => false)) setSiguiendoUbicacion(true);
-        setAviso('No pudimos obtener tu ubicación. Revisa el permiso y el GPS.');
+        setAviso({ texto: 'No pudimos obtener tu ubicación. Revisa el permiso y el GPS.' });
         return;
       }
       if (sinFixMasNuevo()) setMiPosicion({ lat: posicion.lat, lng: posicion.lng });
@@ -358,11 +387,11 @@ export default function MainMap() {
       // Sin red solo se ven los mosaicos ya descargados: si esa zona (o ese zoom) no se había
       // visto antes, el mapa queda en blanco y conviene decir por qué. Se lee al momento del toque.
       if (!onlineManager.isOnline()) {
-        setAviso('Sin conexión: el mapa de esta zona puede no verse.');
+        setAviso({ texto: 'Sin conexión: el mapa de esta zona puede no verse.' });
       }
     } catch (err) {
       console.error('[MainMap] no se pudo obtener la ubicación actual:', err);
-      setAviso('No pudimos obtener tu ubicación. Intenta de nuevo.');
+      setAviso({ texto: 'No pudimos obtener tu ubicación. Intenta de nuevo.' });
     } finally {
       setBuscandoUbicacion(false);
     }
@@ -398,20 +427,36 @@ export default function MainMap() {
     if (!target?.reporteId) return;
     // Con "solo refugios" el pin del reporte no se vería: se vuelve a los incidentes.
     setCapas((actual) => (muestraIncidentes(actual) ? actual : CAPAS_POR_DEFECTO));
-    const reporte = reportes.find((r) => r.id === target.reporteId);
+    // Recién creado, la lista puede estar refrescándose: se espera a que termine. Si no está en la
+    // lista, se resuelve por id; mientras eso está pendiente el target se conserva.
+    const reporte = reporteEnLista ?? (actualizandoReportes ? undefined : detalleTarget.data);
     if (!reporte) {
-      // Recién creado, la lista puede estar refrescándose: se espera a que termine. Si ya terminó y
-      // el reporte no está, se vuela a sus coordenadas y se libera el target para no dejarlo colgado.
-      if (actualizandoReportes) return;
-      soltarCamara();
-      cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
-      clearTarget();
+      // Si la resolución por id falló o no hay internet, se avisa, se vuela al punto del reporte y se libera
+      // el target para no dejarlo colgado. Se mira `enLinea` y no `isPaused`: si la red se cae a media petición,
+      // la que se pausa es la consulta interna de `detalle` y esta sigue figurando como activa.
+      if (!actualizandoReportes && (detalleTarget.isError || !enLinea)) {
+        // El aviso no se ve con una tarjeta abierta: se cierra la que hubiera.
+        setSelectedReporte(null);
+        setSelectedRefugioId(null);
+        setAviso({
+          texto: enLinea
+            ? 'No pudimos abrir el reporte. Intenta de nuevo.'
+            : 'Sin conexión: no pudimos abrir el reporte.',
+        });
+        soltarCamara();
+        // Si la alerta abrió la app, la cámara puede no existir aún y el vuelo se perdería: entonces el mapa abre ahí.
+        setVistaInicial({ center: [target.lng, target.lat], zoom: TARGET_ZOOM });
+        cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
+        clearTarget();
+      }
       return;
     }
     seleccionar(reporte);
+    // Después de seleccionar: `seleccionar` limpia la exención y aquí se vuelve a poner para este reporte.
+    reporteDeTarget.current = reporte.id;
     // Se libera el target para que no reabra la tarjeta cada vez que se refresque la lista.
     clearTarget();
-  }, [target, reportes, actualizandoReportes, clearTarget, seleccionar, soltarCamara]);
+  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, enLinea, clearTarget, seleccionar, soltarCamara]);
 
   return (
     <View style={styles.container}>
@@ -425,10 +470,7 @@ export default function MainMap() {
       >
         <MapLibreGL.Camera
           ref={cameraRef}
-          initialViewState={{
-            center: [-117.0382, 32.5149],
-            zoom: 11,
-          }}
+          initialViewState={vistaInicial}
         />
         {miPosicion && (
           <MapLibreGL.Marker id="mi-posicion" lngLat={[miPosicion.lng, miPosicion.lat]}>
@@ -516,7 +558,7 @@ export default function MainMap() {
           <View style={[styles.ubicacionWrapper, { bottom: fabBottom + UBICACION_SOBRE_FAB }]} pointerEvents="box-none">
             {aviso && (
               <View style={styles.aviso}>
-                <Text style={styles.avisoTexto}>{aviso}</Text>
+                <Text style={styles.avisoTexto}>{aviso.texto}</Text>
               </View>
             )}
             <BotonRefugios capas={capas} onPress={alternarCapas} />

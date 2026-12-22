@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { falloFoto, publicarReporte, subirFoto, type NuevoReporte } from "./publicarReporte";
 import type { ApiCrearReporteResponse } from "@/types/api-types";
+import { apiRequest } from "@/lib/http";
+
+vi.mock("@/lib/http", () => ({ apiRequest: vi.fn() }));
 
 const nuevo: NuevoReporte = {
     categoriaId: 3,
@@ -35,6 +38,17 @@ function fakeApi({ crear = true, comentario = true, estado = true, tags = true, 
 }
 
 describe("publicarReporte", () => {
+    it("envía las etiquetas al reporte recién creado aunque no haya descripción ni foto", async () => {
+        vi.mocked(apiRequest).mockResolvedValueOnce(creado);
+
+        const result = await publicarReporte({ ...nuevo, descripcion: "", tagIds: [7, 9] });
+
+        expect(apiRequest).toHaveBeenCalledWith("/reportes/r1/tags", {
+            method: "PUT", json: { tag_ids: [7, 9] },
+        });
+        expect(result.pendientes).toEqual([]);
+    });
+
     it("crea el reporte oficial con su dirección, guarda la descripción recortada, lo verifica, guarda sus etiquetas y sube la foto", async () => {
         const api = fakeApi();
 
