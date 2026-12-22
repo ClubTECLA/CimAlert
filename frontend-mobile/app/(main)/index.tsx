@@ -187,6 +187,8 @@ export default function MainMap() {
   const seleccionar = useCallback(
     (reporte: Reporte) => {
       soltarCamara();
+      // Abrir un reporte a mano (por su pin) quita la exención de la notificación.
+      reporteDeTarget.current = null;
       setSelectedRefugioId(null);
       setSelectedReporte(reporte);
       cameraRef.current?.flyTo({
@@ -417,15 +419,26 @@ export default function MainMap() {
     // lista, se resuelve por id; mientras eso está pendiente el target se conserva.
     const reporte = reporteEnLista ?? (actualizandoReportes ? undefined : detalleTarget.data);
     if (!reporte) {
-      // Si la resolución por id falló definitivamente, se libera el target para no dejarlo colgado.
-      if (!actualizandoReportes && detalleTarget.isError) clearTarget();
+      // Si la resolución por id falló definitivamente, se avisa, se vuela al punto del reporte y se libera
+      // el target para no dejarlo colgado.
+      if (!actualizandoReportes && detalleTarget.isError) {
+        setAviso(
+          esErrorDeRed(detalleTarget.error)
+            ? 'Sin conexión: no pudimos abrir el reporte.'
+            : 'No pudimos abrir el reporte. Intenta de nuevo.',
+        );
+        soltarCamara();
+        cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
+        clearTarget();
+      }
       return;
     }
-    reporteDeTarget.current = reporte.id;
     seleccionar(reporte);
+    // Después de seleccionar: `seleccionar` limpia la exención y aquí se vuelve a poner para este reporte.
+    reporteDeTarget.current = reporte.id;
     // Se libera el target para que no reabra la tarjeta cada vez que se refresque la lista.
     clearTarget();
-  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, clearTarget, seleccionar]);
+  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, detalleTarget.error, clearTarget, seleccionar, soltarCamara]);
 
   return (
     <View style={styles.container}>
