@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import { describe, expect, it } from "vitest";
-import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
+import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, exportQuery, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
 import type { ApiEstadoReporte, ApiReporteResumen } from "@/types/api-types";
 
 const reporte = (id: string, estado_actual: ApiEstadoReporte, es_oficial = false, latitude = 32.55, longitude = -117.05) =>
@@ -157,5 +157,25 @@ describe("filtro por área", () => {
         expect(ids(filterReportes([dentro, fuera], DEFAULT_FILTERS))).toEqual(["dentro", "fuera"]);
         expect(activeFilterLabels({ ...DEFAULT_FILTERS, polygon: area })).toContain("Área seleccionada");
         expect(activeFilterLabels(DEFAULT_FILTERS)).not.toContain("Área seleccionada");
+    });
+});
+
+describe("exportQuery", () => {
+    const now = Date.parse("2026-12-20T12:00:00Z");
+
+    it("de entrada pide los abiertos, sin excluir categorías", () => {
+        expect(exportQuery(DEFAULT_FILTERS, now)).toEqual({ estado: OPEN_STATUSES });
+    });
+
+    it("manda las categorías ocultas como exclusión, además de solo oficiales y periodo", () => {
+        const filters = { ...DEFAULT_FILTERS, hiddenCategories: [2], statuses: OFFICIAL_STATUSES, onlyOfficial: true };
+        expect(exportQuery({ ...filters, period: "24h" }, now)).toEqual({
+            estado: OFFICIAL_STATUSES, excluir_incidente_id: [2], solo_oficiales: true, desde: "2026-12-19T12:00:00.000Z",
+        });
+        expect(exportQuery({ ...filters, period: "7d" }, now)?.desde).toBe("2026-12-13T12:00:00.000Z");
+    });
+
+    it("sin estados es null, y no una lista vacía que exportaría todo", () => {
+        expect(exportQuery({ ...DEFAULT_FILTERS, statuses: [] }, now)).toBeNull();
     });
 });

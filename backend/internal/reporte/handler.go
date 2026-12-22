@@ -1,11 +1,14 @@
 package reporte
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/exportacion"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
@@ -226,6 +229,53 @@ func (h *Handler) ListarMisReportes(ctx context.Context, request httpapi.ListarM
 		res = append(res, ToReporteResumen(row))
 	}
 	return res, nil
+}
+
+// ExportarReportes descarga los reportes en CSV o XLSX. Qué rol puede lo
+// decide el servicio.
+func (h *Handler) ExportarReportes(ctx context.Context, request httpapi.ExportarReportesRequestObject) (httpapi.ExportarReportesResponseObject, error) {
+	p := request.Params
+	filtro := FiltroExportar{
+		Desde:             p.Desde,
+		Hasta:             p.Hasta,
+		SoloOficiales:     p.SoloOficiales != nil && *p.SoloOficiales,
+		IncluirHistoricos: p.IncluirHistoricos != nil && *p.IncluirHistoricos,
+	}
+	if p.IncidenteId != nil {
+		filtro.IncidenteIDs = *p.IncidenteId
+	}
+	if p.ExcluirIncidenteId != nil {
+		filtro.ExcluirIncidenteIDs = *p.ExcluirIncidenteId
+	}
+	if p.Estado != nil {
+		for _, estado := range *p.Estado {
+			filtro.Estados = append(filtro.Estados, toEstado(estado))
+		}
+	}
+	formato := exportacion.FormatoCSV
+	if p.Formato != nil && *p.Formato == httpapi.Xlsx {
+		formato = exportacion.FormatoXLSX
+	}
+
+	// Sin rol en el contexto (token anterior al claim "rol") el servicio lo
+	// trata como ciudadano.
+	rol, _ := middleware.RolFromContext(ctx)
+	a, err := h.svc.Exportar(ctx, rol, filtro, formato)
+	if err != nil {
+		return nil, err
+	}
+
+	headers := httpapi.ExportarReportes200ResponseHeaders{
+		ContentDisposition: fmt.Sprintf("attachment; filename=%q", a.Nombre),
+	}
+	if formato == exportacion.FormatoXLSX {
+		return httpapi.ExportarReportes200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
+			Body: bytes.NewReader(a.Contenido), Headers: headers, ContentLength: int64(len(a.Contenido)),
+		}, nil
+	}
+	return httpapi.ExportarReportes200TextcsvResponse{
+		Body: bytes.NewReader(a.Contenido), Headers: headers, ContentLength: int64(len(a.Contenido)),
+	}, nil
 }
 
 func (h *Handler) AgregarAvistamiento(ctx context.Context, request httpapi.AgregarAvistamientoRequestObject) (httpapi.AgregarAvistamientoResponseObject, error) {

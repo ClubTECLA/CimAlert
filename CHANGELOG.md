@@ -4,6 +4,7 @@
 ### Versión en progreso
 
 ### Agregado
+- Cualquier rol menos ciudadano puede exportar los reportes a CSV o XLSX desde el panel de Incidentes en webAdmin, con los filtros activos (el área dibujada no se aplica).
 
 ### Corregido
 - Se volvieron a quitar las fotos, videos y comentarios de los detalles de un reporte para la app móvil

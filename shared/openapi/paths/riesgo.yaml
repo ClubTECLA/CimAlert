@@ -270,8 +270,7 @@ exportarRiesgo:
     security:
       - bearerAuth: []
     parameters:
-      - { name: formato, in: query, required: false, description: Formato del archivo (csv por defecto).,
-        schema: { type: string, enum: [csv, xlsx], default: csv } }
+      - $ref: '#/components/parameters/FormatoArchivo'
       - $ref: '#/components/parameters/RiesgoIncidenteId'
       - $ref: '#/components/parameters/RiesgoDesde'
       - $ref: '#/components/parameters/RiesgoHasta'
@@ -320,6 +319,8 @@ exportarRiesgo:
 
 components:
   parameters:
+    FormatoArchivo:
+      $ref: '../openapi.yaml#/components/parameters/FormatoArchivo'
     RiesgoIncidenteId:
       $ref: '../openapi.yaml#/components/parameters/RiesgoIncidenteId'
     RiesgoDesde:

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { LuDatabase, LuInfo, LuMap } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
 import Button from "@/components/ui/Button";
+import ExportarMenu from "@/components/ui/ExportarMenu";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useCommonPanel } from "@/panels/useCommonPanel";
@@ -9,7 +10,7 @@ import { useRiesgo } from "../useRiesgo";
 import { useRiesgoGuideWelcome } from "../useRiesgoGuideWelcome";
 import { barrasCategorias, formatCount, subtituloModelo } from "../riesgo";
 import RiesgoRow from "../components/RiesgoRow";
-import ExportarMenu from "../components/ExportarMenu";
+import { exportarRiesgo } from "../riesgo.services";
 
 const sectionTitleStyle = "text-xs font-semibold tracking-[0.72px] text-ink-muted";
 const noteStyle = "py-6 text-center text-sm text-ink-muted";
@@ -64,7 +65,8 @@ export default function RiesgoView() {
             headerActions={<>
                 <Button size="md" variant="subtle" icon={<LuDatabase />} ariaLabel="Datasets" tooltip="Datasets históricos" className="sm:hidden" onClick={() => openPanel("Datasets históricos")} />
                 <Button size="md" variant="subtle" icon={<LuDatabase />} title="Datasets" tooltip="Datasets históricos" className="max-sm:hidden" onClick={() => openPanel("Datasets históricos")} />
-                <ExportarMenu />
+                {/* Con las columnas del formato de importación: el archivo se puede volver a importar. Sin filtros, exporta todo. */}
+                <ExportarMenu exportar={(formato) => exportarRiesgo(formato)} />
             </>}
             arrangementSubsections="toDown"
             className="min-h-0 p-4"

@@ -4,17 +4,19 @@ import ColSection from "@/components/layout/ColSection";
 import CategoryChip from "@/components/ui/CategoryChip";
 import IncidentRow from "@/features/reportes/components/IncidentRow";
 import Button from "@/components/ui/Button";
+import ExportarMenu from "@/components/ui/ExportarMenu";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useAuth } from "@/features/sesion/useAuth";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
-    filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
+    exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
 import { masRecientes } from "@/features/resumen/resumen";
-import { canPublishIncidents } from "@/features/sesion/users";
-import type { ApiEstadoReporte } from "@/types/api-types";
+import { exportarReportes } from "@/features/reportes/reportes.services";
+import { canPublishIncidents, isOfficialRole } from "@/features/sesion/users";
+import type { ApiEstadoReporte, ApiFormatoExportacion } from "@/types/api-types";
 import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // Filas por tanda de "Cargar N más" (Figma: 7 filas visibles). El backend no pagina: se pagina aquí.
@@ -56,11 +58,30 @@ export default function IncidentsView() {
     const newButton = canPublishIncidents(user?.rol_name) &&
         <Button variant="report" size="lg" icon={<LuPlus />} title="Nuevo" onClick={() => openPanel("Nuevo Incidente")} />;
 
+    // Exporta lo que se ve en la lista. El filtro se traduce al pulsar, para que el periodo cuente desde ese momento.
+    const queryExportar = () => exportQuery(filters);
+    const exportar = async (formato: ApiFormatoExportacion) => {
+        const query = queryExportar();
+        // El botón ya está deshabilitado en este caso; sin esto, una petición sin filtro exportaría todo.
+        if (!query) throw new Error("No hay incidentes con estos filtros.");
+        return exportarReportes(formato, query);
+    };
+    // Sin resultados no hay nada que descargar. Con un área dibujada no se puede saber: la lista puede traer solo lo de
+    // dentro y la exportación ignora el área, así que el botón queda activo.
+    const sinResultados = !!reportes && !filters.polygon && filterReportes(all, filters).length === 0;
+    const exportButton = isOfficialRole(user?.rol_name) &&
+        <ExportarMenu
+            exportar={exportar}
+            disabled={!reportes || sinResultados || queryExportar() === null}
+            tooltip={sinResultados ? "No hay incidentes con estos filtros" : "Exportar los incidentes filtrados"}
+            aviso={filters.polygon ? "El área dibujada no se aplica: se exportan también los incidentes de fuera." : undefined}
+        />;
+
     return (
         <ColSection
             title="Incidentes"
             subtitle={reportes ? `${activeCount} activos · ${resolvedCount} resueltos` : "Cargando…"}
-            headerActions={newButton}
+            headerActions={<>{exportButton}{newButton}</>}
             arrangementSubsections="toUp"
             className="min-h-0 overflow-visible"
         >
