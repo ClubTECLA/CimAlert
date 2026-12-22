@@ -419,13 +419,16 @@ export default function MainMap() {
     // lista, se resuelve por id; mientras eso está pendiente el target se conserva.
     const reporte = reporteEnLista ?? (actualizandoReportes ? undefined : detalleTarget.data);
     if (!reporte) {
-      // Si la resolución por id falló definitivamente, se avisa, se vuela al punto del reporte y se libera
-      // el target para no dejarlo colgado.
-      if (!actualizandoReportes && detalleTarget.isError) {
+      // Si la resolución por id falló, o sin internet quedó en pausa (no marca error), se avisa, se vuela al
+      // punto del reporte y se libera el target para no dejarlo colgado.
+      if (!actualizandoReportes && (detalleTarget.isError || detalleTarget.isPaused)) {
+        // El aviso no se ve con una tarjeta abierta: se cierra la que hubiera.
+        setSelectedReporte(null);
+        setSelectedRefugioId(null);
         setAviso(
-          esErrorDeRed(detalleTarget.error)
-            ? 'Sin conexión: no pudimos abrir el reporte.'
-            : 'No pudimos abrir el reporte. Intenta de nuevo.',
+          enLinea
+            ? 'No pudimos abrir el reporte. Intenta de nuevo.'
+            : 'Sin conexión: no pudimos abrir el reporte.',
         );
         soltarCamara();
         cameraRef.current?.flyTo({ center: [target.lng, target.lat], zoom: TARGET_ZOOM, duration: 1200, padding: SIN_PADDING });
@@ -438,7 +441,7 @@ export default function MainMap() {
     reporteDeTarget.current = reporte.id;
     // Se libera el target para que no reabra la tarjeta cada vez que se refresque la lista.
     clearTarget();
-  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, detalleTarget.error, clearTarget, seleccionar, soltarCamara]);
+  }, [target, reporteEnLista, actualizandoReportes, detalleTarget.data, detalleTarget.isError, detalleTarget.isPaused, enLinea, clearTarget, seleccionar, soltarCamara]);
 
   return (
     <View style={styles.container}>

@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type {DatosNotificacion} from '@/lib/destinoNotificacion';
+import type { DatosNotificacion } from '@/lib/destinoNotificacion';
 
 // Canal de Android para las alertas de incidentes cercanos y avisos oficiales.
 export const CANAL_ALERTAS = 'alertas';

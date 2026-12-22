@@ -48,15 +48,14 @@ TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (!registro) return;
   await AsyncStorage.setItem(CLAVE_REGISTRO, JSON.stringify(registro)).catch(() => {});
 
-  
   await mostrarNotificacion(
     '⚠️ Estás entrando a una zona de peligro',
     `${titulo} a menos de ${formatoDistancia(data.region.radius)}. Toma precauciones.`,
     // El centro de la región es el del reporte: con esto el mapa puede volar a él al tocarla.
     { tipo: 'zona', reporteId: id, titulo, lat: data.region.latitude, lng: data.region.longitude },
   );
-  
 });
+
 // Cada REFRESCO_M recorridos llega una posición nueva y se vuelven a tomar los incidentes de alrededor.
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA_MOVIMIENTO, async ({ data, error }) => {
   const ultima = data?.locations?.at(-1);
