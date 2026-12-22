@@ -174,12 +174,16 @@ export default function MainMap() {
     setSiguiendoCamara(false);
   }, []);
 
-  /** Pasa a las siguientes capas del mapa; cierra la tarjeta abierta, que podría ser de una capa que ya no se ve. */
+  /**
+   * Pasa a las siguientes capas del mapa; cierra la tarjeta abierta, que podría ser de una capa que ya no se ve, y
+   * descarta el target que siguiera cargando: si no, al llegar devolvería las capas a los incidentes.
+   */
   const alternarCapas = useCallback(() => {
+    clearTarget();
     setSelectedReporte(null);
     setSelectedRefugioId(null);
     setCapas(siguienteCapas);
-  }, []);
+  }, [clearTarget]);
 
   /**
    * Abre la tarjeta y desplaza el mapa para que el pin quede en la franja libre bajo ella
