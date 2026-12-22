@@ -5,9 +5,10 @@ import type { ApiEstadoReporte } from "@/types/api-types";
 const now = Date.parse("2026-10-26T12:00:00Z");
 
 describe("reportFormat", () => {
-    it("muestra Pendiente como Recibido y Verificado como Asignado; los demás conservan su nombre", () => {
+    // Los mismos nombres que la app móvil (misReportes.test.ts).
+    it("muestra Pendiente como Recibido; los demás conservan su nombre", () => {
         const estados: ApiEstadoReporte[] = ["Pendiente", "Probable", "Verificado", "Resuelto", "Descartado"];
-        expect(estados.map(estadoLabel)).toEqual(["Recibido", "Probable", "Asignado", "Resuelto", "Descartado"]);
+        expect(estados.map(estadoLabel)).toEqual(["Recibido", "Probable", "Verificado", "Resuelto", "Descartado"]);
     });
 
     it("cada estado tiene su distinción en el icono del incidente", () => {

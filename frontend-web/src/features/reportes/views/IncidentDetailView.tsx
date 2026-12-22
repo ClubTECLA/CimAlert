@@ -413,10 +413,10 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 {reporte && tab === 2 && <>
                     <ol className="flex flex-col">
                         {[
-                            { title: "Reporte recibido", detail: formatDateTime(reporte.created_at) },
+                            { title: "Reporte enviado", detail: formatDateTime(reporte.created_at) },
                             {
                                 title: `Estado actual: ${estadoLabel(reporte.estado_actual)}`,
-                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se recibió",
+                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se envió",
                             },
                         ].map((step, index, steps) =>
                             <li key={step.title} className="relative flex gap-3 pb-4 last:pb-0">
