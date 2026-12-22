@@ -92,6 +92,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/{reporteId}/dependencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Asignar la dependencia de un reporte
+         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Un gestor solo puede asignar la dependencia de su propia dependencia; si el reporte pertenece a otra dependencia recibe 403. Los administradores están exentos de esta restricción. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
+         */
+        patch: operations["asignarDependenciaReporte"];
+        trace?: never;
+    };
     "/reportes/{reporteId}/avistamientos": {
         parameters: {
             query?: never;
@@ -228,7 +248,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar la marca de histórico
-         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
+         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. Si el reporte sigue abierto y su dependencia no tiene gerentes activos, responde 409.
          */
         delete: operations["desmarcarReporteHistorico"];
         options?: never;
@@ -721,6 +741,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dependencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar dependencias
+         * @description Lista todas las dependencias disponibles para asignar a reportes.
+         */
+        get: operations["listarDependencias"];
+        put?: never;
+        /**
+         * Crear una dependencia
+         * @description Registra una nueva dependencia. Solo los administradores pueden crear dependencias.
+         */
+        post: operations["crearDependencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependencias/{dependenciaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una dependencia
+         * @description Devuelve una dependencia por su ID.
+         */
+        get: operations["obtenerDependencia"];
+        put?: never;
+        post?: never;
+        /**
+         * Borrar una dependencia
+         * @description Borra una dependencia. Solo los administradores pueden hacerlo. No se puede borrar si hay reportes asignados a ella.
+         */
+        delete: operations["borrarDependencia"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar una dependencia
+         * @description Actualiza el nombre y/o el estado activo de una dependencia existente. Solo los administradores pueden hacerlo.
+         */
+        patch: operations["actualizarDependencia"];
+        trace?: never;
+    };
+    "/usuarios/{userId}/dependencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Asignar una dependencia a un usuario
+         * @description Asigna una dependencia a un usuario. Solo los administradores pueden hacerlo. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente). Enviar dependencia_id nulo para quitarle la dependencia. La dependencia destino debe existir y estar activa. No se puede quitar al último gerente activo de una dependencia con reportes abiertos.
+         */
+        put: operations["asignarDependenciaUsuario"];
+        post?: never;
+        /**
+         * Quitar la dependencia de un usuario
+         * @description Quita la dependencia asignada a un usuario (la deja sin dependencia). Solo los administradores pueden hacerlo. Si el usuario ya no tiene dependencia asignada, no cambia nada (idempotente). No se puede quitar al último gerente activo de una dependencia con reportes abiertos.
+         */
+        delete: operations["desasignarDependenciaUsuario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/areas/buscar": {
         parameters: {
             query?: never;
@@ -886,6 +982,11 @@ export interface components {
         Incidente: components["schemas"]["incidente"];
         CrearIncidenteRequest: components["schemas"]["crear_incidente_request"];
         ActualizarIncidenteRequest: components["schemas"]["actualizar_incidente_request"];
+        AsignarDependenciaReporteRequest: components["schemas"]["asignar_dependencia_reporte_request"];
+        Dependencia: components["schemas"]["dependencia"];
+        CrearDependenciaRequest: components["schemas"]["crear_dependencia_request"];
+        ActualizarDependenciaRequest: components["schemas"]["actualizar_dependencia_request"];
+        AsignarDependenciaUsuarioRequest: components["schemas"]["asignar_dependencia_usuario_request"];
         UsuarioResumen: components["schemas"]["usuario_resumen"];
         UsuarioRol: components["schemas"]["usuario_rol"];
         UsuarioCorreo: components["schemas"]["usuario_correo"];
@@ -940,6 +1041,11 @@ export interface components {
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
             /**
+             * Format: uuid
+             * @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+             */
+            dependencia_id: string | null;
+            /**
              * Format: double
              * @description Centroide del reporte (tabla puntos_origen).
              */
@@ -984,6 +1090,12 @@ export interface components {
              * @example Calle Flores Magón 8267 · Zona Centro
              */
             direccion?: string;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            dependencia_id?: string | null;
         };
         /** @description Comentario de un usuario en un reporte. */
         comentario: {
@@ -1080,6 +1192,11 @@ export interface components {
             es_historico: boolean;
             /** @description Si lo creó una autoridad como reporte oficial. */
             es_oficial: boolean;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+             */
+            dependencia_id: string | null;
             estado_actual: components["schemas"]["estado_reporte"];
             /**
              * Format: double
@@ -1117,6 +1234,27 @@ export interface components {
              * @description Distancia en metros desde el punto consultado.
              */
             distancia_m: number;
+        };
+        /** @description Datos para asignar (o desasignar) la dependencia de un reporte. */
+        asignar_dependencia_reporte_request: {
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            dependencia_id: string | null;
+            /**
+             * Format: uuid
+             * @description Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
+             * @example null
+             */
+            dependencia_id_esperada: string | null;
+            /**
+             * Format: date-time
+             * @description Versión actual esperada del reporte (updated_at). Envíalo para evitar sobrescribir un cambio más reciente que no hayas visto. Si no coincide con el valor actual, la operación falla con 409.
+             * @example 2026-12-20T15:30:00Z
+             */
+            updated_at_esperado?: string | null;
         };
         /** @description Comentario nuevo. */
         crear_comentario_request: {
@@ -1611,6 +1749,55 @@ export interface components {
              * @default true
              */
             activo?: boolean;
+        };
+        /** @description Dependencia a la que puede asignarse un reporte. */
+        dependencia: {
+            /**
+             * Format: uuid
+             * @description ID de la dependencia.
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            id: string;
+            /**
+             * @description Nombre de la dependencia.
+             * @example Protección Civil
+             */
+            nombre: string;
+            /**
+             * @description Si la dependencia está activa y admite asignaciones.
+             * @example true
+             */
+            esta_activa: boolean;
+        };
+        /** @description Datos para crear una nueva dependencia. */
+        crear_dependencia_request: {
+            /**
+             * @description Nombre de la dependencia.
+             * @example Protección Civil
+             */
+            nombre: string;
+        };
+        /** @description Datos para actualizar una dependencia existente. */
+        actualizar_dependencia_request: {
+            /**
+             * @description Nombre de la dependencia.
+             * @example Protección Civil
+             */
+            nombre?: string;
+            /**
+             * @description Si la dependencia está activa y admite asignaciones.
+             * @example true
+             */
+            esta_activa?: boolean;
+        };
+        /** @description Datos para asignar (o desasignar) una dependencia a un usuario. */
+        asignar_dependencia_usuario_request: {
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            dependencia_id: string | null;
         };
         /**
          * @description Polígono GeoJSON en coordenadas [longitud, latitud] (EPSG:4326). El anillo externo cierra repitiendo el primer vértice.
@@ -2198,6 +2385,87 @@ export interface operations {
             };
         };
     };
+    asignarDependenciaReporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["asignar_dependencia_reporte_request"];
+            };
+        };
+        responses: {
+            /** @description Dependencia asignada; devuelve el reporte actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["reporte"];
+                };
+            };
+            /** @description Datos inválidos o dependencia inexistente */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte. Los administradores están exentos. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte o dependencia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La dependencia actual no coincide con dependencia_id_esperada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
     agregarAvistamiento: {
         parameters: {
             query?: never;
@@ -2767,6 +3035,15 @@ export interface operations {
             };
             /** @description Reporte no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4002,7 +4279,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description La operación dejaría al sistema sin administradores */
+            /** @description La operación dejaría al sistema sin administradores, o sin gerentes activos a una dependencia con reportes abiertos */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4593,6 +4870,462 @@ export interface operations {
             };
             /** @description Centro no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    listarDependencias: {
+        parameters: {
+            query?: {
+                /** @description Si es true, incluye también las dependencias inactivas. */
+                incluir_inactivas?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de dependencias */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dependencia"][];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    crearDependencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_dependencia_request"];
+            };
+        };
+        responses: {
+            /** @description Dependencia creada con exito. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dependencia"];
+                };
+            };
+            /** @description Datos inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Ya existe una dependencia con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    obtenerDependencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID de la dependencia. */
+                dependenciaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dependencia encontrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dependencia"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Dependencia no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    borrarDependencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID de la dependencia. */
+                dependenciaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dependencia borrada con exito. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No se puede borrar porque tiene reportes asignados */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Dependencia no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    actualizarDependencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID de la dependencia. */
+                dependenciaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["actualizar_dependencia_request"];
+            };
+        };
+        responses: {
+            /** @description Dependencia actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dependencia"];
+                };
+            };
+            /** @description Datos inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Dependencia no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Ya existe una dependencia con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    asignarDependenciaUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del usuario. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["asignar_dependencia_usuario_request"];
+            };
+        };
+        responses: {
+            /** @description Dependencia asignada al usuario; devuelve el usuario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["usuario"];
+                };
+            };
+            /** @description Datos inválidos o dependencia inexistente o inactiva */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario o dependencia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Es el último gerente activo de una dependencia con reportes abiertos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    desasignarDependenciaUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del usuario. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dependencia quitada del usuario; devuelve el usuario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["usuario"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Es el último gerente activo de una dependencia con reportes abiertos */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

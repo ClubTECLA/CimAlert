@@ -221,7 +221,7 @@ func TestService_CambiarRol(t *testing.T) {
 		if got.RolNombre != "ciudadano" || got.ID != objetivo {
 			t.Errorf("CambiarRol() = %+v, want rol ciudadano e id %v", got, objetivo)
 		}
-		want := CambiarRolTxParams{UserID: objetivo, RolID: 2, RolAdminID: 1, ActorID: actor}
+		want := CambiarRolTxParams{UserID: objetivo, RolID: 2, RolAdminID: 1, RolNombre: "ciudadano", ActorID: actor}
 		if st.gotCambiar != want {
 			t.Errorf("CambiarRolTx recibió %+v, want %+v", st.gotCambiar, want)
 		}

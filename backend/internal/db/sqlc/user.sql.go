@@ -164,7 +164,7 @@ VALUES
         $1, $2, $3, $4,
         $5::text,
         CASE WHEN $5::text IS NULL THEN NULL ELSE now() END
-    ) RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at
+    ) RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
 `
 
 type CreateUserParams struct {
@@ -197,6 +197,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.State,
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
 	)
 	return i, err
 }
@@ -432,7 +433,7 @@ func (q *Queries) GetLatestActivePINByUserID(ctx context.Context, userID uuid.UU
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT
-    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at
+    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
 FROM
     users
 WHERE
@@ -455,13 +456,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 		&i.State,
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
 SELECT
-    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at
+    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
 FROM
     users
 WHERE
@@ -484,7 +486,64 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.State,
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
 	)
+	return i, err
+}
+
+const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
+SELECT
+    id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+FROM
+    users
+WHERE
+    id = $1
+FOR NO KEY UPDATE
+`
+
+// Bloquea la fila del usuario durante la transacción para evitar carreras
+// entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+// tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+// creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
+func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByIDForUpdate, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Username,
+		&i.RolID,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PasswordChangedAt,
+		&i.State,
+		&i.TerminosVersion,
+		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
+	)
+	return i, err
+}
+
+const getUserRolForNoKeyUpdate = `-- name: GetUserRolForNoKeyUpdate :one
+SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+type GetUserRolForNoKeyUpdateRow struct {
+	RolID      int  `json:"rol_id"`
+	Suspendido bool `json:"suspendido"`
+}
+
+// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
+// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
+// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
+// filas mientras se borra.
+func (q *Queries) GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getUserRolForNoKeyUpdate, id)
+	var i GetUserRolForNoKeyUpdateRow
+	err := row.Scan(&i.RolID, &i.Suspendido)
 	return i, err
 }
 
@@ -507,7 +566,7 @@ func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUse
 
 const getUserWithRolByEmailForUpdate = `-- name: GetUserWithRolByEmailForUpdate :one
 SELECT
-    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at,
+    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,
     r.nombre AS rol_name
 FROM
     users u
@@ -539,6 +598,7 @@ func (q *Queries) GetUserWithRolByEmailForUpdate(ctx context.Context, email *str
 		&i.User.State,
 		&i.User.TerminosVersion,
 		&i.User.TerminosAceptadosAt,
+		&i.User.DependenciaID,
 		&i.RolName,
 	)
 	return i, err
@@ -546,7 +606,7 @@ func (q *Queries) GetUserWithRolByEmailForUpdate(ctx context.Context, email *str
 
 const getUserWithRolByGoogleSub = `-- name: GetUserWithRolByGoogleSub :one
 SELECT
-    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at,
+    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,
     r.nombre AS rol_name
 FROM
     users u
@@ -578,6 +638,7 @@ func (q *Queries) GetUserWithRolByGoogleSub(ctx context.Context, providerID *str
 		&i.User.State,
 		&i.User.TerminosVersion,
 		&i.User.TerminosAceptadosAt,
+		&i.User.DependenciaID,
 		&i.RolName,
 	)
 	return i, err
@@ -585,7 +646,7 @@ func (q *Queries) GetUserWithRolByGoogleSub(ctx context.Context, providerID *str
 
 const getUserWithRolByID = `-- name: GetUserWithRolByID :one
 SELECT
-    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at,
+    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,
     r.nombre AS rol_name
 FROM
     users u
@@ -607,6 +668,7 @@ type GetUserWithRolByIDRow struct {
 	State               NullUserState `json:"state"`
 	TerminosVersion     *string       `json:"terminos_version"`
 	TerminosAceptadosAt *time.Time    `json:"terminos_aceptados_at"`
+	DependenciaID       *uuid.UUID    `json:"dependencia_id"`
 	RolName             string        `json:"rol_name"`
 }
 
@@ -626,6 +688,7 @@ func (q *Queries) GetUserWithRolByID(ctx context.Context, id uuid.UUID) (GetUser
 		&i.State,
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
 		&i.RolName,
 	)
 	return i, err
@@ -762,7 +825,7 @@ SET
     updated_at = now()
 WHERE
     id = $1
-RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
 `
 
 type RemovePasswordByUserIDParams struct {
@@ -789,6 +852,7 @@ func (q *Queries) RemovePasswordByUserID(ctx context.Context, arg RemovePassword
 		&i.State,
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
+		&i.DependenciaID,
 	)
 	return i, err
 }

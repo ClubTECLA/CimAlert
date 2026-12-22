@@ -334,7 +334,7 @@ rolDeUsuario:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '409':
-        description: La operación dejaría al sistema sin administradores
+        description: La operación dejaría al sistema sin administradores, o sin gerentes activos a una dependencia con reportes abiertos
         content:
           application/json:
             schema:

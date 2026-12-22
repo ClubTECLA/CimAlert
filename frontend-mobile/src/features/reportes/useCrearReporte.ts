@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { mensajeDeError } from '@/lib/estados';
 import { ApiError } from '@/lib/http';
 import type { CategoriaReporte, Reporte } from '@/types/api';
-import { cambiarCategoria, tituloReporte } from './crear/categorias';
+import { alternarEtiqueta, cambiarCategoria, etiquetasVigentes, tituloReporte } from './crear/categorias';
+import { avisoDeDescartadas, errorDeEtiquetas, type ErrorEtiquetas } from './crear/errorEtiquetas';
+import { SesionCambio } from './crear/guardarEtiquetas';
 import { buscarDuplicado, desdeDuplicados, RADIO_BUSQUEDA_DUPLICADO_M } from './crear/duplicados';
 import type { ErrorFoto } from './foto/crearConFoto';
 import { esFotoReintentable, mensajeSubidaFoto } from './foto/errores';
 import { elegirFoto as seleccionarFoto, liberarFoto, type OrigenFoto } from './foto/seleccionar';
-import { useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
+import { useActualizarTags, useEtiquetasDe, useConfirmarDuplicado, useConfirmarAvistamiento, useCrearReporteMutation, useSubirFoto, useComentar } from './hooks';
 import { reportesApi } from './api';
 import { idSesionActual } from '@/lib/session';
 // ---------------------------------------------------------------------------
@@ -16,7 +18,8 @@ import { idSesionActual } from '@/lib/session';
 
 interface FormState {
   categorias: CategoriaReporte[];
-  tags: string[];
+  //IDs de las etiquetas del catalogo marcadas
+  tags: number[];
   lat: number | null;
   lng: number | null;
   direccion: string | null;
@@ -32,6 +35,15 @@ interface FormErrors {
 
 interface BorradorComentario {
   texto: string;
+  idSesion: number;
+}
+
+//Etiquetas marcadas al enviar, pendientes de guardarse en el reporte ya creado
+interface BorradorEtiquetas {
+  //Categoria a la que pertenecen, para buscarlas en el catalogo; el id no cambia si la renombran
+  incidenteId: number | null;
+  categoria: CategoriaReporte;
+  tagIds: number[];
   idSesion: number;
 }
 
@@ -63,7 +75,7 @@ export interface UseCrearReporteReturn {
   reintentarFoto: () => Promise<void>;
   /** Elige la categoría (reemplaza a la anterior) o, si ya era la elegida, la deselecciona. */
   elegirCategoria: (categoria: CategoriaReporte) => void;
-  toggleTag: (tag: string) => void;
+  toggleTag: (tagId: number) => void;
   setLocation: (lat: number, lng: number, address: string) => void;
   /** Valida y, si hay un reporte parecido cerca, deja `duplicado` listo en vez de enviar. */
   submit: () => Promise<void>;
@@ -77,6 +89,11 @@ export interface UseCrearReporteReturn {
   errorComentario: string | null;
   publicandoComentario: boolean;
   reintentarComentario: () => Promise<void>;
+  //El reporte se creo pero sus etiquetas no se guardaron
+  errorEtiquetas: ErrorEtiquetas | null;
+  enviandoEtiquetas: boolean;
+  //Reintenta guardar las etiquetas en el reporte ya creado, sin crear otro
+  reintentarEtiquetas: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,6 +117,19 @@ const INITIAL_FORM: FormState = {
 /** Gestiona el formulario, su validación y la creación o confirmación de reportes duplicados. */
 export function useCrearReporte(): UseCrearReporteReturn {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+
+  //Catalogo de la categoria elegida, null mientras no carga, para no quitar etiquetas por un catalogo incompleto
+  const { etiquetas: etiquetasDelCatalogo, incidenteId, estado: estadoCatalogo } = useEtiquetasDe(form.categorias[0]);
+  const catalogoCargado = estadoCatalogo === 'listo' ? etiquetasDelCatalogo : null;
+
+  //Si el catalogo se recarga y una etiqueta marcada ya no existe, se quita: su chip ya no se ve y no se podria desmarcar
+  useEffect(() => {
+    if (!catalogoCargado) return;
+    setForm((prev) => {
+      const tags = etiquetasVigentes(prev.tags, catalogoCargado);
+      return tags.length === prev.tags.length ? prev : { ...prev, tags };
+    });
+  }, [catalogoCargado]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [creado, setCreado] = useState<Reporte | null>(null);
   const [creadoViaDuplicado, setCreadoViaDuplicado] = useState(false);
@@ -125,6 +155,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
   const borradorComentario = useRef<BorradorComentario | null>(null);
   const [errorComentario, setErrorComentario] = useState<string | null>(null);
   const reintentandoComentario = useRef(false);
+  const actualizarTags = useActualizarTags();
+  const borradorEtiquetas = useRef<BorradorEtiquetas | null>(null);
+  const [errorEtiquetas, setErrorEtiquetas] = useState<ErrorEtiquetas | null>(null);
+  const reintentandoEtiquetas = useRef(false);
 
   const setComentario = (texto: string): void => {
     setForm((prev) => ({ ...prev, comentario: texto }));
@@ -158,6 +192,52 @@ export function useCrearReporte(): UseCrearReporteReturn {
       await publicarComentario(creado.id);
     } finally {
       reintentandoComentario.current = false;
+    }
+  };
+
+  //Guarda las etiquetas del borrador en el reporte; si cambio la sesion se descartan, igual que el comentario
+  const publicarEtiquetas = async (reporteId: string): Promise<void> => {
+    const borrador = borradorEtiquetas.current;
+    if (!borrador) return;
+
+    if (idSesionActual() !== borrador.idSesion) {
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(null);
+      return;
+    }
+
+    try {
+      const { incidenteId: idCategoria, categoria, tagIds, idSesion } = borrador;
+      const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({
+        reporteId,
+        incidenteId: idCategoria,
+        categoria,
+        tagIds,
+        sesionVigente: () => idSesionActual() === idSesion,
+      });
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(descartadas > 0 ? avisoDeDescartadas(actualizado !== null) : null);
+      if (!actualizado) return;
+      //La respuesta trae los nombres de las etiquetas: asi la pantalla de exito las muestra
+      setCreado((prev) => (prev && prev.id === reporteId ? { ...prev, tags: actualizado.tags } : prev));
+    } catch (err) {
+      if (err instanceof SesionCambio) {
+        borradorEtiquetas.current = null;
+        setErrorEtiquetas(null);
+        return;
+      }
+      console.error('[useCrearReporte] etiquetas error:', err);
+      setErrorEtiquetas(errorDeEtiquetas(err));
+    }
+  };
+
+  const reintentarEtiquetas = async (): Promise<void> => {
+    if (!creado || reintentandoEtiquetas.current) return;
+    reintentandoEtiquetas.current = true;
+    try {
+      await publicarEtiquetas(creado.id);
+    } finally {
+      reintentandoEtiquetas.current = false;
     }
   };
 
@@ -224,7 +304,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     reintentando.current = true;
     try {
       const imageUrl = await subirFoto.mutateAsync({ id: creado.id, uri: form.fotoUri });
-      setCreado({ ...creado, image_url: imageUrl });
+      //Se actualiza sobre el estado actual para no perder lo que cambio mientras, como las etiquetas
+      setCreado((prev) => (prev ? { ...prev, image_url: imageUrl } : prev));
       setErrorFoto(null);
       liberarFotoActual(form.fotoUri);
     } catch (err) {
@@ -233,7 +314,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
       if (err instanceof ApiError && err.status === 409) {
         const actual = await reportesApi.detalle(creado.id).catch(() => null);
         if (actual?.image_url) {
-          setCreado({ ...creado, image_url: actual.image_url });
+          const url = actual.image_url;
+          setCreado((prev) => (prev ? { ...prev, image_url: url } : prev));
           setErrorFoto(null);
           liberarFotoActual(form.fotoUri);
           return;
@@ -245,20 +327,16 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
   };
 
-  /**
-   * Selección única: elegir otra categoría reemplaza a la anterior y tocar la elegida la quita. Se
-   * crea la etiqueta de la nueva ("Inundación", con el color de la categoría) y se van las
-   * etiquetas de la que se deja, para no dejar información adicional huérfana.
-   */
+  //Seleccion unica: otra categoria reemplaza a la anterior y las etiquetas marcadas se vacian
   const elegirCategoria = (categoria: CategoriaReporte): void => {
     setForm((prev) => ({ ...prev, ...cambiarCategoria(prev, categoria) }));
     setErrors((prev) => ({ ...prev, categoria: undefined }));
   };
 
-  const toggleTag = (tag: string): void => {
+  const toggleTag = (tagId: number): void => {
     setForm((prev) => ({
       ...prev,
-      tags: prev.tags.includes(tag) ? prev.tags.filter((t) => t !== tag) : [...prev.tags, tag],
+      tags: alternarEtiqueta(prev.tags, tagId),
     }));
   };
 
@@ -286,6 +364,10 @@ export function useCrearReporte(): UseCrearReporteReturn {
   /** Envía los datos del formulario ya validado y guarda el reporte creado para la pantalla de éxito. */
   const crearNuevo = async (): Promise<Reporte | null> => {
     const categorias = form.categorias;
+    //Se filtra otra vez al enviar por si el catalogo cambio justo antes; si no queda ninguna no se llama al backend
+    const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
+    borradorEtiquetas.current = tagIds.length > 0 ? { incidenteId, categoria: categorias[0], tagIds, idSesion: idSesionActual() } : null;
+    setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {
         titulo: tituloReporte(categorias[0], form.direccion),
@@ -303,6 +385,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
     if (!falloFoto) {
       liberarFotoActual(form.fotoUri);
     }
+    await publicarEtiquetas(reporte.id);
     await publicarComentario(reporte.id);
     return reporte;
   };
@@ -366,6 +449,9 @@ export function useCrearReporte(): UseCrearReporteReturn {
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
       setErrorComentario(null);
+      //Al confirmar un duplicado no se envian etiquetas, queda fuera de esta tarea
+      borradorEtiquetas.current = null;
+      setErrorEtiquetas(null);
 
       // Se registra la relación usuario-reporte.
       try {
@@ -469,5 +555,8 @@ export function useCrearReporte(): UseCrearReporteReturn {
     errorComentario,
     publicandoComentario: comentar.isPending,
     reintentarComentario,
+    errorEtiquetas,
+    enviandoEtiquetas: actualizarTags.isPending,
+    reintentarEtiquetas,
   };
 }
