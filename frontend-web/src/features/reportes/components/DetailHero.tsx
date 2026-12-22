@@ -5,6 +5,7 @@ import PanelNavButton from "@/components/layout/PanelNavButton";
 interface DetailHeroProps {
     /** Color de fondo mientras no hay foto (p. ej. el de la categoría). */
     color: string
+    compactOnShortScreens?: boolean
     /** Icono grande y tenue en el centro, cuando no hay foto. */
     icon: ReactNode
     /** URL de la foto del reporte; sin ella se usan el color y el icono. */
@@ -21,7 +22,7 @@ const heroButtonStyle = "absolute top-4 bg-surface shadow-raised hover:brightnes
 
 // Cabecera de los paneles de detalle del Figma ("Panel · Detalle de incidente", también en Refugio):
 // foto de 200 px con regresar y cerrar encima.
-export default function DetailHero({ color, icon, photo, video = false, onOpen, children }: DetailHeroProps) {
+export default function DetailHero({ color, icon, photo, video = false, compactOnShortScreens, onOpen, children }: DetailHeroProps) {
     const media = photo && (video
         // #t=0.1: sin reproducir, algunos navegadores no pintan el primer fotograma.
         ? <>
@@ -33,7 +34,7 @@ export default function DetailHero({ color, icon, photo, video = false, onOpen, 
         : <img src={photo} alt={onOpen ? "" : "Foto del incidente"} className="absolute inset-0 size-full object-cover" />);
 
     return (
-        <div className="relative h-50 w-full shrink-0 overflow-hidden rounded-[20px]" style={{ backgroundColor: color }}>
+        <div className={`relative h-50 w-full shrink-0 overflow-hidden rounded-[20px] ${compactOnShortScreens ? "[@media(max-height:740px)]:h-28" : ""}`} style={{ backgroundColor: color }}>
             {!media
                 ? <span className="absolute inset-0 flex items-center justify-center text-white/25 [&>svg]:size-28" aria-hidden>{icon}</span>
                 : onOpen

@@ -210,6 +210,26 @@ function NewIncidentForm() {
                     </button>
                 }
 
+                <div className="flex flex-col gap-2">
+                    <span className={sectionTitleStyle}>Etiquetas {tagIds.length > 0 && `(${tagIds.length}/${MAX_TAGS})`}</span>
+                    {selectedCategory?.tags.length
+                        // Desactivadas al publicar y al reintentar la foto: ya se enviaron y cambiarlas no tendría efecto.
+                        ? <fieldset aria-label="Etiquetas del reporte" disabled={publishing || !!photoRetry} className="flex min-w-0 flex-wrap gap-2 disabled:opacity-60">
+                            {selectedCategory.tags.map((tag) =>
+                                <CategoryChip
+                                    key={tag.id}
+                                    label={tag.nombre}
+                                    isSelected={tagIds.includes(tag.id)}
+                                    onPress={() => toggleTag(tag.id)}
+                                />
+                            )}
+                        </fieldset>
+                        : <span className={pendingNoteStyle}>
+                            {selectedCategory ? "Esta categoría no tiene etiquetas." : "Elige una categoría para ver sus etiquetas."}
+                        </span>
+                    }
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                     <label htmlFor="new-incident-address" className={sectionTitleStyle}>Ubicación</label>
                     {/* Controlado: el texto también cambia al mover el marcador (dirección inversa). */}
@@ -236,26 +256,6 @@ function NewIncidentForm() {
                     onSelect={(file) => { void handlePhotoSelect(file) }}
                     onRemove={() => setPhoto(null)}
                 />
-
-                <div className="flex flex-col gap-2">
-                    <span className={sectionTitleStyle}>Etiquetas</span>
-                    {selectedCategory?.tags.length
-                        // Desactivadas al publicar y al reintentar la foto: ya se enviaron y cambiarlas no tendría efecto.
-                        ? <fieldset disabled={publishing || !!photoRetry} className="flex min-w-0 flex-wrap gap-2 disabled:opacity-60">
-                            {selectedCategory.tags.map((tag) =>
-                                <CategoryChip
-                                    key={tag.id}
-                                    label={tag.nombre}
-                                    isSelected={tagIds.includes(tag.id)}
-                                    onPress={() => toggleTag(tag.id)}
-                                />
-                            )}
-                        </fieldset>
-                        : <span className={pendingNoteStyle}>
-                            {selectedCategory ? "Esta categoría no tiene etiquetas." : "Elige una categoría para ver sus etiquetas."}
-                        </span>
-                    }
-                </div>
 
                 <div className="flex flex-col gap-1.5">
                     <label htmlFor="new-incident-description" className={sectionTitleStyle}>Descripción</label>

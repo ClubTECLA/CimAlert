@@ -171,7 +171,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
 
     return (
         // Ancho fijo del Figma (440 px aprox.): con w-fit, un comentario largo ensancharía el panel.
-        <div className="flex h-full min-h-0 w-full flex-col gap-2 font-ui sm:w-[max(25rem,calc(25vw-2rem))]">
+        <div className="flex h-full min-h-0 w-full flex-col gap-2 font-ui overflow-y-auto [@media(min-height:741px)]:overflow-visible sm:w-[max(25rem,calc(25vw-2rem))]">
             <input
                 ref={photoInputRef}
                 type="file"
@@ -182,6 +182,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 onChange={(e) => { void handlePhotoSelected(e) }}
             />
             <DetailHero
+                compactOnShortScreens
                 color={color}
                 icon={icon}
                 photo={photo && fotoUrl(photo.path)}
@@ -362,18 +363,26 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 }
             </div>
 
-            <SegmentedTabs format="row" activeTab={tab} onChange={setTab}>
+            <SegmentedTabs className="shrink-0" format="row" activeTab={tab} onChange={setTab}>
                 <TabItem tabTitle="Resumen" />
                 <TabItem tabTitle="Comentarios" tabBadge={commentCount} />
                 <TabItem tabTitle="Historial" />
             </SegmentedTabs>
 
-            {/* El scroll se extiende sobre el relleno del panel para quedar pegado a su borde derecho. */}
-            <div className="-mr-3 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pb-4 pr-3 pt-2 sm:-mr-4 sm:pr-4">
+            {/* En pantallas bajas se desplaza todo el panel para dejar espacio al resumen. */}
+            <div className="flex min-h-0 flex-none flex-col gap-3.5 pb-4 pt-2 [@media(min-height:741px)]:flex-1 [@media(min-height:741px)]:overflow-y-auto">
                 {error && <span className={noteStyle}>{error}</span>}
                 {!error && !reporte && <span className={noteStyle}>Cargando detalle…</span>}
 
                 {reporte && tab === 0 && <>
+                    <h3 className={sectionTitleStyle}>ETIQUETAS DEL REPORTE</h3>
+                    {reporte.tags.length
+                        ? <div className="flex flex-wrap gap-2">
+                            {reporte.tags.map((tag) => <Badge key={tag.id} tone="info">{`${tag.nombre} · ${tag.count}`}</Badge>)}
+                        </div>
+                        : <span className="text-caption text-ink-muted">Nadie ha agregado etiquetas todavía.</span>
+                    }
+
                     <section className="flex flex-col gap-1 rounded-2xl bg-subtle px-4 py-3.5">
                         <h3 className="text-sm font-semibold text-ink">Confirmaciones de vecinos</h3>
                         <p className="text-caption text-ink-secondary">
@@ -395,14 +404,6 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         }
                         <DetailRow icon={<LuMapPin />} label="Coordenadas" value={`${reporte.latitude.toFixed(5)}, ${reporte.longitude.toFixed(5)}`} />
                     </section>
-
-                    <h3 className={sectionTitleStyle}>ETIQUETAS DE LOS REPORTES</h3>
-                    {reporte.tags.length
-                        ? <div className="flex flex-wrap gap-2">
-                            {reporte.tags.map((tag) => <Badge key={tag.id}>{`${tag.nombre} · ${tag.count}`}</Badge>)}
-                        </div>
-                        : <span className="text-caption text-ink-muted">Nadie ha agregado etiquetas todavía.</span>
-                    }
                 </>}
 
                 {reporte && tab === 1 && (comments.length
