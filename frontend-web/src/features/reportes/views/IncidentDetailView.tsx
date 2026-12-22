@@ -15,7 +15,7 @@ import { useReporteDetalle } from "@/features/reportes/useReporteDetalle";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import type { ApiComentario, ApiEstadoReporte } from "@/types/api-types";
 import { categoryIcon } from "@/features/categorias/categories";
-import { esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
+import { estadoLabel, esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
 import { isOfficialRole, rolLabel } from "@/features/sesion/users";
 import { esEstadoFinal, estadosSiguientes } from "@/features/reportes/estadoTransiciones";
 import { prepararFoto } from "@/features/reportes/prepararFoto";
@@ -27,7 +27,7 @@ const noteStyle = "py-6 text-center text-sm text-ink-muted";
 // Acciones del Figma que aún no tienen endpoint: se muestran deshabilitadas.
 const SOON = "Próximamente";
 const STATE_FORBIDDEN = "Solo los roles oficiales pueden cambiar el estado";
-const stateFinal = (estado: ApiEstadoReporte) => `${estado} es un estado final: ya no se puede cambiar`;
+const stateFinal = (estado: ApiEstadoReporte) => `${estadoLabel(estado)} es un estado final: ya no se puede cambiar`;
 
 interface IncidentDetailViewProps {
     reporteId: string
@@ -331,14 +331,14 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 {confirming
                     ? <div role="group" aria-label="Confirmar cambio de estado" className="flex flex-col gap-2.5 rounded-2xl bg-subtle p-3">
                         <p className="text-caption text-ink-secondary">
-                            ¿Marcar este incidente como <span className="font-semibold text-ink">{confirming}</span>? Es un estado final: después ya no se podrá cambiar.
+                            ¿Marcar este incidente como <span className="font-semibold text-ink">{estadoLabel(confirming)}</span>? Es un estado final: después ya no se podrá cambiar.
                         </p>
                         <div className="flex justify-end gap-2">
                             <Button size="sm" variant="secondary" title="Cancelar" onClick={() => setConfirming(null)} disabled={busy} />
                             <Button
                                 size="sm"
                                 variant={confirming === "Descartado" ? "danger" : "primary"}
-                                title={`Marcar como ${confirming}`}
+                                title={`Marcar como ${estadoLabel(confirming)}`}
                                 onClick={() => { void handleChangeState(confirming) }}
                                 disabled={busy}
                             />
@@ -355,7 +355,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                                 onClick={() => requestState(estado)}
                                 className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink transition hover:bg-brand-subtle disabled:cursor-wait disabled:opacity-60"
                             >
-                                {estado}
+                                {estadoLabel(estado)}
                             </button>
                         )}
                     </div>
@@ -413,10 +413,10 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                 {reporte && tab === 2 && <>
                     <ol className="flex flex-col">
                         {[
-                            { title: "Reporte recibido", detail: formatDateTime(reporte.created_at) },
+                            { title: "Reporte enviado", detail: formatDateTime(reporte.created_at) },
                             {
-                                title: `Estado actual: ${reporte.estado_actual}`,
-                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se recibió",
+                                title: `Estado actual: ${estadoLabel(reporte.estado_actual)}`,
+                                detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se envió",
                             },
                         ].map((step, index, steps) =>
                             <li key={step.title} className="relative flex gap-3 pb-4 last:pb-0">

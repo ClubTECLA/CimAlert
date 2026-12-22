@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ApiEstadoReporte } from "@/types/api-types";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // "Web/Etiqueta" del Figma: píldora con tono y, opcionalmente, un punto del mismo color.
 const tones = {
@@ -38,5 +39,5 @@ const statusTones: Record<ApiEstadoReporte, BadgeTone> = {
 
 /** Estado del reporte con el tono del Figma. */
 export function StatusBadge({ estado }: { estado: ApiEstadoReporte }) {
-    return <Badge tone={statusTones[estado]} dot>{estado}</Badge>;
+    return <Badge tone={statusTones[estado]} dot>{estadoLabel(estado)}</Badge>;
 }

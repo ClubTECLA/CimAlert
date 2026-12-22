@@ -15,6 +15,7 @@ import {
 import { masRecientes } from "@/features/resumen/resumen";
 import { canPublishIncidents } from "@/features/sesion/users";
 import type { ApiEstadoReporte } from "@/types/api-types";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // Filas por tanda de "Cargar N más" (Figma: 7 filas visibles). El backend no pagina: se pagina aquí.
 const PAGE_SIZE = 5;
@@ -80,7 +81,7 @@ export default function IncidentsView() {
                     {TAB_STATUSES[activeTab].map((status) =>
                         <CategoryChip
                             key={status}
-                            label={status}
+                            label={estadoLabel(status)}
                             isSelected={filters.statuses.includes(status)}
                             onPress={() => toggleStatus(status)}
                         />

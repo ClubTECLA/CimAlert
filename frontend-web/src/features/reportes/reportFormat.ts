@@ -140,3 +140,17 @@ export function pinOfficialFirst<T extends { created_at: string }>(items: T[], i
         return officialA ? -order : order;
     });
 }
+
+/**
+ * Nombre visible de cada estado. Son los mismos que en la app móvil (`estadoStyles` en perfilTokens.ts): si cambias uno,
+ * cambia el otro. "Asignado" no es un estado: un reporte está asignado cuando tiene dependencia.
+ */
+const ESTADO_LABELS: Record<ApiEstadoReporte, string> = {
+    Pendiente: "Recibido",
+    Probable: "Probable",
+    Verificado: "Verificado",
+    Resuelto: "Resuelto",
+    Descartado: "Descartado",
+};
+
+export const estadoLabel = (estado: ApiEstadoReporte) => ESTADO_LABELS[estado];
