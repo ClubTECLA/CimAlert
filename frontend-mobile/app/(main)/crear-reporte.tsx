@@ -14,13 +14,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SendIcon } from '@/components/icons/SendIcon';
 import { useMapaTargetStore } from '@/features/mapa/mapaTargetStore';
 import { useEnLinea } from '@/lib/red';
 import { resolverCategoria } from '@/features/categorias/categorias';
-import { useCategorias } from '@/features/reportes/hooks';
+import { useCategorias, useEtiquetasDe } from '@/features/reportes/hooks';
 import { useCrearReporte } from '@/features/reportes/useCrearReporte';
 import { AvisoEmergencia } from '@/features/reportes/crear/AvisoEmergencia';
 import { CategoriaCard } from '@/features/reportes/crear/CategoriaCard';
@@ -33,8 +33,9 @@ import { UbicacionActual } from '@/features/reportes/crear/UbicacionActual';
 import {
   categoriasDelPicker,
   categoriasVisibles,
-  etiquetaPrincipal,
-  etiquetasDe,
+  etiquetasVisibles,
+  MAX_ETIQUETAS,
+  mensajeSinEtiquetas,
 } from '@/features/reportes/crear/categorias';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
@@ -77,11 +78,16 @@ export default function CrearReporte() {
     errorComentario,
     publicandoComentario,
     reintentarComentario,
+    errorEtiquetas,
+    enviandoEtiquetas,
+    reintentarEtiquetas,
   } = useCrearReporte();
   const setTarget = useMapaTargetStore((s) => s.setTarget);
   // Las categorías salen del catálogo del backend (con el orden del Figma primero), no de una lista fija.
   const catalogo = useCategorias();
   const picker = useMemo(() => categoriasDelPicker(catalogo), [catalogo]);
+  const categoriaElegida = form.categorias[0];
+  const { etiquetas: delCatalogo, estado: estadoCatalogo, recargar: recargarCatalogo } = useEtiquetasDe(categoriaElegida);
   const datosDe = (cat: string) => {
     const { etiqueta, color } = resolverCategoria(cat, catalogo);
     return { etiqueta, color };
@@ -124,7 +130,8 @@ export default function CrearReporte() {
 
   // Mientras se envía el reporte o se sube su foto no se puede salir: si no, la foto queda sin resultado
   // a la vista. Al terminar ambas operaciones, la salida vuelve a estar disponible.
-  const ocupado = isSubmitting || subiendoFoto;
+  //Mientras se envian las etiquetas tampoco se sale, si fallan el aviso y el reintento siguen aqui
+  const ocupado = isSubmitting || subiendoFoto || enviandoEtiquetas;
   useEffect(() => {
     if (!ocupado) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -134,6 +141,8 @@ export default function CrearReporte() {
   if (creado) {
     return (
       <>
+        {/*En iOS tampoco se cierra deslizando mientras se envia el reporte, su foto o sus etiquetas*/}
+        <Stack.Screen options={{ gestureEnabled: !ocupado }} />
         <ReporteCreado
           reporte={creado}
           viaDuplicado={creadoViaDuplicado}
@@ -143,6 +152,10 @@ export default function CrearReporte() {
           errorComentario={errorComentario}
           publicandoComentario={publicandoComentario}
           onReintentarComentario={() => void reintentarComentario()}
+          errorEtiquetas={errorEtiquetas}
+          enviandoEtiquetas={enviandoEtiquetas}
+          onReintentarEtiquetas={() => void reintentarEtiquetas()}
+          ocupado={ocupado}
           onVer={() => {
             if (ocupado) return;
             setTarget({ lat: creado.lat, lng: creado.lng, nombre: creado.titulo, reporteId: creado.id });
@@ -164,18 +177,15 @@ export default function CrearReporte() {
   const errorCategoria = !!errors.categoria;
   // Si la elegida viene de "+ Ver mas" y no cabe en la grilla, ocupa el último lugar de la grilla.
   const visibles = categoriasVisibles(form.categorias, picker);
-  // Información adicional: solo hay etiquetas de la categoría elegida (con su color). Contraída, la
-  // etiqueta por defecto más las que el usuario haya activado; con "Ver mas", el resto de las
-  // etiquetas de esa misma categoría.
-  const deLasElegidas = form.categorias.flatMap(etiquetasDe);
-  const contraidas = deLasElegidas.filter(
-    ({ id, categoria }) => form.tags.includes(id) || id === etiquetaPrincipal(categoria),
-  );
-  const hayMasEtiquetas = contraidas.length < deLasElegidas.length;
-  const etiquetas = todasEtiquetas && hayMasEtiquetas ? deLasElegidas : contraidas;
+  //Informacion adicional: contraida muestra las primeras y las marcadas; con Ver mas, todas
+  const contraidas = etiquetasVisibles(delCatalogo, form.tags, false);
+  const hayMasEtiquetas = contraidas.length < delCatalogo.length;
+  const etiquetas = todasEtiquetas && hayMasEtiquetas ? delCatalogo : contraidas;
 
   return (
     <View style={styles.root}>
+      {/*En iOS tampoco se cierra deslizando mientras se envia el reporte*/}
+      <Stack.Screen options={{ gestureEnabled: !ocupado }} />
       <Pressable style={styles.backdrop} onPress={cerrar} accessibilityLabel="Cerrar" />
 
       {/* ── Lista expandida de categorías ("+ Ver mas") ─────────────────── */}
@@ -302,19 +312,28 @@ export default function CrearReporte() {
                 )}
               </View>
               {etiquetas.length === 0 ? (
-                <Text style={styles.etiquetasVacio}>Elige qué está pasando para ver etiquetas sugeridas.</Text>
+                <Pressable
+                  onPress={recargarCatalogo}
+                  disabled={!categoriaElegida || estadoCatalogo !== 'error'}
+                  accessibilityRole={categoriaElegida && estadoCatalogo === 'error' ? 'button' : 'text'}
+                >
+                  <Text style={styles.etiquetasVacio}>{mensajeSinEtiquetas(!!categoriaElegida, estadoCatalogo)}</Text>
+                </Pressable>
               ) : (
                 <View style={styles.chips}>
-                  {etiquetas.map(({ id, categoria }) => (
+                  {etiquetas.map((tag) => (
                     <EtiquetaChip
-                      key={id}
-                      etiqueta={id}
-                      categoria={categoria}
-                      activa={form.tags.includes(id)}
-                      onPress={() => toggleTag(id)}
+                      key={tag.id}
+                      etiqueta={tag.nombre}
+                      categoria={categoriaElegida}
+                      activa={form.tags.includes(tag.id)}
+                      onPress={() => toggleTag(tag.id)}
                     />
                   ))}
                 </View>
+              )}
+              {form.tags.length >= MAX_ETIQUETAS && (
+                <Text style={styles.etiquetasVacio}>Puedes marcar hasta {MAX_ETIQUETAS} etiquetas.</Text>
               )}
               {/* Comentarios */}
               <Text style={[styles.label, styles.seccionComentario]}>Comentario (opcional)</Text>

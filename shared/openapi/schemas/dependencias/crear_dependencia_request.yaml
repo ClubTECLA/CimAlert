@@ -1,0 +1,10 @@
+description: Datos para crear una nueva dependencia.
+type: object
+required: [nombre]
+properties:
+  nombre:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Nombre de la dependencia.
+    example: Protección Civil

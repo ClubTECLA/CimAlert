@@ -26,6 +26,8 @@ tags:
     description: Consulta de centros y registro de nuevos centros con su ubicación.
   - name: Tipos de centro
     description: Consulta y registro de categorías del catálogo de tipos de centro.
+  - name: Dependencias
+    description: Catálogo de dependencias a las que puede asignarse un reporte.
   - name: Áreas
     description: Búsqueda de reportes y centros dentro de un polígono dibujado en el mapa.
   - name: Riesgo
@@ -43,6 +45,8 @@ paths:
     $ref: './paths/reportes.yaml#/listarMisReportes'
   /reportes/{reporteId}:
     $ref: './paths/reportes.yaml#/reportePorId'
+  /reportes/{reporteId}/dependencia:
+    $ref: './paths/reportes.yaml#/dependenciaReporte'
   /reportes/{reporteId}/avistamientos:
     $ref: './paths/reportes.yaml#/avistamientosReporte'
   /reportes/{reporteId}/comentarios:
@@ -103,6 +107,12 @@ paths:
     $ref: './paths/centros.yaml#/coleccionCentros'
   /centro/{centroId}:
     $ref: './paths/centros.yaml#/centrosPorId'
+  /dependencias:
+    $ref: './paths/dependencias.yaml#/coleccionDependencias'
+  /dependencias/{dependenciaId}:
+    $ref: './paths/dependencias.yaml#/dependenciaPorId'
+  /usuarios/{userId}/dependencia:
+    $ref: './paths/dependencias.yaml#/usuarioDependencia'
   /areas/buscar:
     $ref: './paths/areas.yaml#/buscarArea'
   /riesgo/mapa-calor:
@@ -258,6 +268,16 @@ components:
       $ref: './schemas/incidentes/crear_incidente_request.yaml'
     ActualizarIncidenteRequest:
       $ref: './schemas/incidentes/actualizar_incidente_request.yaml'
+    AsignarDependenciaReporteRequest:
+      $ref: './schemas/reportes/asignar_dependencia_reporte_request.yaml'
+    Dependencia:
+      $ref: './schemas/dependencias/dependencia.yaml'
+    CrearDependenciaRequest:
+      $ref: './schemas/dependencias/crear_dependencia_request.yaml'
+    ActualizarDependenciaRequest:
+      $ref: './schemas/dependencias/actualizar_dependencia_request.yaml'
+    AsignarDependenciaUsuarioRequest:
+      $ref: './schemas/dependencias/asignar_dependencia_usuario_request.yaml'
     UsuarioResumen:
       $ref: './schemas/users/usuario_resumen.yaml'
     UsuarioRol:

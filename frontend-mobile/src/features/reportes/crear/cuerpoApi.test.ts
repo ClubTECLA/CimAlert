@@ -19,7 +19,7 @@ const CATALOGO = [incidente(1, 'luz'), incidente(6, 'inundacion'), incidente(9, 
 const req = (cambios: Partial<CrearReporteRequest> = {}): CrearReporteRequest => ({
   titulo: 'Inundación en Av. Revolución',
   categorias: ['inundacion'],
-  tags: ['agua alta'],
+  tags: [601],
   lat: 32.5149,
   lng: -117.0382,
   ...cambios,

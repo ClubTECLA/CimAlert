@@ -11,7 +11,7 @@ export interface ZonaPeligro {
 
 export interface ReportesApi {
   /** Catálogo de incidentes (`GET /incidentes`): fuente de categorías, etiquetas y colores. */
-  incidentes(): Promise<IncidenteApi[]>;
+  incidentes(opciones?: { incluirInactivos?: boolean }): Promise<IncidenteApi[]>;
   /** Reportes activos de Tijuana. `desde` (ISO) filtra en servidor por fecha de creación; `centro` y `radioM`
    * acotan la zona (sin ellos, toda Tijuana). El mock ignora las tres. */
   listar(opciones?: { desde?: string; centro?: { lat: number; lng: number }; radioM?: number }): Promise<Reporte[]>;
@@ -25,6 +25,8 @@ export interface ReportesApi {
   /** Sube la foto (JPEG ya reducido) a un reporte y devuelve su URL pública. Solo el creador del
    * reporte puede subirla, una por usuario: por eso va aparte de `crear` y no existe en `confirmarAvistamiento`. */
   subirFoto(reporteId: string, uri: string): Promise<string>;
+  //Reemplaza las etiquetas que confirma el usuario en el reporte (PUT /reportes/{id}/tags) y devuelve el reporte con sus etiquetas
+  actualizarTags(id: string, tagIds: number[]): Promise<Reporte>;
   apoyar(id: string): Promise<void>;
   /** Registra al usuario autenticado como participante del reporte existente.
    * Se utiliza antes de subir una foto al confirmar que es un duplicado.*/

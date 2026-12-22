@@ -18,7 +18,8 @@ interface EtiquetaChipProps {
  * categoría. Activa, toma un tinte de ese mismo color.
  */
 export function EtiquetaChip({ etiqueta, categoria, activa, onPress }: EtiquetaChipProps) {
-  const color = markerSpecs[categoria].color;
+  //Una categoria nueva del backend no esta en markerSpecs entonces se usa el color principal
+  const color = markerSpecs[categoria]?.color ?? colors.primary;
   return (
     <Pressable
       onPress={onPress}
