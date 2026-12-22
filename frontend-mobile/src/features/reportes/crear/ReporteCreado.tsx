@@ -3,6 +3,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+import { estadoDeStatus } from '@/theme/perfilTokens';
+import { StatusBadge } from '@/components/StatusBadge';
 import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { FileTextIcon } from '@/components/icons/FileTextIcon';
 import { MapIcon } from '@/components/icons/MapIcon';
@@ -12,6 +14,7 @@ import { useCategorias } from '../hooks';
 import { etiquetaLabel } from './categorias';
 import { codigoReporte } from './codigo';
 import type { ErrorFoto } from '../foto/crearConFoto';
+import type { ErrorEtiquetas } from './errorEtiquetas';
 
 interface ReporteCreadoProps {
   reporte: Reporte;
@@ -24,9 +27,15 @@ interface ReporteCreadoProps {
   onReintentarFoto?: () => void;
   onVer: () => void;
   onVolver: () => void;
+  //No se puede salir mientras se envia el reporte, su foto o sus etiquetas: los botones se ven desactivados
+  ocupado?: boolean;
   errorComentario?: string | null;
   publicandoComentario?: boolean;
   onReintentarComentario?: () => void;
+  //El reporte se creo pero sus etiquetas no se guardaron
+  errorEtiquetas?: ErrorEtiquetas | null;
+  enviandoEtiquetas?: boolean;
+  onReintentarEtiquetas?: () => void;
 }
 
 /** Une los nombres de las categorías en minúsculas, separados por comas y una «y» final. */
@@ -51,9 +60,13 @@ export function ReporteCreado({
   onReintentarFoto,
   onVer,
   onVolver,
+  ocupado = false,
   errorComentario = null,
   publicandoComentario = false,
   onReintentarComentario,
+  errorEtiquetas = null,
+  enviandoEtiquetas = false,
+  onReintentarEtiquetas,
 }: ReporteCreadoProps) {
   const insets = useSafeAreaInsets();
   const categoriaPrincipal = reporte.categorias[0];
@@ -95,13 +108,12 @@ export function ReporteCreado({
                 <CategoriaBadge categoria={categoriaPrincipal} color={colorPrincipal} size={32} />
                 <View style={styles.titulos}>
                   <Text style={styles.codigo}>{codigoReporte(reporte.id)}</Text>
-                  <Text style={styles.recibido}>Recibido hoy {hora(recibido)} · pendiente de revisión</Text>
+                  <Text style={styles.recibido}>
+                    Recibido hoy {hora(recibido)}{reporte.status === 'pendiente' ? ' · pendiente de revisión' : ''}
+                  </Text>
                 </View>
               </View>
-              <View style={styles.probable}>
-                <View style={styles.punto} />
-                <Text style={styles.probableTexto}>Probable</Text>
-              </View>
+              <StatusBadge estado={estadoDeStatus[reporte.status]} />
               {reporte.tags.length > 0 && (
                 <View style={styles.etiquetas}>
                   {reporte.tags.map((tag) => (
@@ -136,6 +148,27 @@ export function ReporteCreado({
             </View>
           )}
 
+          {errorEtiquetas && (
+            <View style={styles.avisoFoto} accessibilityLiveRegion="polite">
+              <Text style={styles.avisoFotoTexto}>{errorEtiquetas.mensaje}</Text>
+              {errorEtiquetas.reintentable && onReintentarEtiquetas && (
+                <Pressable
+                  onPress={onReintentarEtiquetas}
+                  disabled={enviandoEtiquetas}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: enviandoEtiquetas, busy: enviandoEtiquetas }}
+                >
+                  {enviandoEtiquetas ? (
+                    <ActivityIndicator color={colors.etiquetaAdvertenciaText} />
+                  ) : (
+                    <Text style={styles.avisoFotoAccion}>Reintentar etiquetas</Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
+
           {!!errorComentario && (
             <View style={styles.avisoFoto} accessibilityLiveRegion="polite">
               <Text style={styles.avisoFotoTexto}>{errorComentario}</Text>
@@ -154,11 +187,23 @@ export function ReporteCreado({
             </View>
           )}
 
-          <Pressable onPress={onVer} accessibilityRole="button" style={[styles.boton, styles.botonRojo]}>
+          <Pressable
+            onPress={onVer}
+            disabled={ocupado}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: ocupado, busy: ocupado }}
+            style={[styles.boton, styles.botonRojo, ocupado && styles.botonOcupado]}
+          >
             <FileTextIcon size={22} color={colors.white} />
             <Text style={styles.botonTexto}>Ver reporte</Text>
           </Pressable>
-          <Pressable onPress={onVolver} accessibilityRole="button" style={[styles.boton, styles.botonAzul]}>
+          <Pressable
+            onPress={onVolver}
+            disabled={ocupado}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: ocupado, busy: ocupado }}
+            style={[styles.boton, styles.botonAzul, ocupado && styles.botonOcupado]}
+          >
             <MapIcon size={22} color={colors.white} />
             <Text style={styles.botonTexto}>Volver al mapa</Text>
           </Pressable>
@@ -253,27 +298,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textMuted,
   },
-  probable: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.etiquetaAdvertenciaBg,
-  },
-  punto: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.etiquetaAdvertenciaText,
-  },
-  probableTexto: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: 11,
-    color: colors.etiquetaAdvertenciaText,
-  },
   etiquetas: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -331,6 +355,9 @@ const styles = StyleSheet.create({
   botonAzul: {
     backgroundColor: colors.brand,
     shadowColor: colors.brand,
+  },
+  botonOcupado: {
+    opacity: 0.5,
   },
   botonTexto: {
     fontFamily: fontFamily.bold,

@@ -19,12 +19,15 @@ const LimiteExportar = 50_000
 // FiltroExportar es qué reportes se exportan. Una lista vacía o una fecha nil
 // significan "sin filtro".
 type FiltroExportar struct {
-	IncidenteIDs      []int
-	Estados           []sqlc.Estado
-	Desde             *time.Time
-	Hasta             *time.Time
-	SoloOficiales     bool
-	IncluirHistoricos bool
+	IncidenteIDs []int
+	// ExcluirIncidenteIDs deja fuera esos tipos y no toca los demás, incluidos
+	// los que quien pide todavía no conoce.
+	ExcluirIncidenteIDs []int
+	Estados             []sqlc.Estado
+	Desde               *time.Time
+	Hasta               *time.Time
+	SoloOficiales       bool
+	IncluirHistoricos   bool
 }
 
 // columnasExportadas son las del archivo. Nada que identifique a un usuario

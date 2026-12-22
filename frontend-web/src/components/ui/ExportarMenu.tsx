@@ -3,6 +3,7 @@ import { LuDownload } from "react-icons/lu";
 import Button from "@/components/ui/Button";
 import { OptionsMenu, OptionsTile } from "@/components/ui/OptionsMenu";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
+import { pedirEnLaMismaSesion } from "@/lib/descarga";
 import type { ApiFormatoExportacion } from "@/types/api-types";
 
 /** Archivo que devuelve la API, con el nombre que puso el backend. */
@@ -56,8 +57,8 @@ export default function ExportarMenu({ exportar, tooltip, disabled = false, avis
         setOpen(false);
         setExportando(true);
         try {
-            const archivo = await exportar(formato);
-            guardarArchivo(archivo.contenido, archivo.nombre);
+            const archivo = await pedirEnLaMismaSesion(() => exportar(formato));
+            if (archivo) guardarArchivo(archivo.contenido, archivo.nombre);
         } catch (error) {
             showMessage(error instanceof Error ? error.message : "No se pudo exportar.", {
                 color: "red",

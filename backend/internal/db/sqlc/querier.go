@@ -15,6 +15,7 @@ type Querier interface {
 	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
 	AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error
+	AsignarDependenciaUsuario(ctx context.Context, arg AsignarDependenciaUsuarioParams) (User, error)
 	// Serializa las importaciones del mismo archivo hasta el fin de la
 	// transacción: sha256 no es único (un renglón por reporte), así que sin esto
 	// dos importaciones simultáneas del mismo archivo pasarían las dos.
@@ -25,13 +26,21 @@ type Querier interface {
 	// Cierra el token de reset; 0 filas si ya se usó, se canceló o expiró.
 	ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, error)
 	CountActiveUsersByRol(ctx context.Context, rolID int) (int, error)
+	// Cuenta los usuarios activos de una dependencia cuyo rol puede gestionar
+	// reportes (cualquier rol que no sea ciudadano). Un suspendido no cuenta: no
+	// puede entrar a gestionarlos. Se usa para no dejar una dependencia sin
+	// gerentes; hay que llamar antes a LockDependencias, para que dos bajas a la
+	// vez no cuenten lo mismo.
+	CountGerentesByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	CountPINsLastHourByUserID(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Cuántos de los tag_ids pedidos son del catálogo del incidente: si no son
 	// todos, alguno es de otro incidente o no existe.
 	CountTagsByIncidenteId(ctx context.Context, arg CountTagsByIncidenteIdParams) (int, error)
+	CountUsuariosByDependenciaId(ctx context.Context, dependenciaID *uuid.UUID) (int, error)
 	CreateCentro(ctx context.Context, arg CreateCentroParams) (CreateCentroRow, error)
 	CreateComentario(ctx context.Context, arg CreateComentarioParams) (CreateComentarioRow, error)
 	CreateDatasetHistorico(ctx context.Context, arg CreateDatasetHistoricoParams) error
+	CreateDependencia(ctx context.Context, nombre string) (Dependencia, error)
 	CreateGoogleAuthProvider(ctx context.Context, arg CreateGoogleAuthProviderParams) error
 	CreateHistorialEvento(ctx context.Context, arg CreateHistorialEventoParams) error
 	CreateIncidente(ctx context.Context, arg CreateIncidenteParams) (Incidente, error)
@@ -66,6 +75,7 @@ type Querier interface {
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
 	// CASCADE). 0 filas = no existe.
 	DeleteDatasetHistorico(ctx context.Context, sha256 string) (int64, error)
+	DeleteDependencia(ctx context.Context, id uuid.UUID) (int64, error)
 	// Quita de todos los reportes las confirmaciones de los tags que se van a
 	// borrar del catálogo. Va antes de DeleteTags: así el trigger
 	// trg_update_tag_counts todavía encuentra el peso del tag y descuenta bien el
@@ -95,6 +105,12 @@ type Querier interface {
 	// Ahora sí hace falta: ya no se borran los reportes, así que esta fila
 	// no se va por cascade.
 	DeleteUsersReportsByUserID(ctx context.Context, userID uuid.UUID) error
+	DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error)
+	// Cuando el último usuario que puede gestionar una dependencia deja de serlo
+	// (p. ej. su rol pasa a ciudadano), los reportes abiertos de esa dependencia se
+	// quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+	// gestione. Los cerrados la conservan: es quién los atendió.
+	DesasignarReportesAbiertosPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
@@ -107,10 +123,14 @@ type Querier interface {
 	GetCentroById(ctx context.Context, id uuid.UUID) (GetCentroByIdRow, error)
 	GetCorteMantenimiento(ctx context.Context, nombre string) (time.Time, error)
 	GetDefaultRole(ctx context.Context) (Role, error)
+	GetDependenciaActivaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	GetDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	GetDependenciaIdByReporteId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	GetDependenciaIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	GetDependenciaPorId(ctx context.Context, id uuid.UUID) (Dependencia, error)
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
-	GetHistoricoReporteForUpdate(ctx context.Context, id uuid.UUID) (bool, error)
 	GetIncidenteById(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
@@ -119,16 +139,28 @@ type Querier interface {
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (GetPuntoOrigenByReporteIdRow, error)
 	// La etiqueta del incidente se trae para armar el título (reporte.Titulo).
 	GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteByIdRow, error)
+	GetReporteForUpdate(ctx context.Context, id uuid.UUID) (Reporte, error)
 	GetRolByID(ctx context.Context, id int) (Role, error)
 	GetRolByIDForUpdate(ctx context.Context, id int) (Role, error)
 	GetRolByNombre(ctx context.Context, nombre string) (Role, error)
+	GetRolNombreDeUsuario(ctx context.Context, id uuid.UUID) (string, error)
 	// Encuentra la sesión por su token actual o por el anterior (ya rotado).
 	GetSesionPorTokenHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetTipoCentroById(ctx context.Context, id int) (TiposCentro, error)
 	GetUserByEmail(ctx context.Context, email *string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	// Bloquea la fila del usuario durante la transacción para evitar carreras
+	// entre dos peticiones que modifiquen la misma dependencia de usuario al mismo
+	// tiempo. NO KEY no frena la clave foránea de un reporte que ese usuario está
+	// creando: ese reporte ya bloqueó la dependencia y se esperarían entre sí.
+	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	// El usuario de la sesión, para validarlo y firmar el token de acceso nuevo.
 	GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUserConRolPorIDRow, error)
+	// Como GetUserRolForUpdate, para cambiar el rol: no frena la clave foránea de
+	// un reporte que ese usuario está creando (ver GetUserByIDForUpdate). Para
+	// borrar la cuenta sí hace falta el FOR UPDATE, que impide que se le agreguen
+	// filas mientras se borra.
+	GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
@@ -167,6 +199,7 @@ type Querier interface {
 	ListConteoCategorias(ctx context.Context, arg ListConteoCategoriasParams) ([]ListConteoCategoriasRow, error)
 	// Un renglón por archivo importado, con cuántos de sus reportes siguen ahí.
 	ListDatasetsHistoricos(ctx context.Context) ([]ListDatasetsHistoricosRow, error)
+	ListDependencias(ctx context.Context, incluirInactivas bool) ([]Dependencia, error)
 	// Lo que se exporta: los reportes históricos con las columnas del formato de
 	// importación (sin personas afectadas ni fallecidos: los reportes de la app no
 	// los tienen) más el origen y el sha256 del archivo si es importado. Mismo
@@ -227,6 +260,15 @@ type Querier interface {
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.
 	LockCambioRol(ctx context.Context) error
+	// Bloquea la fila de la dependencia durante la transacción para que el
+	// administrador no pueda desactivarla entre el chequeo y la asignación.
+	LockDependenciaById(ctx context.Context, id uuid.UUID) (Dependencia, error)
+	// Bloquea las dependencias hasta el final de la transacción, para que sus
+	// usuarios y su estado activo no cambien entre el chequeo y la escritura. En
+	// orden de id, para que dos transacciones con las mismas filas no se esperen
+	// entre sí. Si también se bloquea un usuario, va antes que la dependencia; si
+	// también se bloquea un reporte de la dependencia, va después.
+	LockDependencias(ctx context.Context, ids []uuid.UUID) error
 	// Bloquea (compartido) los tags que el usuario confirmó en reportes, en orden
 	// de id, antes de quitar sus confirmaciones. Es el mismo protocolo que la
 	// confirmación de tags (LockTagsIncidenteCompartido) frente a la edición del
@@ -276,6 +318,11 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
+	// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
+	// ni en el histórico.
+	TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error)
+	UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error)
+	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)

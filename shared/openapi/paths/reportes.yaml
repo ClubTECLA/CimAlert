@@ -180,6 +180,74 @@ reportePorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+dependenciaReporte:
+  patch:
+    operationId: asignarDependenciaReporte
+    summary: Asignar la dependencia de un reporte
+    description: >-
+      Asigna una dependencia específica al reporte (proteccion civil, gobierno,
+      cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de
+      ciudadano. Un gestor solo puede asignar la dependencia de su propia
+      dependencia; si el reporte pertenece a otra dependencia recibe 403.
+      Los administradores están exentos de esta restricción.
+      Enviar dependencia_id nulo desasigna la dependencia actual.
+      Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir
+      un cambio concurrente (409 si no coincide).
+    tags: [Reportes]
+    security:
+    - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AsignarDependenciaReporteRequest'
+    responses:
+      '200':
+        description: Dependencia asignada; devuelve el reporte actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reporte'
+      '400':
+        description: Datos inválidos o dependencia inexistente
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte. Los administradores están exentos.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Reporte o dependencia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: La dependencia actual no coincide con dependencia_id_esperada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 avistamientosReporte:
   patch:
     operationId: agregarAvistamiento
@@ -397,7 +465,8 @@ historicoReporte:
     description: >-
       Quita la marca de histórico: el reporte vuelve a Incidentes y deja de
       contar para el riesgo. Solo pueden hacerlo los roles distintos de
-      ciudadano. Es idempotente y queda en el historial.
+      ciudadano. Es idempotente y queda en el historial. Si el reporte sigue
+      abierto y su dependencia no tiene gerentes activos, responde 409.
     tags: [Reportes]
     security:
     - bearerAuth: []
@@ -430,6 +499,12 @@ historicoReporte:
               $ref: '#/components/schemas/ErrorResponse'
       '400':
         description: ID de reporte inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto
         content:
           application/json:
             schema:
@@ -542,6 +617,9 @@ exportarReportes:
       - $ref: '#/components/parameters/FormatoArchivo'
       - { name: incidente_id, in: query, required: false, style: form, explode: true,
         description: 'Tipos de incidente a incluir. Se repite para pedir varios (`incidente_id=1&incidente_id=4`); sin él entran todos.',
+        schema: { type: array, items: { type: integer } } }
+      - { name: excluir_incidente_id, in: query, required: false, style: form, explode: true,
+        description: 'Tipos de incidente a dejar fuera. Se repite para varios; entran todos los demás, incluidos los creados después.',
         schema: { type: array, items: { type: integer } } }
       - { name: estado, in: query, required: false, style: form, explode: true,
         description: 'Estados a incluir. Se repite para pedir varios (`estado=Pendiente&estado=Verificado`); sin él entran todos.',
@@ -660,5 +738,7 @@ components:
       $ref: '../schemas/error_response.yaml'
     EstadoReporte:
       $ref: '../schemas/reportes/estado_reporte.yaml'
+    AsignarDependenciaReporteRequest:
+      $ref: '../schemas/reportes/asignar_dependencia_reporte_request.yaml'
     ReporteCercano:
       $ref: '../schemas/reportes/reporte_cercano.yaml'

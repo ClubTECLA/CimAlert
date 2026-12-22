@@ -111,6 +111,8 @@ func TestExportarReportes(t *testing.T) {
 			{"sin filtro", "", []string{agosto, julio, junio}},
 			{"con históricos", "&incluir_historicos=true", []string{historico, agosto, julio, junio}},
 			{"dos categorías", fmt.Sprintf("&incidente_id=%d", otra.Id), []string{agosto, julio, junio, deOtra}},
+			{"excluir una categoría", fmt.Sprintf("&incidente_id=%d&excluir_incidente_id=%d", otra.Id, inc.Id), []string{deOtra}},
+			{"excluir otra no quita nada", fmt.Sprintf("&excluir_incidente_id=%d", otra.Id), []string{agosto, julio, junio}},
 			{"estado", "&estado=Resuelto", []string{agosto}},
 			{"dos estados", "&estado=Resuelto&estado=Descartado", []string{agosto}},
 			{"solo oficiales", "&solo_oficiales=true", []string{julio}},

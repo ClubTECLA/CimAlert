@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
 	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	"github.com/google/uuid"
@@ -281,7 +283,7 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			return err
 		}
 
-		objetivo, err := q.GetUserRolForUpdate(ctx, arg.UserID)
+		objetivo, err := q.GetUserRolForNoKeyUpdate(ctx, arg.UserID)
 		if err != nil {
 			return err // pgx.ErrNoRows: el servicio lo traduce a 404
 		}
@@ -297,14 +299,55 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			}
 		}
 
+		if objetivo.RolID == arg.RolID {
+			// Mismo rol: nada que registrar.
+			u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
+			return err
+		}
+
+		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
+		if err != nil {
+			return err
+		}
+
+		// Si el usuario deja de ser gerente y tiene una dependencia, evitar que
+		// sus reportes abiertos se queden sin gerente. Se comprueba antes de
+		// cambiarle el rol, así que él está incluido en el conteo. El bloqueo
+		// cubre también la limpieza de abajo.
+		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
+			if err := q.LockDependencias(ctx, []uuid.UUID{*objetivoCompleto.DependenciaID}); err != nil {
+				return err
+			}
+			if err := dependencia.ValidarQuedanGerentes(ctx, q, objetivoCompleto); err != nil {
+				return err
+			}
+		}
+
 		u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
 		if err != nil {
 			return err
 		}
 
-		if objetivo.RolID == arg.RolID {
-			return nil // mismo rol: nada que registrar
+		// Si el usuario cambia a ciudadano, pierde su dependencia asignada.
+		// Si era el único usuario de esa dependencia, sus reportes abiertos
+		// quedan sin dependencia asignada.
+		if strings.EqualFold(arg.RolNombre, "ciudadano") && objetivoCompleto.DependenciaID != nil {
+			// Desasignar la dependencia del usuario.
+			if _, err = q.DesasignarDependenciaUsuario(ctx, arg.UserID); err != nil {
+				return err
+			}
+			// Si era el único usuario de esa dependencia, desasignar sus reportes abiertos.
+			n, err := q.CountUsuariosByDependenciaId(ctx, objetivoCompleto.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				if err = q.DesasignarReportesAbiertosPorDependencia(ctx, objetivoCompleto.DependenciaID); err != nil {
+					return err
+				}
+			}
 		}
+
 		return historial.Registrar(ctx, q, arg.ActorID, "usuario.cambiar_rol", "usuario", arg.UserID.String(),
 			map[string]any{"de": objetivo.RolID, "a": arg.RolID})
 	})

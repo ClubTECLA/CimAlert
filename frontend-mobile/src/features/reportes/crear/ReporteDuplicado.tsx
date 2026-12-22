@@ -2,6 +2,8 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import type { Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+import { estadoDeStatus } from '@/theme/perfilTokens';
+import { StatusBadge } from '@/components/StatusBadge';
 import { hace } from '@/lib/time';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
@@ -68,9 +70,7 @@ export function ReporteDuplicado({
               </View>
 
               <View style={styles.filaMeta}>
-                <View style={styles.probable}>
-                  <Text style={styles.probableTexto}>Probable</Text>
-                </View>
+                <StatusBadge estado={estadoDeStatus[reporte.status]} />
                 <Text style={styles.metaTexto} numberOfLines={1}>
                   {codigoReporte(reporte.id)} · {reporte.direccion ?? `${reporte.lat.toFixed(4)}, ${reporte.lng.toFixed(4)}`}
                 </Text>
@@ -201,17 +201,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  probable: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: '#fff7ed',
-  },
-  probableTexto: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: 11,
-    color: colors.statusPendiente,
   },
   metaTexto: {
     flex: 1,

@@ -73,6 +73,7 @@ type CambiarRolTxParams struct {
 	UserID     uuid.UUID
 	RolID      int // el rol nuevo
 	RolAdminID int // para la regla del último administrador
+	RolNombre  string // para saber si el nuevo rol es ciudadano
 	ActorID    uuid.UUID
 }
 

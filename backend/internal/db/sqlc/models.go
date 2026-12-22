@@ -147,6 +147,12 @@ type DatasetHistorico struct {
 	Sha256    string    `json:"sha256"`
 }
 
+type Dependencia struct {
+	ID         uuid.UUID `json:"id"`
+	Nombre     string    `json:"nombre"`
+	EstaActiva bool      `json:"esta_activa"`
+}
+
 type Historial struct {
 	ID        int64      `json:"id"`
 	ActorID   *uuid.UUID `json:"actor_id"`
@@ -255,15 +261,16 @@ type RefreshToken struct {
 }
 
 type Reporte struct {
-	ID            uuid.UUID `json:"id"`
-	IncidenteID   int       `json:"incidente_id"`
-	Direccion     *string   `json:"direccion"`
-	Avistamientos int       `json:"avistamientos"`
-	EsHistorico   bool      `json:"es_historico"`
-	EsOficial     bool      `json:"es_oficial"`
-	EstadoActual  Estado    `json:"estado_actual"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	IncidenteID   int        `json:"incidente_id"`
+	Direccion     *string    `json:"direccion"`
+	Avistamientos int        `json:"avistamientos"`
+	EsHistorico   bool       `json:"es_historico"`
+	EsOficial     bool       `json:"es_oficial"`
+	EstadoActual  Estado     `json:"estado_actual"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
 }
 
 type ReporteHistoricoPeso struct {
@@ -322,6 +329,7 @@ type User struct {
 	State               NullUserState `json:"state"`
 	TerminosVersion     *string       `json:"terminos_version"`
 	TerminosAceptadosAt *time.Time    `json:"terminos_aceptados_at"`
+	DependenciaID       *uuid.UUID    `json:"dependencia_id"`
 }
 
 type UsersReport struct {

@@ -1,6 +1,7 @@
 import type { Polygon } from "geojson";
 import { pointInPolygon } from "@/lib/geo";
 import type { ApiEstadoReporte, ApiExportarReportesQuery, ApiReporteResumen } from "@/types/api-types";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // Un solo filtro de incidentes para el mapa y la lista del panel "Incidentes": lo que muestra la lista es lo que hay
 // en el mapa. Se edita entero desde el panel "Capas y filtros", y las pestañas y chips de la lista son atajos sobre él.
@@ -61,7 +62,7 @@ function statusLabels(statuses: ApiEstadoReporte[]): string[] {
     if (!statuses.length) return ["Ningún estado"];
     if (tabOf(statuses) === "activos" && statuses.length === OPEN_STATUSES.length) return [];
     if (statuses.length === ALL_STATUSES.length) return ["Todos los estados"];
-    return statuses;
+    return statuses.map(estadoLabel);
 }
 
 /** Nombres de lo que difiere de DEFAULT_FILTERS ("Resuelto", "2 categorías ocultas", "Oficiales"); vacío si no hay filtro. */
@@ -98,34 +99,19 @@ export function filterReportes(reportes: ApiReporteResumen[], { hiddenCategories
     );
 }
 
-/** Los reportes que traería la exportación con este filtro: los de la lista, pero sin el área dibujada, que la API no aplica. */
-export function reportesExportables(reportes: ApiReporteResumen[], filters: ReportFilters, now = Date.now()) {
-    return filterReportes(reportes, { ...filters, polygon: null }, now);
-}
-
 /**
- * Los ids de categoría que conoce la web: el catálogo y los de los reportes cargados. El catálogo puede ir atrasado
- * (una categoría nueva llega con sus reportes), y una categoría que falte aquí quedaría fuera de la exportación.
- */
-export function categoryIdsOf(known: Iterable<number>, reportes: Pick<ApiReporteResumen, "incidente_id">[]): number[] {
-    return [...new Set([...known, ...reportes.map((reporte) => reporte.incidente_id)])];
-}
-
-/**
- * El filtro como parámetros de GET /reportes/exportar, para descargar lo mismo que se ve en la lista. null si el filtro
- * no deja ver nada (sin estados o con todas las categorías ocultas): en la API una lista vacía es "sin filtro" y
- * exportaría todo. El área dibujada no tiene equivalente en la API y no se aplica.
+ * El filtro como parámetros de GET /reportes/exportar, para descargar lo mismo que se ve en la lista. Las categorías
+ * ocultas se mandan como exclusión, así no se pierde ninguna que la web todavía no conozca. null sin estados: en la
+ * API una lista vacía es "sin filtro" y exportaría todo. El área dibujada no tiene equivalente y no se aplica.
  */
 export function exportQuery(
     { hiddenCategories, statuses, onlyOfficial, period }: ReportFilters,
-    categoryIds: number[],
     now = Date.now(),
 ): Omit<ApiExportarReportesQuery, "formato"> | null {
-    const visible = categoryIds.filter((id) => !hiddenCategories.includes(id));
-    if (!statuses.length || (hiddenCategories.length && !visible.length)) return null;
+    if (!statuses.length) return null;
     return {
         estado: statuses,
-        ...(hiddenCategories.length ? { incidente_id: visible } : {}),
+        ...(hiddenCategories.length ? { excluir_incidente_id: hiddenCategories } : {}),
         ...(onlyOfficial ? { solo_oficiales: true } : {}),
         ...(period !== "ahora" ? { desde: new Date(now - PERIOD_MS[period]).toISOString() } : {}),
     };

@@ -7,7 +7,11 @@ import { reportesApi } from './api';
 import { categoriasORespaldo, type CategoriaUI } from '../categorias/categorias';
 import { detalleApiKey } from './claves';
 import { crearConFoto } from './foto/crearConFoto';
+import { guardarEtiquetas } from './crear/guardarEtiquetas';
 import type { CrearReporteRequest } from '@/types/api';
+import type { TagCatalogo } from './mappers';
+import type { EstadoCatalogo } from './crear/categorias';
+import { estadoDeQuery } from '@/lib/estados';
 
 export const reportesKeys = {
   all: ['reportes'] as const,
@@ -83,6 +87,38 @@ export function useComentar() {
   });
 }
 
+//Envia las etiquetas que confirmo el usuario (sin las que ya no existan) e invalida el detalle para que se vean al abrir el reporte
+export function useActualizarTags() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sesionVigente, ...datos }: {
+      reporteId: string;
+      incidenteId: number | null;
+      categoria: string;
+      tagIds: number[];
+      sesionVigente: () => boolean;
+    }) =>
+      guardarEtiquetas(datos, {
+        sesionVigente,
+        actualizarTags: reportesApi.actualizarTags,
+        //Directo y no con fetchQuery: sin red React Query pausa la consulta y la pantalla quedaria bloqueada esperandola
+        pedirCatalogo: async () => {
+          //Con las inactivas: si desactivaron la categoria sus etiquetas siguen valiendo para el reporte ya creado
+          const catalogo = await reportesApi.incidentes({ incluirInactivos: true });
+          //La cache del formulario solo lleva las activas
+          queryClient.setQueryData(['incidentes'], catalogo.filter((i) => i.esta_activo));
+          return catalogo;
+        },
+      }),
+    onSuccess: async ({ reporte }, { reporteId }) => {
+      if (!reporte) return;
+      await queryClient.invalidateQueries({ queryKey: detalleApiKey(reporteId) });
+      //El detalle que ve la pantalla usa su propia clave: sin esto seguiria mostrando las etiquetas viejas
+      await queryClient.invalidateQueries({ queryKey: detalleKeys.reporte(reporteId) });
+    },
+  });
+}
+
 /** Registra al usuario como participante de un reporte duplicado e invalida las consultas relacionadas. */
 export function useConfirmarDuplicado() {
   const queryClient = useQueryClient();
@@ -120,13 +156,38 @@ export function useReporteDetalle(reporteId: string) {
 // El catálogo casi no cambia (misma key y staleTime que el cruce de `http.ts`: una sola petición).
 const CATALOGO_STALE_MS = 10 * 60_000;
 
-/** Categorías del catálogo del backend (etiqueta y color incluidos). Mientras no carga, o si falla,
- * devuelve el respaldo local para que la hoja de filtros no espere un spinner. */
-export function useCategorias(): CategoriaUI[] {
-  const { data } = useQuery({
+//Consulta del catalogo (GET /incidentes), una sola peticion compartida por todos los hooks
+function useCatalogo() {
+  return useQuery({
     queryKey: ['incidentes'],
     queryFn: () => reportesApi.incidentes(),
     staleTime: CATALOGO_STALE_MS,
   });
+}
+
+/** Categorías del catálogo del backend (etiqueta y color incluidos). Mientras no carga, o si falla,
+ * devuelve el respaldo local para que la hoja de filtros no espere un spinner. */
+export function useCategorias(): CategoriaUI[] {
+  const { data } = useCatalogo();
   return useMemo(() => categoriasORespaldo(data), [data]);
+}
+
+//Etiquetas del catalogo para una categoria, con el estado de la carga para no confundir "cargando" con "sin etiquetas"
+export function useEtiquetasDe(categoria: string | undefined): {
+  etiquetas: TagCatalogo[];
+  //Id de la categoria en el catalogo, null mientras no carga o si no viene
+  incidenteId: number | null;
+  estado: EstadoCatalogo;
+  recargar: () => void;
+} {
+  const catalogo = useCatalogo();
+  const { data, refetch } = catalogo;
+  const incidente = useMemo(() => data?.find((i) => i.nombre === categoria), [data, categoria]);
+  const etiquetas = useMemo(() => incidente?.tags ?? [], [incidente]);
+  //estadoDeQuery cubre el caso sin red: React Query pausa la consulta y sin esto se veria cargando para siempre
+  const estadoQuery = estadoDeQuery(catalogo, () => false);
+  let estado: EstadoCatalogo = estadoQuery === 'vacio' ? 'listo' : estadoQuery;
+  //Al tocar reintentar la consulta sigue en error mientras recarga: se muestra cargando para que se note
+  if (estado === 'error' && catalogo.fetchStatus === 'fetching') estado = 'cargando';
+  return { etiquetas, incidenteId: incidente?.id ?? null, estado, recargar: () => void refetch() };
 }

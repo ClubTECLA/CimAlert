@@ -1,6 +1,6 @@
 -- name: CreateReporte :one
-INSERT INTO reporte (incidente_id, es_oficial, direccion)
-VALUES ($1, $2, sqlc.narg(direccion))
+INSERT INTO reporte (incidente_id, es_oficial, direccion, dependencia_id)
+VALUES ($1, $2, sqlc.narg(direccion), sqlc.narg(dependencia_id))
 RETURNING *;
 
 -- name: CreateLocation :one
@@ -35,8 +35,8 @@ SELECT latitude, longitude
 FROM puntos_origen WHERE reporte_id = $1;
 
 -- name: ListReportesResumen :many
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -67,7 +67,7 @@ RETURNING *;
 -- sqlc no conoce las funciones de PostGIS, así que cada parámetro lleva su
 -- cast explícito; sin él se generaría como interface{}.
 -- ST_DWithin usa el índice GiST de puntos_origen.geom.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial,
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
        p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta,
        r.created_at,
        ST_Distance(p.geom, ST_MakePoint(sqlc.arg(lng)::float8, sqlc.arg(lat)::float8)::geography)::float8 AS distancia_m
@@ -85,8 +85,8 @@ LIMIT sqlc.arg(limite)::int;
 
 -- name: ListReportesByUserId :many
 -- Incluye los históricos: es el historial del usuario, no el mapa.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM users_reports ur
 JOIN reporte r ON r.id = ur.reporte_id
 JOIN puntos_origen p ON p.reporte_id = r.id
@@ -96,9 +96,6 @@ ORDER BY r.created_at DESC
 LIMIT sqlc.arg(limite)::int;
 -- name: GetEstadoReporteForUpdate :one
 SELECT estado_actual FROM reporte WHERE id = $1 FOR UPDATE;
-
--- name: GetHistoricoReporteForUpdate :one
-SELECT es_historico FROM reporte WHERE id = $1 FOR UPDATE;
 
 -- name: UpdateHistoricoReporte :exec
 UPDATE reporte
@@ -185,8 +182,8 @@ RETURNING id, incidente_id;
 -- sqlc no conoce PostGIS: el polígono viaja como texto GeoJSON y se convierte en el servidor.
 -- ST_Covers sobre geography aprovecha el índice GiST de puntos_origen.geom.
 -- Mismas columnas que ListReportesResumen para reutilizar el resumen del mapa.
-SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, p.latitude, p.longitude,
-       r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
+SELECT r.id, r.incidente_id, r.estado_actual, r.avistamientos, r.es_oficial, r.dependencia_id,
+       p.latitude, p.longitude, r.direccion, i.etiqueta AS incidente_etiqueta, r.created_at
 FROM reporte r
 JOIN puntos_origen p ON p.reporte_id = r.id
 JOIN incidentes i ON i.id = r.incidente_id
@@ -206,6 +203,7 @@ JOIN incidentes i ON i.id = r.incidente_id
 WHERE (sqlc.arg(incluir_historicos)::bool OR NOT r.es_historico)
 AND (NOT sqlc.arg(solo_oficiales)::bool OR r.es_oficial)
 AND (sqlc.narg(incidente_ids)::int[] IS NULL OR r.incidente_id = ANY(sqlc.narg(incidente_ids)::int[]))
+AND (sqlc.narg(excluir_incidente_ids)::int[] IS NULL OR r.incidente_id <> ALL(sqlc.narg(excluir_incidente_ids)::int[]))
 -- estados viaja como text[]: pgx no sabe codificar el arreglo del enum estado.
 AND (sqlc.narg(estados)::text[] IS NULL OR r.estado_actual = ANY(sqlc.narg(estados)::text[]::estado[]))
 AND (sqlc.narg(desde)::timestamptz IS NULL OR r.created_at >= sqlc.narg(desde)::timestamptz)
@@ -215,3 +213,55 @@ LIMIT sqlc.arg(limite)::int;
 
 -- name: ExisteReporte :one
 SELECT EXISTS (SELECT 1 FROM reporte WHERE id = $1);
+
+-- name: UpdateDependenciaReporte :one
+UPDATE reporte
+SET dependencia_id = sqlc.narg(dependencia_id),
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: DesasignarReportesAbiertosPorDependencia :exec
+-- Cuando el último usuario que puede gestionar una dependencia deja de serlo
+-- (p. ej. su rol pasa a ciudadano), los reportes abiertos de esa dependencia se
+-- quedan sin dependencia asignada para que no queden "atrapados" sin quien los
+-- gestione. Los cerrados la conservan: es quién los atendió.
+UPDATE reporte
+SET dependencia_id = NULL, updated_at = now()
+WHERE dependencia_id = $1
+AND NOT es_historico
+AND estado_actual NOT IN ('Resuelto', 'Descartado');
+
+-- name: GetDependenciaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1;
+
+-- name: GetReporteForUpdate :one
+SELECT *
+FROM reporte
+WHERE id = $1
+FOR UPDATE;
+
+-- name: GetDependenciaActivaById :one
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1 AND esta_activa;
+
+-- name: LockDependenciaById :one
+-- Bloquea la fila de la dependencia durante la transacción para que el
+-- administrador no pueda desactivarla entre el chequeo y la asignación.
+SELECT id, nombre, esta_activa
+FROM dependencias
+WHERE id = $1
+FOR UPDATE;
+
+-- name: GetDependenciaIdByUserId :one
+SELECT dependencia_id
+FROM users
+WHERE id = $1;
+
+-- name: GetDependenciaIdByReporteId :one
+SELECT dependencia_id
+FROM reporte
+WHERE id = $1;

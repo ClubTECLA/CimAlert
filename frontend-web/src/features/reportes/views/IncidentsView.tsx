@@ -11,12 +11,13 @@ import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
-    categoryIdsOf, exportQuery, filterReportes, reportesExportables, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
+    exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
 import { masRecientes } from "@/features/resumen/resumen";
 import { exportarReportes } from "@/features/reportes/reportes.services";
 import { canPublishIncidents, isOfficialRole } from "@/features/sesion/users";
 import type { ApiEstadoReporte, ApiFormatoExportacion } from "@/types/api-types";
+import { estadoLabel } from "@/features/reportes/reportFormat";
 
 // Filas por tanda de "Cargar N más" (Figma: 7 filas visibles). El backend no pagina: se pagina aquí.
 const PAGE_SIZE = 5;
@@ -58,16 +59,16 @@ export default function IncidentsView() {
         <Button variant="report" size="lg" icon={<LuPlus />} title="Nuevo" onClick={() => openPanel("Nuevo Incidente")} />;
 
     // Exporta lo que se ve en la lista. El filtro se traduce al pulsar, para que el periodo cuente desde ese momento.
-    const queryExportar = () => exportQuery(filters, categoryIdsOf(categories.keys(), all));
+    const queryExportar = () => exportQuery(filters);
     const exportar = async (formato: ApiFormatoExportacion) => {
         const query = queryExportar();
         // El botón ya está deshabilitado en este caso; sin esto, una petición sin filtro exportaría todo.
         if (!query) throw new Error("No hay incidentes con estos filtros.");
         return exportarReportes(formato, query);
     };
-    // Sin resultados no hay nada que descargar. El área dibujada no cuenta: la exportación la ignora, y con ella una
-    // lista vacía no debe bloquear el botón.
-    const sinResultados = !!reportes && reportesExportables(all, filters).length === 0;
+    // Sin resultados no hay nada que descargar. Con un área dibujada no se puede saber: la lista puede traer solo lo de
+    // dentro y la exportación ignora el área, así que el botón queda activo.
+    const sinResultados = !!reportes && !filters.polygon && filterReportes(all, filters).length === 0;
     const exportButton = isOfficialRole(user?.rol_name) &&
         <ExportarMenu
             exportar={exportar}
@@ -101,7 +102,7 @@ export default function IncidentsView() {
                     {TAB_STATUSES[activeTab].map((status) =>
                         <CategoryChip
                             key={status}
-                            label={status}
+                            label={estadoLabel(status)}
                             isSelected={filters.statuses.includes(status)}
                             onPress={() => toggleStatus(status)}
                         />

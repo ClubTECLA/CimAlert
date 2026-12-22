@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import { describe, expect, it } from "vitest";
-import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, categoryIdsOf, exportQuery, reportesExportables, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
+import { activeFilterLabels, ALL_STATUSES, DEFAULT_FILTERS, exportQuery, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus } from "./reportFilters";
 import type { ApiEstadoReporte, ApiReporteResumen } from "@/types/api-types";
 
 const reporte = (id: string, estado_actual: ApiEstadoReporte, es_oficial = false, latitude = 32.55, longitude = -117.05) =>
@@ -63,11 +63,11 @@ describe("activeFilterLabels", () => {
             .toEqual(["Resuelto", "2 categorías ocultas", "Oficiales", "Últimas 24 horas"]);
         expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ALL_STATUSES })).toEqual(["Todos los estados"]);
         expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente"], hiddenCategories: [3] }))
-            .toEqual(["Pendiente", "1 categoría oculta"]);
+            .toEqual(["Recibido", "1 categoría oculta"]);
     });
 
     it("con algún cerrado y solo algunos estados los nombra, en vez de decir que son todos", () => {
-        expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente", "Resuelto"] })).toEqual(["Pendiente", "Resuelto"]);
+        expect(activeFilterLabels({ ...DEFAULT_FILTERS, statuses: ["Pendiente", "Resuelto"] })).toEqual(["Recibido", "Resuelto"]);
     });
 
     it("avisa si no hay ningún estado marcado, y no si están los de entrada en otro orden", () => {
@@ -163,49 +163,19 @@ describe("filtro por área", () => {
 describe("exportQuery", () => {
     const now = Date.parse("2026-12-20T12:00:00Z");
 
-    it("de entrada pide los abiertos de todas las categorías", () => {
-        expect(exportQuery(DEFAULT_FILTERS, [1, 2, 3], now)).toEqual({ estado: OPEN_STATUSES });
+    it("de entrada pide los abiertos, sin excluir categorías", () => {
+        expect(exportQuery(DEFAULT_FILTERS, now)).toEqual({ estado: OPEN_STATUSES });
     });
 
-    it("traduce categorías ocultas, solo oficiales y periodo", () => {
+    it("manda las categorías ocultas como exclusión, además de solo oficiales y periodo", () => {
         const filters = { ...DEFAULT_FILTERS, hiddenCategories: [2], statuses: OFFICIAL_STATUSES, onlyOfficial: true };
-        expect(exportQuery({ ...filters, period: "24h" }, [1, 2, 3], now)).toEqual({
-            estado: OFFICIAL_STATUSES, incidente_id: [1, 3], solo_oficiales: true, desde: "2026-12-19T12:00:00.000Z",
+        expect(exportQuery({ ...filters, period: "24h" }, now)).toEqual({
+            estado: OFFICIAL_STATUSES, excluir_incidente_id: [2], solo_oficiales: true, desde: "2026-12-19T12:00:00.000Z",
         });
-        expect(exportQuery({ ...filters, period: "7d" }, [1, 2, 3], now)?.desde).toBe("2026-12-13T12:00:00.000Z");
+        expect(exportQuery({ ...filters, period: "7d" }, now)?.desde).toBe("2026-12-13T12:00:00.000Z");
     });
 
-    it("si el filtro no deja ver nada es null, y no una lista vacía que exportaría todo", () => {
-        expect(exportQuery({ ...DEFAULT_FILTERS, statuses: [] }, [1, 2], now)).toBeNull();
-        expect(exportQuery({ ...DEFAULT_FILTERS, hiddenCategories: [1, 2] }, [1, 2], now)).toBeNull();
-        expect(exportQuery({ ...DEFAULT_FILTERS, hiddenCategories: [1] }, [], now)).toBeNull();
-    });
-});
-
-describe("categoryIdsOf", () => {
-    it("suma las categorías de los reportes a las del catálogo, sin repetir", () => {
-        expect(categoryIdsOf([1, 2].values(), [{ incidente_id: 2 }, { incidente_id: 9 }, { incidente_id: 9 }])).toEqual([1, 2, 9]);
-    });
-
-    it("una categoría nueva que aún no está en el catálogo no queda fuera de la exportación", () => {
-        const ids = categoryIdsOf([1, 2], [{ incidente_id: 9 }]);
-        expect(exportQuery({ ...DEFAULT_FILTERS, hiddenCategories: [1] }, ids)?.incidente_id).toEqual([2, 9]);
-    });
-});
-
-describe("reportesExportables", () => {
-    const area: Polygon = { type: "Polygon", coordinates: [[[-117.1, 32.4], [-117.0, 32.4], [-117.0, 32.5], [-117.1, 32.5], [-117.1, 32.4]]] };
-    const fuera = reporte("fuera", "Pendiente", false, 33, -117.05);
-
-    it("ignora el área dibujada: una lista vacía por el área no deja la exportación sin resultados", () => {
-        const filtros = { ...DEFAULT_FILTERS, polygon: area };
-        expect(filterReportes([fuera], filtros)).toHaveLength(0);
-        expect(ids(reportesExportables([fuera], filtros))).toEqual(["fuera"]);
-    });
-
-    it("sí respeta estados, oficiales y categorías, que la API aplica igual", () => {
-        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, statuses: ["Resuelto"] })).toHaveLength(0);
-        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, onlyOfficial: true })).toHaveLength(0);
-        expect(reportesExportables([fuera], { ...DEFAULT_FILTERS, hiddenCategories: [fuera.incidente_id] })).toHaveLength(0);
+    it("sin estados es null, y no una lista vacía que exportaría todo", () => {
+        expect(exportQuery({ ...DEFAULT_FILTERS, statuses: [] }, now)).toBeNull();
     });
 });

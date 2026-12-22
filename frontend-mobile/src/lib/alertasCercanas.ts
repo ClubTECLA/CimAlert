@@ -7,6 +7,7 @@ import { reportesApi } from '@/features/reportes/api';
 import { asegurarCanalAlertas, CANAL_ALERTAS } from '@/lib/notificaciones';
 import { registrarAlerta, type RegistroAlertas } from '@/lib/limiteAlertas';
 import { obtenerPosicionActual } from '@/lib/ubicacion';
+import { identificadorZona, leerIdentificadorZona } from '@/lib/identificadorZona';
 
 const TAREA_ZONAS = 'zonas-peligro';
 const CLAVE_REGISTRO = 'alertas:avisadas-hoy';
@@ -31,10 +32,9 @@ interface EventoZona {
 // monta ninguna vista, solo se carga este módulo (importado desde app/_layout.tsx).
 TaskManager.defineTask<EventoZona>(TAREA_ZONAS, async ({ data, error }) => {
   if (error || data.eventType !== Location.GeofencingEventType.Enter) return;
-  // El identificador de la región es "id|título" para poder nombrar el incidente sin red.
-  const [id, ...resto] = (data.region.identifier ?? '').split('|');
-  if (!id) return;
-  const titulo = resto.join('|') || 'Incidente reportado';
+  const zona = leerIdentificadorZona(data.region.identifier);
+  if (!zona) return;
+  const { id, titulo } = zona;
 
   // Salir y volver a entrar (o el GPS oscilando en el borde) dispara otro Enter: se avisa una vez por día.
   const d = new Date();
@@ -141,7 +141,7 @@ async function registrarZonas(lat: number, lng: number): Promise<void> {
   await Location.startGeofencingAsync(
     TAREA_ZONAS,
     zonas.map((z) => ({
-      identifier: `${z.id}|${z.titulo}`,
+      identifier: identificadorZona(z.id, z.titulo),
       latitude: z.lat,
       longitude: z.lng,
       radius: radioM,

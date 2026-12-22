@@ -2,6 +2,7 @@ package reporte
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -20,7 +21,7 @@ import (
 // store es lo que el servicio necesita de Store; los tests lo cumplen con un
 // falso en memoria.
 type store interface {
-	CreateReporte(ctx context.Context, arg CreateTxParams) (sqlc.Reporte, error)
+	CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle, error)
 	GetReporteById(ctx context.Context, id uuid.UUID) (sqlc.GetReporteByIdRow, error)
 	GetPuntoOrigenByReporteId(ctx context.Context, reporteID uuid.UUID) (sqlc.GetPuntoOrigenByReporteIdRow, error)
 	ListComentariosByReporteId(ctx context.Context, reporteID uuid.UUID) ([]sqlc.ListComentariosByReporteIdRow, error)
@@ -37,7 +38,10 @@ type store interface {
 	CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxParams) (sqlc.Reporte, error)
 	CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
-	EliminarReporte(ctx context.Context, id, actorID uuid.UUID) error
+	EliminarReporte(ctx context.Context, rol string, id, actorID uuid.UUID) error
+
+	// Dependencia asignada al reporte. El bool indica si hubo cambio real.
+	AsignarDependenciaReporte(ctx context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error)
 }
 
 // Archivos es lo que este servicio necesita del servicio multimedia: borrar
@@ -81,6 +85,9 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	if nuevo.EsOficial && !PuedeGestionar(nuevo.Rol) {
 		return Detalle{}, ErrOficialNoPermitido
 	}
+	if nuevo.DependenciaID != nil && !PuedeGestionar(nuevo.Rol) {
+		return Detalle{}, ErrAsignarDependenciaNoPermitido
+	}
 	if !s.zona.Contiene(nuevo.Latitude, nuevo.Longitude) {
 		return Detalle{}, ErrCoordenadaInvalida
 	}
@@ -94,11 +101,12 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 		}
 	}
 
-	r, err := s.store.CreateReporte(ctx, CreateTxParams{
+	detalle, err := s.store.CreateReporte(ctx, CreateTxParams{
 		Reporte: sqlc.CreateReporteParams{
-			IncidenteID: nuevo.IncidenteID,
-			EsOficial:   nuevo.EsOficial,
-			Direccion:   direccion,
+			IncidenteID:   nuevo.IncidenteID,
+			EsOficial:     nuevo.EsOficial,
+			Direccion:     direccion,
+			DependenciaID: nuevo.DependenciaID,
 		},
 		UserID:    nuevo.UserID,
 		Latitude:  nuevo.Latitude,
@@ -107,18 +115,24 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo) (Detalle, error) {
 	if db.IsForeignKeyViolation(err, "reporte_incidente_id_fkey") {
 		return Detalle{}, ErrIncidenteNotFound
 	}
+	if db.IsForeignKeyViolation(err, "reporte_dependencia_id_fkey") {
+		return Detalle{}, ErrDependenciaNotFound
+	}
+	if errors.Is(err, ErrDependenciaInactiva) || errors.Is(err, ErrDependenciaNotFound) {
+		return Detalle{}, err
+	}
 	if err != nil {
 		return Detalle{}, err
 	}
 
 	s.publicar(realtime.Evento{
 		Tipo:      realtime.EventoReporteCreado,
-		ReporteID: r.ID.String(),
+		ReporteID: detalle.Reporte.ID.String(),
 		UserID:    nuevo.UserID.String(),
 		Fecha:     realtime.AhoraMicro(),
 	})
 
-	return s.Obtener(ctx, r.ID)
+	return detalle, nil
 }
 
 // Obtener devuelve el reporte con el id dado
@@ -196,6 +210,7 @@ func toResumen(r sqlc.ListReportesResumenRow) Resumen {
 		EstadoActual:  r.EstadoActual,
 		Avistamientos: r.Avistamientos,
 		EsOficial:     r.EsOficial,
+		DependenciaID: r.DependenciaID,
 		Latitude:      r.Latitude,
 		Longitude:     r.Longitude,
 	}
@@ -260,6 +275,7 @@ func (s *Service) ListarCercanos(ctx context.Context, lng, lat, radio float64, i
 				EstadoActual:      r.EstadoActual,
 				Avistamientos:     r.Avistamientos,
 				EsOficial:         r.EsOficial,
+				DependenciaID:     r.DependenciaID,
 				Latitude:          r.Latitude,
 				Longitude:         r.Longitude,
 				Direccion:         r.Direccion,
@@ -343,7 +359,10 @@ func (s *Service) CambiarEstado(ctx context.Context, rol string, userID, id uuid
 	}
 
 	_, err := s.store.CambiarEstadoReporte(ctx, CambiarEstadoTxParams{
-		ID: id, Estado: estado, ActorID: userID,
+		ID:      id,
+		Estado:  estado,
+		Rol:     rol,
+		ActorID: userID,
 	})
 
 	if db.IsNotFound(err) {
@@ -372,7 +391,10 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 	}
 
 	err := s.store.CambiarHistorico(ctx, CambiarHistoricoTxParams{
-		ID: id, EsHistorico: esHistorico, ActorID: userID,
+		ID:          id,
+		EsHistorico: esHistorico,
+		Rol:         rol,
+		ActorID:     userID,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound
@@ -391,12 +413,47 @@ func (s *Service) CambiarHistorico(ctx context.Context, rol string, userID, id u
 	return s.Obtener(ctx, id)
 }
 
+// AsignarDependencia asigna (o desasigna, con dependenciaID nil) la
+// dependencia de un reporte. Solo los roles distintos de ciudadano pueden
+// hacerlo. La dependencia debe existir y estar activa.
+func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id uuid.UUID, dependenciaID, dependenciaIDEsperada *uuid.UUID, updatedAtEsperado *time.Time) (Detalle, error) {
+	if !PuedeGestionar(rol) {
+		return Detalle{}, ErrAsignarDependenciaNoPermitido
+	}
+
+	detalle, cambio, err := s.store.AsignarDependenciaReporte(ctx, AsignarDependenciaTxParams{
+		ReporteID:             id,
+		DependenciaID:         dependenciaID,
+		DependenciaIDEsperada: dependenciaIDEsperada,
+		UpdatedAtEsperado:     updatedAtEsperado,
+		Rol:                   rol,
+		ActorID:               userID,
+	})
+	if db.IsNotFound(err) {
+		return Detalle{}, ErrNotFound
+	}
+	if err != nil {
+		return Detalle{}, err
+	}
+
+	if cambio {
+		s.publicar(realtime.Evento{
+			Tipo:      realtime.EventoReporteActualizado,
+			ReporteID: id.String(),
+			UserID:    userID.String(),
+			Fecha:     realtime.AhoraMicro(),
+		})
+	}
+
+	return detalle, nil
+}
+
 // ActualizarTags reemplaza los tags que userID confirmó en el reporte por
 // tagIDs y devuelve el reporte con los conteos ya recalculados. Los repetidos
 // cuentan una vez; una lista vacía quita todos los del usuario. El router no
 // valida el body contra el contrato, así que el límite de
 // MaxTagsPorPeticion se aplica aquí.
-func (s *Service) ActualizarTags(ctx context.Context, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
+func (s *Service) ActualizarTags(ctx context.Context, rol string, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
 	unicos := make([]int, 0, len(tagIDs))
 	for _, t := range tagIDs {
 		// tags.id es integer (int4): un id fuera de rango no puede existir, y
@@ -413,7 +470,7 @@ func (s *Service) ActualizarTags(ctx context.Context, userID, id uuid.UUID, tagI
 	}
 
 	err := s.store.ActualizarTags(ctx, ActualizarTagsTxParams{
-		ReporteID: id, UserID: userID, TagIDs: unicos,
+		ReporteID: id, UserID: userID, Rol: rol, TagIDs: unicos,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound
@@ -449,7 +506,7 @@ func (s *Service) Eliminar(ctx context.Context, rol string, userID, id uuid.UUID
 		return err
 	}
 
-	err = s.store.EliminarReporte(ctx, id, userID)
+	err = s.store.EliminarReporte(ctx, rol, id, userID)
 	if db.IsNotFound(err) {
 		return ErrNotFound
 	}
@@ -494,7 +551,7 @@ func (s *Service) Exportar(ctx context.Context, rol string, filtro FiltroExporta
 	if filtro.Desde != nil && filtro.Hasta != nil && filtro.Desde.After(*filtro.Hasta) {
 		return exportacion.Archivo{}, ErrPeriodoInvalido
 	}
-	for _, id := range filtro.IncidenteIDs {
+	for _, id := range slices.Concat(filtro.IncidenteIDs, filtro.ExcluirIncidenteIDs) {
 		// incidentes.id es integer (int4): un id fuera de rango no puede
 		// existir, y pgx no lo sabría codificar (sería un 500 en vez de un 400).
 		if id < math.MinInt32 || id > math.MaxInt32 {
@@ -503,9 +560,12 @@ func (s *Service) Exportar(ctx context.Context, rol string, filtro FiltroExporta
 	}
 
 	// En la consulta nil es "sin filtro"; un arreglo vacío no dejaría pasar nada.
-	var incidenteIDs []int
+	var incidenteIDs, excluirIDs []int
 	if len(filtro.IncidenteIDs) > 0 {
 		incidenteIDs = filtro.IncidenteIDs
+	}
+	if len(filtro.ExcluirIncidenteIDs) > 0 {
+		excluirIDs = filtro.ExcluirIncidenteIDs
 	}
 	var estados []string
 	for _, e := range filtro.Estados {
@@ -513,12 +573,13 @@ func (s *Service) Exportar(ctx context.Context, rol string, filtro FiltroExporta
 	}
 
 	filas, err := s.store.ListReportesExportar(ctx, sqlc.ListReportesExportarParams{
-		IncluirHistoricos: filtro.IncluirHistoricos,
-		SoloOficiales:     filtro.SoloOficiales,
-		IncidenteIds:      incidenteIDs,
-		Estados:           estados,
-		Desde:             filtro.Desde,
-		Hasta:             filtro.Hasta,
+		IncluirHistoricos:   filtro.IncluirHistoricos,
+		SoloOficiales:       filtro.SoloOficiales,
+		IncidenteIds:        incidenteIDs,
+		ExcluirIncidenteIds: excluirIDs,
+		Estados:             estados,
+		Desde:               filtro.Desde,
+		Hasta:               filtro.Hasta,
 		// Uno de más, para saber si el límite se pasó.
 		Limite: LimiteExportar + 1,
 	})

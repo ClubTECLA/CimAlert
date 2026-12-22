@@ -54,11 +54,14 @@ type fakeReporteStore struct {
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
 	enArea       []sqlc.ListReportesEnAreaRow
+	dependencias map[uuid.UUID]sqlc.Dependencia
 	exportar     []sqlc.ListReportesExportarRow
 
-	lastArg     CreateTxParams
-	lastListArg sqlc.ListReportesResumenParams
-	listCalled  bool
+	lastArg                   CreateTxParams
+	lastListArg               sqlc.ListReportesResumenParams
+	listCalled                bool
+	lastAsignarDependenciaArg AsignarDependenciaTxParams
+	asignarDependenciaCalled  bool
 
 	lastCercanosArg   sqlc.ListReportesPorUbicacionParams
 	lastDelUsuarioArg sqlc.ListReportesByUserIdParams
@@ -94,19 +97,21 @@ func newFakeReporteStore() *fakeReporteStore {
 		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
 		locations:    map[uuid.UUID][]sqlc.Location{},
 		userReportes: map[uuid.UUID]sqlc.UsersReport{},
+		dependencias: map[uuid.UUID]sqlc.Dependencia{},
 	}
 }
 
-func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) (sqlc.Reporte, error) {
+func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) (Detalle, error) {
 	f.lastArg = arg
 	if f.createErr != nil {
-		return sqlc.Reporte{}, f.createErr
+		return Detalle{}, f.createErr
 	}
 	r := sqlc.Reporte{
-		ID:          uuid.New(),
-		IncidenteID: arg.Reporte.IncidenteID,
-		EsOficial:   arg.Reporte.EsOficial,
-		Direccion:   arg.Reporte.Direccion,
+		ID:            uuid.New(),
+		IncidenteID:   arg.Reporte.IncidenteID,
+		EsOficial:     arg.Reporte.EsOficial,
+		Direccion:     arg.Reporte.Direccion,
+		DependenciaID: arg.Reporte.DependenciaID,
 		// El DEFAULT de la columna estado_actual.
 		EstadoActual: sqlc.EstadoPendiente,
 	}
@@ -116,7 +121,16 @@ func (f *fakeReporteStore) CreateReporte(_ context.Context, arg CreateTxParams) 
 	}
 	// Con una sola location, el centroide es esa misma location.
 	f.puntos[r.ID] = sqlc.GetPuntoOrigenByReporteIdRow{Latitude: arg.Latitude, Longitude: arg.Longitude}
-	return r, nil
+	return Detalle{
+		Reporte:     r,
+		Titulo:      "Socavón",
+		Latitude:    arg.Latitude,
+		Longitude:   arg.Longitude,
+		Comentarios: []Comentario{},
+		Multimedia:  []sqlc.Multimedia{},
+		Tags:        []TagConteo{},
+		Locations:   f.locations[r.ID],
+	}, nil
 }
 
 // GetReporteById imita el JOIN con incidentes con una etiqueta fija.
@@ -446,6 +460,29 @@ func TestReporteService_Crear_NoOficialCiudadano(t *testing.T) {
 	}
 }
 
+func TestReporteService_Crear_DependenciaNoPermitidaParaCiudadano(t *testing.T) {
+	store := newFakeReporteStore()
+	store.dependencias[uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")] = sqlc.Dependencia{ID: uuid.MustParse("550e8400-e29b-41d4-a716-446655440001"), Nombre: "Protección Civil", EstaActiva: true}
+	publicador := &fakePublicador{}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
+
+	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
+	_, err := svc.Crear(context.Background(), Nuevo{
+		UserID:        uuid.New(),
+		Rol:           RolCiudadano,
+		IncidenteID:   42,
+		Latitude:      32.5027,
+		Longitude:     -117.00371,
+		DependenciaID: &depID,
+	})
+	if !errors.Is(err, ErrAsignarDependenciaNoPermitido) {
+		t.Fatalf("Crear() error = %v, want %v", err, ErrAsignarDependenciaNoPermitido)
+	}
+	if publicador.publicado {
+		t.Fatal("Crear() no debía publicar evento cuando el rol no puede asignar dependencia")
+	}
+}
+
 func TestReporteService_Crear_IncidenteNoExiste(t *testing.T) {
 	store := newFakeReporteStore()
 	store.createErr = &pgconn.PgError{Code: "23503", ConstraintName: "reporte_incidente_id_fkey"}
@@ -632,15 +669,16 @@ func TestReporteService_AgregarAvistamiento_NoEncontrado(t *testing.T) {
 
 func TestReporteService_ListarCercanos_SinFiltros(t *testing.T) {
 	store := newFakeReporteStore()
-	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DistanciaM: 12.5}}
+	dependenciaID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440007")
+	store.cercanos = []sqlc.ListReportesPorUbicacionRow{{ID: uuid.New(), DependenciaID: &dependenciaID, DistanciaM: 12.5}}
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
 	rows, err := svc.ListarCercanos(context.Background(), -117.0382, 32.5149, 2000, nil, nil, nil, 200)
 	if err != nil {
 		t.Fatalf("ListarCercanos() error = %v", err)
 	}
-	if len(rows) != 1 || rows[0].DistanciaM != 12.5 {
-		t.Fatalf("ListarCercanos() = %+v, want la fila de la store", rows)
+	if len(rows) != 1 || rows[0].DistanciaM != 12.5 || rows[0].DependenciaID == nil || *rows[0].DependenciaID != uuid.MustParse("550e8400-e29b-41d4-a716-446655440007") {
+		t.Fatalf("ListarCercanos() = %+v, want la fila de la store con dependencia_id=7", rows)
 	}
 	a := store.lastCercanosArg
 	if a.Lng != -117.0382 || a.Lat != 32.5149 || a.Radio != 2000 || a.Limite != 200 {
@@ -741,7 +779,7 @@ func TestReporteService_CambiarEstado_Rol(t *testing.T) {
 				t.Fatalf("CambiarEstadoReporte llamado = %v, want %v", store.cambiarEstadoCalled, tt.wantErr == nil)
 			}
 			if tt.wantErr == nil {
-				want := CambiarEstadoTxParams{ID: creado.Reporte.ID, Estado: sqlc.EstadoVerificado, ActorID: actorID}
+				want := CambiarEstadoTxParams{ID: creado.Reporte.ID, Estado: sqlc.EstadoVerificado, Rol: tt.rol, ActorID: actorID}
 				if store.lastCambiarEstadoArg != want {
 					t.Fatalf("CambiarEstadoReporte recibió %+v, want %+v", store.lastCambiarEstadoArg, want)
 				}
@@ -843,7 +881,7 @@ func TestReporteService_ActualizarTags_QuitaRepetidos(t *testing.T) {
 	}
 	userID := uuid.New()
 
-	r, err := svc.ActualizarTags(context.Background(), userID, creado.Reporte.ID, []int{3, 1, 3, 1})
+	r, err := svc.ActualizarTags(context.Background(), "admin", userID, creado.Reporte.ID, []int{3, 1, 3, 1})
 	if err != nil {
 		t.Fatalf("ActualizarTags() error = %v", err)
 	}
@@ -857,7 +895,7 @@ func TestReporteService_ActualizarTags_QuitaRepetidos(t *testing.T) {
 
 	// Una lista nil (o vacía) llega como vacía, no como nil: así la store
 	// quita todos los del usuario.
-	if _, err := svc.ActualizarTags(context.Background(), userID, creado.Reporte.ID, nil); err != nil {
+	if _, err := svc.ActualizarTags(context.Background(), "admin", userID, creado.Reporte.ID, nil); err != nil {
 		t.Fatalf("ActualizarTags(nil) error = %v", err)
 	}
 	if got := store.lastActualizarTagsArg.TagIDs; got == nil || len(got) != 0 {
@@ -873,7 +911,7 @@ func TestReporteService_ActualizarTags_Demasiados(t *testing.T) {
 	for i := range tags {
 		tags[i] = i + 1
 	}
-	_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), tags)
+	_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), tags)
 	if !errors.Is(err, ErrDemasiadosTags) {
 		t.Fatalf("ActualizarTags() error = %v, want %v", err, ErrDemasiadosTags)
 	}
@@ -885,15 +923,60 @@ func TestReporteService_ActualizarTags_Demasiados(t *testing.T) {
 func TestReporteService_ActualizarTags_NoEncontrado(t *testing.T) {
 	svc := NewService(newFakeReporteStore(), &fakeArchivos{}, geo.PoligonoBC, nil)
 
-	_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), []int{1})
+	_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), []int{1})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("ActualizarTags() error = %v, want %v", err, ErrNotFound)
 	}
 }
 
+func TestReporteService_AsignarDependencia_IdempotenteNoPublica(t *testing.T) {
+	store := newFakeReporteStore()
+	publicador := &fakePublicador{}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, publicador)
+
+	creado, err := svc.Crear(context.Background(), Nuevo{
+		UserID: uuid.New(), Rol: "admin", IncidenteID: 42, Latitude: 32.5, Longitude: -117,
+	})
+	if err != nil {
+		t.Fatalf("Crear() error = %v", err)
+	}
+	publicador.reset()
+
+	// Asignar el mismo valor (nil -> nil) no debe publicar evento.
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("AsignarDependencia() error = %v", err)
+	}
+	if publicador.publicado {
+		t.Fatal("AsignarDependencia() no debía publicar evento cuando no hubo cambio")
+	}
+
+	// Si la precondición no coincide, debe fallar con conflicto y no cambiar.
+	otro := uuid.MustParse("550e8400-e29b-41d4-a716-446655440099")
+	_, err = svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, nil, &otro, nil)
+	if !errors.Is(err, ErrDependenciaConflicto) {
+		t.Fatalf("AsignarDependencia() error = %v, want %v", err, ErrDependenciaConflicto)
+	}
+
+	// Cambio válido cuando la precondición coincide.
+	depID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440001")
+	store.dependencias[depID] = sqlc.Dependencia{ID: depID, Nombre: "CFE", EstaActiva: true}
+	publicador.reset()
+	res, err := svc.AsignarDependencia(context.Background(), "admin", uuid.New(), creado.Reporte.ID, &depID, nil, nil)
+	if err != nil {
+		t.Fatalf("AsignarDependencia() cambio válido error = %v", err)
+	}
+	if res.Reporte.DependenciaID == nil || *res.Reporte.DependenciaID != depID {
+		t.Fatalf("dependencia_id = %v, want %d", res.Reporte.DependenciaID, depID)
+	}
+	if !publicador.publicado {
+		t.Fatal("AsignarDependencia() debía publicar evento en cambio real")
+	}
+}
+
 // EliminarReporte imita el DELETE con su cascada: el reporte y su
 // multimedia dejan de existir.
-func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) error {
+func (f *fakeReporteStore) EliminarReporte(_ context.Context, _ string, id, _ uuid.UUID) error {
 	f.eliminarCalled = true
 	if _, ok := f.byID[id]; !ok {
 		return pgx.ErrNoRows
@@ -901,6 +984,52 @@ func (f *fakeReporteStore) EliminarReporte(_ context.Context, id, _ uuid.UUID) e
 	delete(f.byID, id)
 	delete(f.multimedia, id)
 	return nil
+}
+
+func (f *fakeReporteStore) GetDependenciaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) GetDependenciaActivaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
+	d, ok := f.dependencias[id]
+	if !ok || !d.EstaActiva {
+		return sqlc.Dependencia{}, pgx.ErrNoRows
+	}
+	return d, nil
+}
+
+func (f *fakeReporteStore) LockDependenciaById(_ context.Context, id uuid.UUID) (sqlc.Dependencia, error) {
+	return f.GetDependenciaById(context.Background(), id)
+}
+
+func (f *fakeReporteStore) AsignarDependenciaReporte(_ context.Context, arg AsignarDependenciaTxParams) (Detalle, bool, error) {
+	f.lastAsignarDependenciaArg = arg
+	f.asignarDependenciaCalled = true
+	r, ok := f.byID[arg.ReporteID]
+	if !ok {
+		return Detalle{}, false, pgx.ErrNoRows
+	}
+	if !igualUUIDPtr(r.DependenciaID, arg.DependenciaIDEsperada) {
+		return Detalle{}, false, ErrDependenciaConflicto
+	}
+	cambio := !igualUUIDPtr(r.DependenciaID, arg.DependenciaID)
+	r.DependenciaID = arg.DependenciaID
+	f.byID[arg.ReporteID] = r
+	punto, _ := f.puntos[arg.ReporteID]
+	return Detalle{
+		Reporte:     r,
+		Titulo:      "t",
+		Latitude:    punto.Latitude,
+		Longitude:   punto.Longitude,
+		Comentarios: []Comentario{},
+		Multimedia:  []sqlc.Multimedia{},
+		Tags:        []TagConteo{},
+		Locations:   []sqlc.Location{},
+	}, cambio, nil
 }
 
 // fakeArchivos implementa Archivos en memoria: guarda las rutas que se
@@ -1001,7 +1130,7 @@ func TestReporteService_ActualizarTags_FueraDeRango(t *testing.T) {
 		store := newFakeReporteStore()
 		svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 
-		_, err := svc.ActualizarTags(context.Background(), uuid.New(), uuid.New(), []int{1, id})
+		_, err := svc.ActualizarTags(context.Background(), "admin", uuid.New(), uuid.New(), []int{1, id})
 		if !errors.Is(err, ErrTagInvalido) {
 			t.Fatalf("ActualizarTags(%d) error = %v, want %v", id, err, ErrTagInvalido)
 		}
@@ -1046,7 +1175,7 @@ func TestReporteService_CambiarHistorico(t *testing.T) {
 			if tt.wantErr != nil {
 				return
 			}
-			want := CambiarHistoricoTxParams{ID: creado.Reporte.ID, EsHistorico: true, ActorID: actorID}
+			want := CambiarHistoricoTxParams{ID: creado.Reporte.ID, EsHistorico: true, Rol: tt.rol, ActorID: actorID}
 			if store.lastCambiarHistoricoArg != want {
 				t.Fatalf("CambiarHistorico recibió %+v, want %+v", store.lastCambiarHistoricoArg, want)
 			}
@@ -1142,7 +1271,7 @@ func TestReporteService_Exportar_PasaElFiltro(t *testing.T) {
 		want   sqlc.ListReportesExportarParams
 	}{
 		// Las listas vacías llegan como nil: un arreglo vacío no dejaría pasar nada.
-		{"sin filtro", FiltroExportar{IncidenteIDs: []int{}, Estados: []sqlc.Estado{}},
+		{"sin filtro", FiltroExportar{IncidenteIDs: []int{}, ExcluirIncidenteIDs: []int{}, Estados: []sqlc.Estado{}},
 			sqlc.ListReportesExportarParams{Limite: LimiteExportar + 1}},
 		{"completo", FiltroExportar{
 			IncidenteIDs: []int{2, 6}, Estados: []sqlc.Estado{sqlc.EstadoPendiente, sqlc.EstadoResuelto},
@@ -1151,6 +1280,8 @@ func TestReporteService_Exportar_PasaElFiltro(t *testing.T) {
 			IncidenteIds: []int{2, 6}, Estados: []string{"Pendiente", "Resuelto"},
 			Desde: &desde, Hasta: &hasta, SoloOficiales: true, IncluirHistoricos: true, Limite: LimiteExportar + 1,
 		}},
+		{"excluir tipos", FiltroExportar{ExcluirIncidenteIDs: []int{3}},
+			sqlc.ListReportesExportarParams{ExcluirIncidenteIds: []int{3}, Limite: LimiteExportar + 1}},
 		{"mismo instante", FiltroExportar{Desde: &desde, Hasta: &desde},
 			sqlc.ListReportesExportarParams{Desde: &desde, Hasta: &desde, Limite: LimiteExportar + 1}},
 	}
@@ -1179,6 +1310,7 @@ func TestReporteService_Exportar_FiltroInvalido(t *testing.T) {
 	}{
 		{"periodo invertido", FiltroExportar{Desde: &desde, Hasta: &hasta}, ErrPeriodoInvalido},
 		{"incidente mayor que int4", FiltroExportar{IncidenteIDs: []int{1, math.MaxInt32 + 1}}, ErrIncidenteInvalido},
+		{"excluido mayor que int4", FiltroExportar{ExcluirIncidenteIDs: []int{math.MaxInt32 + 1}}, ErrIncidenteInvalido},
 		{"incidente menor que int4", FiltroExportar{IncidenteIDs: []int{math.MinInt32 - 1}}, ErrIncidenteInvalido},
 	}
 	for _, tt := range tests {
