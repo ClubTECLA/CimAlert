@@ -150,9 +150,11 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 // su dependencia ya no tiene gerentes activos.
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Para reabrir, la dependencia se bloquea antes que el reporte, en el
-		// mismo orden que CambiarRolTx al soltar los reportes de una
-		// dependencia; al revés se esperarían entre sí.
+		// Para reabrir, primero se bloquea al usuario (actor) y luego la
+	// dependencia, en el mismo orden que AsignarDependenciaUsuarioTx y
+	// DesasignarDependenciaUsuarioTx (usuario -> dependencia). Esto evita
+	// deadlocks cuando un administrador quita al manager de una dependencia
+	// mientras este intenta reabrir un reporte de la misma dependencia.
 		var dependenciaBloqueada *uuid.UUID
 		if !arg.EsHistorico {
 			var err error
@@ -160,6 +162,13 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 				return err
 			}
 			if dependenciaBloqueada != nil {
+				// Bloquear primero al usuario, luego la dependencia.
+				if _, err := q.GetUserByIDForUpdate(ctx, arg.ActorID); err != nil {
+					if db.IsNotFound(err) {
+						return ErrDependenciaSinPermiso
+					}
+					return err
+				}
 				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
 					return err
 				}
