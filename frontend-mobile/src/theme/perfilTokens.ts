@@ -48,4 +48,5 @@ export const estadoDeStatus: Record<StatusReporte, EstadoReporte> = {
   probable: 'probable',
   en_proceso: 'verificado',
   resuelto: 'resuelto',
+  descartado: 'descartado',
 };

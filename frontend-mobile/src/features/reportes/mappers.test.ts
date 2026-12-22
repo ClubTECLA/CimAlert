@@ -231,9 +231,11 @@ describe('mapearDetalle', () => {
     expect(mapearDetalle(detalle({ multimedia: [] }), catalogo, 'http://10.0.2.2/api/v1').image_url).toBeUndefined();
   });
 
-  it('un detalle Descartado se muestra como pendiente (solo se llega por id directo)', () => {
-    const r = mapearDetalle(detalle({ estado_actual: 'Descartado' }), catalogo, 'http://10.0.2.2/api/v1');
-    expect(r.status).toBe('pendiente');
+  it('un detalle Descartado conserva su estado, y uno desconocido cuenta como pendiente', () => {
+    const status = (estado_actual: string) =>
+      mapearDetalle(detalle({ estado_actual }), catalogo, 'http://10.0.2.2/api/v1').status;
+    expect(status('Descartado')).toBe('descartado');
+    expect(status('Otro')).toBe('pendiente');
   });
 });
 

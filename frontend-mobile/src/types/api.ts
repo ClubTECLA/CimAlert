@@ -1,7 +1,8 @@
 /** Slug de la categoría (`incidentes.nombre` del backend: luz, socavon, incendio…); 'otro' si no se conoce. */
 export type CategoriaReporte = string;
 
-export type StatusReporte = 'pendiente' | 'probable' | 'en_proceso' | 'resuelto';
+/** 'descartado' solo llega en el detalle: las listas excluyen esos reportes. */
+export type StatusReporte = 'pendiente' | 'probable' | 'en_proceso' | 'resuelto' | 'descartado';
 
 export interface Usuario {
   id: string;
