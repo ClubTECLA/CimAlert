@@ -7,7 +7,11 @@ import {
   categoriasVisibles,
   elegirCategoria,
   etiquetaDeCategoria,
-  etiquetasDe,
+  etiquetasVisibles,
+  alternarEtiqueta,
+  etiquetasVigentes,
+  mensajeSinEtiquetas,
+  MAX_ETIQUETAS,
 } from './categorias';
 import type { CategoriaUI } from '@/features/categorias/categorias';
 
@@ -31,35 +35,97 @@ describe('elegirCategoria (selección única)', () => {
 });
 
 describe('cambiarCategoria', () => {
-  it('al elegir agrega la etiqueta principal de la categoría', () => {
-    expect(cambiarCategoria({ categorias: [], tags: [] }, 'luz')).toEqual({
-      categorias: ['luz'],
-      tags: ['sin luz'],
-    });
+  it('al elegir la primera categoría no marca ninguna etiqueta', () => {
+    expect(cambiarCategoria({ categorias: [], tags: [] }, 'luz')).toEqual({ categorias: ['luz'], tags: [] });
   });
 
-  it('al cambiar descarta las etiquetas de la anterior y conserva las ajenas a cualquier categoría', () => {
-    const r = cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón', 'otra'] }, 'drenaje');
-    expect(r.categorias).toEqual(['drenaje']);
-    expect(r.tags).toEqual(['otra', 'drenaje tapado']);
-  });
-
-  it('al deseleccionar quita las etiquetas de la categoría', () => {
-    expect(cambiarCategoria({ categorias: ['luz'], tags: ['sin luz', 'apagón'] }, 'luz')).toEqual({
-      categorias: [],
+  it('al cambiar de categoría vacía las etiquetas de la anterior', () => {
+    expect(cambiarCategoria({ categorias: ['luz'], tags: [101, 102] }, 'drenaje')).toEqual({
+      categorias: ['drenaje'],
       tags: [],
     });
   });
 
-  it('no duplica la etiqueta principal si ya estaba', () => {
-    const r = cambiarCategoria({ categorias: [], tags: ['sin luz'] }, 'luz');
-    expect(r.tags).toEqual(['sin luz']);
+  it('al deseleccionar quita la categoría y sus etiquetas', () => {
+    expect(cambiarCategoria({ categorias: ['luz'], tags: [101] }, 'luz')).toEqual({ categorias: [], tags: [] });
+  });
+});
+
+describe('etiquetasVisibles', () => {
+  const catalogo = [1, 2, 3, 4, 5, 6].map((id) => ({ id, nombre: `t${id}`, peso: 1 }));
+
+  it('contraída muestra las primeras ETIQUETAS_VISIBLES', () => {
+    expect(etiquetasVisibles(catalogo, [], false).map((t) => t.id)).toEqual([1, 2, 3, 4]);
   });
 
-  it('las etiquetas de la nueva categoría que ya estaban activas se conservan', () => {
-    const r = cambiarCategoria({ categorias: ['luz'], tags: ['sin luz'] }, 'inundacion');
-    expect(r.tags).toEqual(['inundación']);
-    expect(etiquetasDe('inundacion').map((e) => e.id)).toContain('inundación');
+  it('contraída también muestra las marcadas que quedan fuera', () => {
+    expect(etiquetasVisibles(catalogo, [6], false).map((t) => t.id)).toEqual([1, 2, 3, 4, 6]);
+  });
+
+  it('con "Ver mas" muestra todo el catálogo', () => {
+    expect(etiquetasVisibles(catalogo, [], true)).toHaveLength(6);
+  });
+
+  it('sin catálogo no muestra nada', () => {
+    expect(etiquetasVisibles([], [], false)).toEqual([]);
+  });
+});
+
+describe('alternarEtiqueta', () => {
+  it('marca una etiqueta que no estaba', () => {
+    expect(alternarEtiqueta([101], 102)).toEqual([101, 102]);
+  });
+
+  it('desmarca una etiqueta que ya estaba', () => {
+    expect(alternarEtiqueta([101, 102], 101)).toEqual([102]);
+  });
+
+  it('con el maximo marcado no agrega otra', () => {
+    const llenas = Array.from({ length: MAX_ETIQUETAS }, (_, i) => i + 1);
+    expect(alternarEtiqueta(llenas, 999)).toEqual(llenas);
+  });
+
+  it('con el maximo marcado si deja desmarcar', () => {
+    const llenas = Array.from({ length: MAX_ETIQUETAS }, (_, i) => i + 1);
+    expect(alternarEtiqueta(llenas, 1)).toHaveLength(MAX_ETIQUETAS - 1);
+  });
+});
+
+describe('mensajeSinEtiquetas', () => {
+  it('sin categoria pide elegir una', () => {
+    expect(mensajeSinEtiquetas(false, 'listo')).toContain('Elige');
+  });
+
+  it('con el catalogo cargando no dice que no hay etiquetas', () => {
+    expect(mensajeSinEtiquetas(true, 'cargando')).toContain('Cargando');
+  });
+
+  it('sin conexion avisa en vez de quedarse cargando', () => {
+    expect(mensajeSinEtiquetas(true, 'sin-conexion')).toContain('Sin conexión');
+  });
+
+  it('con error ofrece reintentar', () => {
+    expect(mensajeSinEtiquetas(true, 'error')).toContain('reintentar');
+  });
+
+  it('solo con el catalogo cargado dice que la categoria no tiene etiquetas', () => {
+    expect(mensajeSinEtiquetas(true, 'listo')).toContain('no tiene etiquetas');
+  });
+});
+
+describe('etiquetasVigentes', () => {
+  const catalogo = [{ id: 101 }, { id: 102 }];
+
+  it('quita las marcadas que ya no estan en el catalogo', () => {
+    expect(etiquetasVigentes([101, 999, 102], catalogo)).toEqual([101, 102]);
+  });
+
+  it('sin catalogo cargado no quita ninguna', () => {
+    expect(etiquetasVigentes([101, 999], null)).toEqual([101, 999]);
+  });
+
+  it('si ninguna sigue vigente queda vacio', () => {
+    expect(etiquetasVigentes([999], catalogo)).toEqual([]);
   });
 });
 

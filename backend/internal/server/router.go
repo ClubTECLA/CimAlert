@@ -11,6 +11,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/centro"
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
 	"github.com/ClubTECLA/cimalert/backend/internal/denuncia"
+	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
@@ -90,30 +91,32 @@ func WithRealtime(hub *realtime.Hub) RouterOption {
 
 // Handlers son los handlers de cada funcionalidad que sirve el router.
 type Handlers struct {
-	Reportes    *reporte.Handler
-	Incidentes  *incidente.Handler
-	Comentarios *comentario.Handler
-	Usuarios    *usuario.Handler
-	Multimedia  *multimedia.Handler
-	Centros     *centro.Handler
-	Areas       *area.Handler
-	Riesgo      *riesgo.Handler
-	Denuncias   *denuncia.Handler
+	Reportes     *reporte.Handler
+	Incidentes   *incidente.Handler
+	Comentarios  *comentario.Handler
+	Usuarios     *usuario.Handler
+	Multimedia   *multimedia.Handler
+	Centros      *centro.Handler
+	Areas        *area.Handler
+	Riesgo       *riesgo.Handler
+	Denuncias    *denuncia.Handler
+	Dependencias *dependencia.Handler
 }
 
 // Cada funcionalidad llama Handler a su handler, y dos campos embebidos no
 // pueden llamarse igual; con un alias por funcionalidad, cada campo toma el
 // nombre del alias y los métodos se siguen promoviendo.
 type (
-	reportes    = reporte.Handler
-	incidentes  = incidente.Handler
-	comentarios = comentario.Handler
-	usuarios    = usuario.Handler
-	multimedias = multimedia.Handler
-	centros     = centro.Handler
-	areas       = area.Handler
-	riesgos     = riesgo.Handler
-	denuncias   = denuncia.Handler
+	reportes     = reporte.Handler
+	incidentes   = incidente.Handler
+	comentarios  = comentario.Handler
+	usuarios     = usuario.Handler
+	multimedias  = multimedia.Handler
+	centros      = centro.Handler
+	areas        = area.Handler
+	riesgos      = riesgo.Handler
+	denuncias    = denuncia.Handler
+	dependencias = dependencia.Handler
 )
 
 // api junta los handlers de cada funcionalidad en la interfaz que genera
@@ -129,6 +132,7 @@ type api struct {
 	*areas
 	*riesgos
 	*denuncias
+	*dependencias
 }
 
 // Assertion en tiempo de compilación: si el contrato gana un endpoint y
@@ -157,7 +161,7 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 
 	// Una sola tabla con las reglas de todos los errores que pueden devolver
 	// los handlers.
-	tabla := httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, riesgo.ReglasHTTP, area.ReglasHTTP, denuncia.ReglasHTTP)
+	tabla := httperr.NewTabla(reporte.ReglasHTTP, incidente.ReglasHTTP, comentario.ReglasHTTP, usuario.ReglasHTTP, multimedia.ReglasHTTP, centro.ReglasHTTP, riesgo.ReglasHTTP, area.ReglasHTTP, denuncia.ReglasHTTP, dependencia.ReglasHTTP)
 
 	// Registra acciones con el RequestLogger
 	// El logger debe ser lo primero en utilizarse para que se registren los panics con su request_id
@@ -203,7 +207,7 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 	// Los manejadores de error por defecto de oapi-codegen responden {"msg": ...};
 	// se reemplazan para que coincidan con ErrorResponse ({"message": ...}).
 	strict := httpapi.NewStrictHandlerWithOptions(
-		api{reportes: h.Reportes, incidentes: h.Incidentes, comentarios: h.Comentarios, usuarios: h.Usuarios, multimedias: h.Multimedia, centros: h.Centros, areas: h.Areas, riesgos: h.Riesgo, denuncias: h.Denuncias},
+		api{reportes: h.Reportes, incidentes: h.Incidentes, comentarios: h.Comentarios, usuarios: h.Usuarios, multimedias: h.Multimedia, centros: h.Centros, areas: h.Areas, riesgos: h.Riesgo, denuncias: h.Denuncias, dependencias: h.Dependencias},
 		nil,
 		httpapi.StrictGinServerOptions{
 			RequestErrorHandlerFunc: func(c *gin.Context, err error) {

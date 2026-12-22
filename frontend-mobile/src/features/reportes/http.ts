@@ -46,7 +46,8 @@ const detalleApi = (id: string) =>
 
 export const reportesHttp: ReportesApi = {
   // Sin `fetchQuery`: `useCategorias` consulta con la misma key ['incidentes'] y anidarlo dejaría la petición esperándose a sí misma.
-  incidentes: () => http<IncidenteApi[]>('/incidentes'),
+  incidentes: ({ incluirInactivos = false } = {}) =>
+    http<IncidenteApi[]>(incluirInactivos ? '/incidentes?incluir_inactivos=true' : '/incidentes'),
   listar: async ({ desde, centro, radioM } = {}) => {
     const [items, incidentes] = await Promise.all([
       http<ReporteCercanoApi[]>(rutaCercanos(desde, { centro, radioM })),
@@ -83,6 +84,14 @@ export const reportesHttp: ReportesApi = {
       { tiempoLimiteMs: TIEMPO_SUBIDA_FOTO_MS },
     );
     return urlMultimedia(archivo.path, env.apiUrl);
+  },
+  //Las etiquetas van aparte de crear: el backend las recibe en PUT y responde 400 si alguna no es de la categoria
+  actualizarTags: async (id, tagIds) => {
+    const reporte = await http<ReporteApi>(`/reportes/${id}/tags`, {
+      method: 'PUT',
+      body: JSON.stringify({ tag_ids: tagIds }),
+    });
+    return mapearDetalle(reporte, await catalogoParaLeer(), env.apiUrl);
   },
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),

@@ -16,6 +16,7 @@ required:
   - multimedia
   - tags
   - locations
+  - dependencia_id
 properties:
   id:
     type: string
@@ -38,6 +39,11 @@ properties:
   es_oficial:
     type: boolean
     description: Si lo creó una autoridad como reporte oficial.
+  dependencia_id:
+    type: string
+    format: uuid
+    nullable: true
+    description: ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
   estado_actual:
     $ref: '../../openapi.yaml#/components/schemas/EstadoReporte'
   latitude:

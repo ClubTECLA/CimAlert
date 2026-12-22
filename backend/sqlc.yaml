@@ -15,6 +15,7 @@ sql:
       - "internal/multimedia/multimedia.sql"
       - "internal/centro/centro.sql"
       - "internal/denuncia/denuncia.sql"
+      - "internal/dependencia/dependencia.sql"
       - "internal/mantenimiento/mantenimiento.sql"
       - "internal/riesgo/riesgo.sql"
     schema: "internal/db/migrations"

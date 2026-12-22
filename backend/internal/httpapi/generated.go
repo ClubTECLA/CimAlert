@@ -129,6 +129,19 @@ func (e ExportarRiesgoParamsFormato) Valid() bool {
 	}
 }
 
+// ActualizarDependenciaRequest Datos para actualizar una dependencia existente.
+type ActualizarDependenciaRequest struct {
+	// EstaActiva Si la dependencia está activa y admite asignaciones.
+	//
+	// Example: true
+	EstaActiva *bool `json:"esta_activa,omitempty"`
+
+	// Nombre Nombre de la dependencia.
+	//
+	// Example: Protección Civil
+	Nombre *string `json:"nombre,omitempty"`
+}
+
 // ActualizarIncidenteRequest Configuración completa del tipo de incidente; reemplaza la anterior. Las etiquetas solo cambian si se manda tags.
 type ActualizarIncidenteRequest struct {
 	// Color Color con el que se pinta en el mapa.
@@ -182,6 +195,30 @@ type ActualizarTagsReporteRequest struct {
 	//
 	// Example: [1,2]
 	TagIds []int `json:"tag_ids"`
+}
+
+// AsignarDependenciaReporteRequest Datos para asignar (o desasignar) la dependencia de un reporte.
+type AsignarDependenciaReporteRequest struct {
+	// DependenciaId ID de la dependencia a asignar. Envíalo nulo para desasignar la dependencia actual.
+	//
+	// Example: 550e8400-e29b-41d4-a716-446655440000
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
+
+	// DependenciaIdEsperada Valor actual esperado de dependencia_id (precondición). Envíalo nulo si esperas que el reporte no tenga dependencia. Si no coincide, la operación falla con 409 para evitar sobrescribir un cambio ajeno.
+	DependenciaIdEsperada *uuid.UUID `json:"dependencia_id_esperada"`
+
+	// UpdatedAtEsperado Versión actual esperada del reporte (updated_at). Envíalo para evitar sobrescribir un cambio más reciente que no hayas visto. Si no coincide con el valor actual, la operación falla con 409.
+	//
+	// Example: 2026-12-20T15:30:00Z
+	UpdatedAtEsperado *time.Time `json:"updated_at_esperado,omitempty"`
+}
+
+// AsignarDependenciaUsuarioRequest Datos para asignar (o desasignar) una dependencia a un usuario.
+type AsignarDependenciaUsuarioRequest struct {
+	// DependenciaId ID de la dependencia a asignar al usuario. Envíalo nulo para quitarle la dependencia al usuario. Si el usuario ya tiene esa dependencia asignada, no cambia nada (idempotente).
+	//
+	// Example: 550e8400-e29b-41d4-a716-446655440000
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 }
 
 // AuthResponse Sesión abierta: token de acceso y datos de la cuenta.
@@ -414,6 +451,14 @@ type CrearDenunciaContenidoRequest struct {
 	MotivoIds []int `json:"motivo_ids"`
 }
 
+// CrearDependenciaRequest Datos para crear una nueva dependencia.
+type CrearDependenciaRequest struct {
+	// Nombre Nombre de la dependencia.
+	//
+	// Example: Protección Civil
+	Nombre string `json:"nombre"`
+}
+
 // CrearIncidenteRequest Tipo de incidente nuevo.
 type CrearIncidenteRequest struct {
 	// Color Se usa el gris por defecto (#757575).
@@ -463,6 +508,11 @@ type CrearMotivoDenunciaRequest struct {
 
 // CrearReporteRequest Datos del reporte nuevo. La foto o el video se suben después.
 type CrearReporteRequest struct {
+	// DependenciaId ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
+	//
+	// Example: 550e8400-e29b-41d4-a716-446655440000
+	DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+
 	// Direccion Dirección legible del punto; arma el título del reporte.
 	//
 	// Example: Calle Flores Magón 8267 · Zona Centro
@@ -573,6 +623,24 @@ type DenunciaMultimedia struct {
 
 	// UserId UUID del usuario que denuncia.
 	UserId uuid.UUID `json:"user_id"`
+}
+
+// Dependencia Dependencia a la que puede asignarse un reporte.
+type Dependencia struct {
+	// EstaActiva Si la dependencia está activa y admite asignaciones.
+	//
+	// Example: true
+	EstaActiva bool `json:"esta_activa"`
+
+	// Id ID de la dependencia.
+	//
+	// Example: 550e8400-e29b-41d4-a716-446655440000
+	Id uuid.UUID `json:"id"`
+
+	// Nombre Nombre de la dependencia.
+	//
+	// Example: Protección Civil
+	Nombre string `json:"nombre"`
 }
 
 // EditarTagRequest Tag del catálogo tal como debe quedar al actualizar un tipo de incidente. Con id, edita ese tag (nombre y peso); sin id, crea uno nuevo, salvo que ya exista un tag con ese nombre (sin importar mayúsculas) que no venga por id en la misma petición: entonces es ese tag. Así reintentar la petición no elimina el tag que creó.
@@ -886,6 +954,9 @@ type Reporte struct {
 	// CreatedAt Fecha de creación.
 	CreatedAt time.Time `json:"created_at"`
 
+	// DependenciaId ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
+
 	// Direccion Dirección enviada por el cliente al crear el reporte.
 	Direccion *string `json:"direccion,omitempty"`
 
@@ -936,6 +1007,9 @@ type ReporteCercano struct {
 	// CreatedAt Fecha de creación.
 	CreatedAt time.Time `json:"created_at"`
 
+	// DependenciaId ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
+
 	// Direccion Dirección enviada por el cliente al crear el reporte.
 	Direccion *string `json:"direccion,omitempty"`
 
@@ -973,6 +1047,9 @@ type ReporteResumen struct {
 
 	// CreatedAt Fecha de creación.
 	CreatedAt time.Time `json:"created_at"`
+
+	// DependenciaId ID de la dependencia asignada al reporte, si tiene alguna. Nulo cuando no está asignado.
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 	// Direccion Dirección enviada por el cliente al crear el reporte.
 	Direccion *string `json:"direccion,omitempty"`
@@ -1291,6 +1368,12 @@ type ListarCentrosParams struct {
 	IncluirInactivos *bool `form:"incluir_inactivos,omitempty" json:"incluir_inactivos,omitempty"`
 }
 
+// ListarDependenciasParams defines parameters for ListarDependencias.
+type ListarDependenciasParams struct {
+	// IncluirInactivas Si es true, incluye también las dependencias inactivas.
+	IncluirInactivas *bool `form:"incluir_inactivas,omitempty" json:"incluir_inactivas,omitempty"`
+}
+
 // ListarIncidentesParams defines parameters for ListarIncidentes.
 type ListarIncidentesParams struct {
 	// IncluirInactivos Si es true, incluye también los tipos de incidente inactivos.
@@ -1495,6 +1578,12 @@ type RegisterJSONRequestBody = RegisterRequest
 // CrearCentroJSONRequestBody defines body for CrearCentro for application/json ContentType.
 type CrearCentroJSONRequestBody = CrearCentroRequest
 
+// CrearDependenciaJSONRequestBody defines body for CrearDependencia for application/json ContentType.
+type CrearDependenciaJSONRequestBody = CrearDependenciaRequest
+
+// ActualizarDependenciaJSONRequestBody defines body for ActualizarDependencia for application/json ContentType.
+type ActualizarDependenciaJSONRequestBody = ActualizarDependenciaRequest
+
 // CrearIncidenteJSONRequestBody defines body for CrearIncidente for application/json ContentType.
 type CrearIncidenteJSONRequestBody = CrearIncidenteRequest
 
@@ -1518,6 +1607,9 @@ type CrearComentarioJSONRequestBody = CrearComentarioRequest
 
 // DenunciarComentarioJSONRequestBody defines body for DenunciarComentario for application/json ContentType.
 type DenunciarComentarioJSONRequestBody DenunciarComentarioJSONBody
+
+// AsignarDependenciaReporteJSONRequestBody defines body for AsignarDependenciaReporte for application/json ContentType.
+type AsignarDependenciaReporteJSONRequestBody = AsignarDependenciaReporteRequest
 
 // CambiarEstadoReporteJSONRequestBody defines body for CambiarEstadoReporte for application/json ContentType.
 type CambiarEstadoReporteJSONRequestBody = CambiarEstadoReporteRequest
@@ -1545,6 +1637,9 @@ type CrearTipoCentroJSONRequestBody = CrearTipoCentroRequest
 
 // CambiarRolUsuarioJSONRequestBody defines body for CambiarRolUsuario for application/json ContentType.
 type CambiarRolUsuarioJSONRequestBody = CambiarRolRequest
+
+// AsignarDependenciaUsuarioJSONRequestBody defines body for AsignarDependenciaUsuario for application/json ContentType.
+type AsignarDependenciaUsuarioJSONRequestBody = AsignarDependenciaUsuarioRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1593,6 +1688,21 @@ type ServerInterface interface {
 	// ObtenerCentro Obtener un centro
 	// (GET /centro/{centroId})
 	ObtenerCentro(c *gin.Context, centroId uuid.UUID)
+	// ListarDependencias Listar dependencias
+	// (GET /dependencias)
+	ListarDependencias(c *gin.Context, params ListarDependenciasParams)
+	// CrearDependencia Crear una dependencia
+	// (POST /dependencias)
+	CrearDependencia(c *gin.Context)
+	// BorrarDependencia Borrar una dependencia
+	// (DELETE /dependencias/{dependenciaId})
+	BorrarDependencia(c *gin.Context, dependenciaId uuid.UUID)
+	// ObtenerDependencia Obtener una dependencia
+	// (GET /dependencias/{dependenciaId})
+	ObtenerDependencia(c *gin.Context, dependenciaId uuid.UUID)
+	// ActualizarDependencia Actualizar una dependencia
+	// (PATCH /dependencias/{dependenciaId})
+	ActualizarDependencia(c *gin.Context, dependenciaId uuid.UUID)
 	// ListarIncidentes Listar tipos de incidente
 	// (GET /incidentes)
 	ListarIncidentes(c *gin.Context, params ListarIncidentesParams)
@@ -1653,6 +1763,9 @@ type ServerInterface interface {
 	// ConfirmarReporteDuplicado Confirmar un reporte duplicado
 	// (POST /reportes/{reporteId}/confirmar-duplicado)
 	ConfirmarReporteDuplicado(c *gin.Context, reporteId ReporteId)
+	// AsignarDependenciaReporte Asignar la dependencia de un reporte
+	// (PATCH /reportes/{reporteId}/dependencia)
+	AsignarDependenciaReporte(c *gin.Context, reporteId ReporteId)
 	// CambiarEstadoReporte Cambiar el estado de un reporte
 	// (PATCH /reportes/{reporteId}/estado)
 	CambiarEstadoReporte(c *gin.Context, reporteId ReporteId)
@@ -1722,6 +1835,12 @@ type ServerInterface interface {
 
 	// (PATCH /users/{userId}/rol)
 	CambiarRolUsuario(c *gin.Context, userId uuid.UUID)
+	// DesasignarDependenciaUsuario Quitar la dependencia de un usuario
+	// (DELETE /usuarios/{userId}/dependencia)
+	DesasignarDependenciaUsuario(c *gin.Context, userId uuid.UUID)
+	// AsignarDependenciaUsuario Asignar una dependencia a un usuario
+	// (PUT /usuarios/{userId}/dependencia)
+	AsignarDependenciaUsuario(c *gin.Context, userId uuid.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2020,6 +2139,127 @@ func (siw *ServerInterfaceWrapper) ObtenerCentro(c *gin.Context) {
 	}
 
 	siw.Handler.ObtenerCentro(c, centroId)
+}
+
+// ListarDependencias operation middleware
+func (siw *ServerInterfaceWrapper) ListarDependencias(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListarDependenciasParams
+
+	// ------------- Optional query parameter "incluir_inactivas" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "incluir_inactivas", c.Request.URL.Query(), &params.IncluirInactivas, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter incluir_inactivas: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListarDependencias(c, params)
+}
+
+// CrearDependencia operation middleware
+func (siw *ServerInterfaceWrapper) CrearDependencia(c *gin.Context) {
+
+	c.Set(string(BearerAuthScopes), []string{"admin"})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CrearDependencia(c)
+}
+
+// BorrarDependencia operation middleware
+func (siw *ServerInterfaceWrapper) BorrarDependencia(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dependenciaId" -------------
+	var dependenciaId uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dependenciaId", c.Param("dependenciaId"), &dependenciaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter dependenciaId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(BearerAuthScopes), []string{"admin"})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BorrarDependencia(c, dependenciaId)
+}
+
+// ObtenerDependencia operation middleware
+func (siw *ServerInterfaceWrapper) ObtenerDependencia(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dependenciaId" -------------
+	var dependenciaId uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dependenciaId", c.Param("dependenciaId"), &dependenciaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter dependenciaId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ObtenerDependencia(c, dependenciaId)
+}
+
+// ActualizarDependencia operation middleware
+func (siw *ServerInterfaceWrapper) ActualizarDependencia(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dependenciaId" -------------
+	var dependenciaId uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dependenciaId", c.Param("dependenciaId"), &dependenciaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter dependenciaId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(BearerAuthScopes), []string{"admin"})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ActualizarDependencia(c, dependenciaId)
 }
 
 // ListarIncidentes operation middleware
@@ -2613,6 +2853,33 @@ func (siw *ServerInterfaceWrapper) ConfirmarReporteDuplicado(c *gin.Context) {
 	}
 
 	siw.Handler.ConfirmarReporteDuplicado(c, reporteId)
+}
+
+// AsignarDependenciaReporte operation middleware
+func (siw *ServerInterfaceWrapper) AsignarDependenciaReporte(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reporteId" -------------
+	var reporteId ReporteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reporteId", c.Param("reporteId"), &reporteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter reporteId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(BearerAuthScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AsignarDependenciaReporte(c, reporteId)
 }
 
 // CambiarEstadoReporte operation middleware
@@ -3274,6 +3541,60 @@ func (siw *ServerInterfaceWrapper) CambiarRolUsuario(c *gin.Context) {
 	siw.Handler.CambiarRolUsuario(c, userId)
 }
 
+// DesasignarDependenciaUsuario operation middleware
+func (siw *ServerInterfaceWrapper) DesasignarDependenciaUsuario(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", c.Param("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter userId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(BearerAuthScopes), []string{"admin"})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DesasignarDependenciaUsuario(c, userId)
+}
+
+// AsignarDependenciaUsuario operation middleware
+func (siw *ServerInterfaceWrapper) AsignarDependenciaUsuario(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", c.Param("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter userId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(BearerAuthScopes), []string{"admin"})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AsignarDependenciaUsuario(c, userId)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -3305,6 +3626,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/auth/register", wrapper.Register)
 	router.GET(options.BaseURL+"/centro", wrapper.ListarCentros)
 	router.POST(options.BaseURL+"/centro", wrapper.CrearCentro)
+	router.GET(options.BaseURL+"/dependencias", wrapper.ListarDependencias)
+	router.POST(options.BaseURL+"/dependencias", wrapper.CrearDependencia)
 	router.GET(options.BaseURL+"/incidentes", wrapper.ListarIncidentes)
 	router.POST(options.BaseURL+"/incidentes", wrapper.CrearIncidente)
 	router.GET(options.BaseURL+"/motivos-denuncia", wrapper.ListarMotivosDenuncia)
@@ -3324,6 +3647,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/reportes/:reporteId/multimedia/:multimediaId/denuncias", wrapper.DenunciarMultimedia)
 	router.GET(options.BaseURL+"/tipos-centro/:tipoCentroId", wrapper.ObtenerTipoCentro)
 	router.GET(options.BaseURL+"/centro/:centroId", wrapper.ObtenerCentro)
+	router.DELETE(options.BaseURL+"/dependencias/:dependenciaId", wrapper.BorrarDependencia)
+	router.GET(options.BaseURL+"/dependencias/:dependenciaId", wrapper.ObtenerDependencia)
+	router.PATCH(options.BaseURL+"/dependencias/:dependenciaId", wrapper.ActualizarDependencia)
 	router.POST(options.BaseURL+"/auth/google", wrapper.LoginGoogle)
 	router.DELETE(options.BaseURL+"/reportes/:reporteId/multimedia/:multimediaId", wrapper.BorrarMultimedia)
 	router.GET(options.BaseURL+"/roles", wrapper.ListarRoles)
@@ -3341,22 +3667,25 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/auth/me", wrapper.Me)
 	router.DELETE(options.BaseURL+"/roles/:rolId", wrapper.BorrarRol)
 	router.PATCH(options.BaseURL+"/roles/:rolId", wrapper.ActualizarRol)
-	router.PATCH(options.BaseURL+"/reportes/:reporteId/avistamientos", wrapper.AgregarAvistamiento)
+	router.PATCH(options.BaseURL+"/reportes/:reporteId/dependencia", wrapper.AsignarDependenciaReporte)
 	router.DELETE(options.BaseURL+"/riesgo/datasets/:sha256", wrapper.EliminarDatasetHistorico)
 	router.POST(options.BaseURL+"/incidentes/:incidenteId/tags", wrapper.AgregarTags)
-	router.PATCH(options.BaseURL+"/reportes/:reporteId/estado", wrapper.CambiarEstadoReporte)
 	router.POST(options.BaseURL+"/auth/refresh", wrapper.Refresh)
+	router.DELETE(options.BaseURL+"/usuarios/:userId/dependencia", wrapper.DesasignarDependenciaUsuario)
+	router.PUT(options.BaseURL+"/usuarios/:userId/dependencia", wrapper.AsignarDependenciaUsuario)
+	router.PATCH(options.BaseURL+"/reportes/:reporteId/avistamientos", wrapper.AgregarAvistamiento)
 	router.GET(options.BaseURL+"/riesgo/exportar", wrapper.ExportarRiesgo)
 	router.PATCH(options.BaseURL+"/users/:userId/rol", wrapper.CambiarRolUsuario)
 	router.POST(options.BaseURL+"/auth/logout", wrapper.Logout)
-	router.PUT(options.BaseURL+"/reportes/:reporteId/tags", wrapper.ActualizarTagsReporte)
+	router.PATCH(options.BaseURL+"/reportes/:reporteId/estado", wrapper.CambiarEstadoReporte)
 	router.POST(options.BaseURL+"/auth/recovery", wrapper.SolicitarRecuperacion)
-	router.DELETE(options.BaseURL+"/reportes/:reporteId/historico", wrapper.DesmarcarReporteHistorico)
-	router.PUT(options.BaseURL+"/reportes/:reporteId/historico", wrapper.MarcarReporteHistorico)
+	router.PUT(options.BaseURL+"/reportes/:reporteId/tags", wrapper.ActualizarTagsReporte)
 	router.POST(options.BaseURL+"/auth/recovery/verify", wrapper.VerificarRecuperacion)
 	router.POST(options.BaseURL+"/auth/recovery/reset", wrapper.RestablecerContrasena)
-	router.GET(options.BaseURL+"/reportes/cercanos", wrapper.ListarReportesCercanos)
+	router.DELETE(options.BaseURL+"/reportes/:reporteId/historico", wrapper.DesmarcarReporteHistorico)
+	router.PUT(options.BaseURL+"/reportes/:reporteId/historico", wrapper.MarcarReporteHistorico)
 	router.DELETE(options.BaseURL+"/auth/:userId", wrapper.EliminarUsuario)
+	router.GET(options.BaseURL+"/reportes/cercanos", wrapper.ListarReportesCercanos)
 	router.GET(options.BaseURL+"/reportes/me", wrapper.ListarMisReportes)
 	router.POST(options.BaseURL+"/reportes/:reporteId/confirmar-duplicado", wrapper.ConfirmarReporteDuplicado)
 }
@@ -4448,6 +4777,405 @@ func (response ObtenerCentro404JSONResponse) VisitObtenerCentroResponse(w http.R
 type ObtenerCentro500JSONResponse ErrorResponse
 
 func (response ObtenerCentro500JSONResponse) VisitObtenerCentroResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarDependenciasRequestObject struct {
+	Params ListarDependenciasParams
+}
+
+type ListarDependenciasResponseObject interface {
+	VisitListarDependenciasResponse(w http.ResponseWriter) error
+}
+
+type ListarDependencias200JSONResponse []Dependencia
+
+func (response ListarDependencias200JSONResponse) VisitListarDependenciasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarDependencias401JSONResponse ErrorResponse
+
+func (response ListarDependencias401JSONResponse) VisitListarDependenciasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarDependencias500JSONResponse ErrorResponse
+
+func (response ListarDependencias500JSONResponse) VisitListarDependenciasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependenciaRequestObject struct {
+	Body *CrearDependenciaJSONRequestBody
+}
+
+type CrearDependenciaResponseObject interface {
+	VisitCrearDependenciaResponse(w http.ResponseWriter) error
+}
+
+type CrearDependencia201JSONResponse Dependencia
+
+func (response CrearDependencia201JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependencia400JSONResponse ErrorResponse
+
+func (response CrearDependencia400JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependencia401JSONResponse ErrorResponse
+
+func (response CrearDependencia401JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependencia403JSONResponse ErrorResponse
+
+func (response CrearDependencia403JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependencia409JSONResponse ErrorResponse
+
+func (response CrearDependencia409JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CrearDependencia500JSONResponse ErrorResponse
+
+func (response CrearDependencia500JSONResponse) VisitCrearDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BorrarDependenciaRequestObject struct {
+	DependenciaId uuid.UUID `json:"dependenciaId"`
+}
+
+type BorrarDependenciaResponseObject interface {
+	VisitBorrarDependenciaResponse(w http.ResponseWriter) error
+}
+
+type BorrarDependencia204Response struct {
+}
+
+func (response BorrarDependencia204Response) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type BorrarDependencia400JSONResponse ErrorResponse
+
+func (response BorrarDependencia400JSONResponse) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BorrarDependencia401JSONResponse ErrorResponse
+
+func (response BorrarDependencia401JSONResponse) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BorrarDependencia403JSONResponse ErrorResponse
+
+func (response BorrarDependencia403JSONResponse) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BorrarDependencia404JSONResponse ErrorResponse
+
+func (response BorrarDependencia404JSONResponse) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BorrarDependencia500JSONResponse ErrorResponse
+
+func (response BorrarDependencia500JSONResponse) VisitBorrarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObtenerDependenciaRequestObject struct {
+	DependenciaId uuid.UUID `json:"dependenciaId"`
+}
+
+type ObtenerDependenciaResponseObject interface {
+	VisitObtenerDependenciaResponse(w http.ResponseWriter) error
+}
+
+type ObtenerDependencia200JSONResponse Dependencia
+
+func (response ObtenerDependencia200JSONResponse) VisitObtenerDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObtenerDependencia401JSONResponse ErrorResponse
+
+func (response ObtenerDependencia401JSONResponse) VisitObtenerDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObtenerDependencia404JSONResponse ErrorResponse
+
+func (response ObtenerDependencia404JSONResponse) VisitObtenerDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObtenerDependencia500JSONResponse ErrorResponse
+
+func (response ObtenerDependencia500JSONResponse) VisitObtenerDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependenciaRequestObject struct {
+	DependenciaId uuid.UUID `json:"dependenciaId"`
+	Body          *ActualizarDependenciaJSONRequestBody
+}
+
+type ActualizarDependenciaResponseObject interface {
+	VisitActualizarDependenciaResponse(w http.ResponseWriter) error
+}
+
+type ActualizarDependencia200JSONResponse Dependencia
+
+func (response ActualizarDependencia200JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia400JSONResponse ErrorResponse
+
+func (response ActualizarDependencia400JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia401JSONResponse ErrorResponse
+
+func (response ActualizarDependencia401JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia403JSONResponse ErrorResponse
+
+func (response ActualizarDependencia403JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia404JSONResponse ErrorResponse
+
+func (response ActualizarDependencia404JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia409JSONResponse ErrorResponse
+
+func (response ActualizarDependencia409JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActualizarDependencia500JSONResponse ErrorResponse
+
+func (response ActualizarDependencia500JSONResponse) VisitActualizarDependenciaResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6230,6 +6958,113 @@ func (response ConfirmarReporteDuplicado500JSONResponse) VisitConfirmarReporteDu
 	return err
 }
 
+type AsignarDependenciaReporteRequestObject struct {
+	ReporteId ReporteId `json:"reporteId"`
+	Body      *AsignarDependenciaReporteJSONRequestBody
+}
+
+type AsignarDependenciaReporteResponseObject interface {
+	VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error
+}
+
+type AsignarDependenciaReporte200JSONResponse Reporte
+
+func (response AsignarDependenciaReporte200JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte400JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte400JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte401JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte401JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte403JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte403JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte404JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte404JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte409JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte409JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaReporte500JSONResponse ErrorResponse
+
+func (response AsignarDependenciaReporte500JSONResponse) VisitAsignarDependenciaReporteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CambiarEstadoReporteRequestObject struct {
 	ReporteId ReporteId `json:"reporteId"`
 	Body      *CambiarEstadoReporteJSONRequestBody
@@ -6411,6 +7246,20 @@ func (response DesmarcarReporteHistorico404JSONResponse) VisitDesmarcarReporteHi
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesmarcarReporteHistorico409JSONResponse ErrorResponse
+
+func (response DesmarcarReporteHistorico409JSONResponse) VisitDesmarcarReporteHistoricoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8332,6 +9181,205 @@ func (response CambiarRolUsuario500JSONResponse) VisitCambiarRolUsuarioResponse(
 	return err
 }
 
+type DesasignarDependenciaUsuarioRequestObject struct {
+	UserId uuid.UUID `json:"userId"`
+}
+
+type DesasignarDependenciaUsuarioResponseObject interface {
+	VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error
+}
+
+type DesasignarDependenciaUsuario200JSONResponse Usuario
+
+func (response DesasignarDependenciaUsuario200JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesasignarDependenciaUsuario401JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario401JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesasignarDependenciaUsuario403JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario403JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesasignarDependenciaUsuario404JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario404JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesasignarDependenciaUsuario409JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario409JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesasignarDependenciaUsuario500JSONResponse ErrorResponse
+
+func (response DesasignarDependenciaUsuario500JSONResponse) VisitDesasignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuarioRequestObject struct {
+	UserId uuid.UUID `json:"userId"`
+	Body   *AsignarDependenciaUsuarioJSONRequestBody
+}
+
+type AsignarDependenciaUsuarioResponseObject interface {
+	VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error
+}
+
+type AsignarDependenciaUsuario200JSONResponse Usuario
+
+func (response AsignarDependenciaUsuario200JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario400JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario400JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario401JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario401JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario403JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario403JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario404JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario404JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario409JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario409JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AsignarDependenciaUsuario500JSONResponse ErrorResponse
+
+func (response AsignarDependenciaUsuario500JSONResponse) VisitAsignarDependenciaUsuarioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// BuscarArea Buscar reportes y centros en un área
@@ -8379,6 +9427,21 @@ type StrictServerInterface interface {
 	// ObtenerCentro Obtener un centro
 	// (GET /centro/{centroId})
 	ObtenerCentro(ctx context.Context, request ObtenerCentroRequestObject) (ObtenerCentroResponseObject, error)
+	// ListarDependencias Listar dependencias
+	// (GET /dependencias)
+	ListarDependencias(ctx context.Context, request ListarDependenciasRequestObject) (ListarDependenciasResponseObject, error)
+	// CrearDependencia Crear una dependencia
+	// (POST /dependencias)
+	CrearDependencia(ctx context.Context, request CrearDependenciaRequestObject) (CrearDependenciaResponseObject, error)
+	// BorrarDependencia Borrar una dependencia
+	// (DELETE /dependencias/{dependenciaId})
+	BorrarDependencia(ctx context.Context, request BorrarDependenciaRequestObject) (BorrarDependenciaResponseObject, error)
+	// ObtenerDependencia Obtener una dependencia
+	// (GET /dependencias/{dependenciaId})
+	ObtenerDependencia(ctx context.Context, request ObtenerDependenciaRequestObject) (ObtenerDependenciaResponseObject, error)
+	// ActualizarDependencia Actualizar una dependencia
+	// (PATCH /dependencias/{dependenciaId})
+	ActualizarDependencia(ctx context.Context, request ActualizarDependenciaRequestObject) (ActualizarDependenciaResponseObject, error)
 	// ListarIncidentes Listar tipos de incidente
 	// (GET /incidentes)
 	ListarIncidentes(ctx context.Context, request ListarIncidentesRequestObject) (ListarIncidentesResponseObject, error)
@@ -8439,6 +9502,9 @@ type StrictServerInterface interface {
 	// ConfirmarReporteDuplicado Confirmar un reporte duplicado
 	// (POST /reportes/{reporteId}/confirmar-duplicado)
 	ConfirmarReporteDuplicado(ctx context.Context, request ConfirmarReporteDuplicadoRequestObject) (ConfirmarReporteDuplicadoResponseObject, error)
+	// AsignarDependenciaReporte Asignar la dependencia de un reporte
+	// (PATCH /reportes/{reporteId}/dependencia)
+	AsignarDependenciaReporte(ctx context.Context, request AsignarDependenciaReporteRequestObject) (AsignarDependenciaReporteResponseObject, error)
 	// CambiarEstadoReporte Cambiar el estado de un reporte
 	// (PATCH /reportes/{reporteId}/estado)
 	CambiarEstadoReporte(ctx context.Context, request CambiarEstadoReporteRequestObject) (CambiarEstadoReporteResponseObject, error)
@@ -8508,6 +9574,12 @@ type StrictServerInterface interface {
 
 	// (PATCH /users/{userId}/rol)
 	CambiarRolUsuario(ctx context.Context, request CambiarRolUsuarioRequestObject) (CambiarRolUsuarioResponseObject, error)
+	// DesasignarDependenciaUsuario Quitar la dependencia de un usuario
+	// (DELETE /usuarios/{userId}/dependencia)
+	DesasignarDependenciaUsuario(ctx context.Context, request DesasignarDependenciaUsuarioRequestObject) (DesasignarDependenciaUsuarioResponseObject, error)
+	// AsignarDependenciaUsuario Asignar una dependencia a un usuario
+	// (PUT /usuarios/{userId}/dependencia)
+	AsignarDependenciaUsuario(ctx context.Context, request AsignarDependenciaUsuarioRequestObject) (AsignarDependenciaUsuarioResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx *gin.Context, request any) (any, error)
@@ -9006,6 +10078,148 @@ func (sh *strictHandler) ObtenerCentro(ctx *gin.Context, centroId uuid.UUID) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ObtenerCentroResponseObject); ok {
 		if err := validResponse.VisitObtenerCentroResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListarDependencias operation middleware
+func (sh *strictHandler) ListarDependencias(ctx *gin.Context, params ListarDependenciasParams) {
+	var request ListarDependenciasRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListarDependencias(ctx, request.(ListarDependenciasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListarDependencias")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListarDependenciasResponseObject); ok {
+		if err := validResponse.VisitListarDependenciasResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CrearDependencia operation middleware
+func (sh *strictHandler) CrearDependencia(ctx *gin.Context) {
+	var request CrearDependenciaRequestObject
+
+	var body CrearDependenciaJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CrearDependencia(ctx, request.(CrearDependenciaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CrearDependencia")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CrearDependenciaResponseObject); ok {
+		if err := validResponse.VisitCrearDependenciaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BorrarDependencia operation middleware
+func (sh *strictHandler) BorrarDependencia(ctx *gin.Context, dependenciaId uuid.UUID) {
+	var request BorrarDependenciaRequestObject
+
+	request.DependenciaId = dependenciaId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.BorrarDependencia(ctx, request.(BorrarDependenciaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BorrarDependencia")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(BorrarDependenciaResponseObject); ok {
+		if err := validResponse.VisitBorrarDependenciaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ObtenerDependencia operation middleware
+func (sh *strictHandler) ObtenerDependencia(ctx *gin.Context, dependenciaId uuid.UUID) {
+	var request ObtenerDependenciaRequestObject
+
+	request.DependenciaId = dependenciaId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ObtenerDependencia(ctx, request.(ObtenerDependenciaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ObtenerDependencia")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ObtenerDependenciaResponseObject); ok {
+		if err := validResponse.VisitObtenerDependenciaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ActualizarDependencia operation middleware
+func (sh *strictHandler) ActualizarDependencia(ctx *gin.Context, dependenciaId uuid.UUID) {
+	var request ActualizarDependenciaRequestObject
+
+	request.DependenciaId = dependenciaId
+
+	var body ActualizarDependenciaJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ActualizarDependencia(ctx, request.(ActualizarDependenciaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActualizarDependencia")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ActualizarDependenciaResponseObject); ok {
+		if err := validResponse.VisitActualizarDependenciaResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -9577,6 +10791,39 @@ func (sh *strictHandler) ConfirmarReporteDuplicado(ctx *gin.Context, reporteId R
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ConfirmarReporteDuplicadoResponseObject); ok {
 		if err := validResponse.VisitConfirmarReporteDuplicadoResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AsignarDependenciaReporte operation middleware
+func (sh *strictHandler) AsignarDependenciaReporte(ctx *gin.Context, reporteId ReporteId) {
+	var request AsignarDependenciaReporteRequestObject
+
+	request.ReporteId = reporteId
+
+	var body AsignarDependenciaReporteJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AsignarDependenciaReporte(ctx, request.(AsignarDependenciaReporteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AsignarDependenciaReporte")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AsignarDependenciaReporteResponseObject); ok {
+		if err := validResponse.VisitAsignarDependenciaReporteResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -10233,6 +11480,65 @@ func (sh *strictHandler) CambiarRolUsuario(ctx *gin.Context, userId uuid.UUID) {
 	}
 }
 
+// DesasignarDependenciaUsuario operation middleware
+func (sh *strictHandler) DesasignarDependenciaUsuario(ctx *gin.Context, userId uuid.UUID) {
+	var request DesasignarDependenciaUsuarioRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DesasignarDependenciaUsuario(ctx, request.(DesasignarDependenciaUsuarioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DesasignarDependenciaUsuario")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DesasignarDependenciaUsuarioResponseObject); ok {
+		if err := validResponse.VisitDesasignarDependenciaUsuarioResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AsignarDependenciaUsuario operation middleware
+func (sh *strictHandler) AsignarDependenciaUsuario(ctx *gin.Context, userId uuid.UUID) {
+	var request AsignarDependenciaUsuarioRequestObject
+
+	request.UserId = userId
+
+	var body AsignarDependenciaUsuarioJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AsignarDependenciaUsuario(ctx, request.(AsignarDependenciaUsuarioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AsignarDependenciaUsuario")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AsignarDependenciaUsuarioResponseObject); ok {
+		if err := validResponse.VisitAsignarDependenciaUsuarioResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
@@ -10559,6 +11865,330 @@ var swaggerSpec = []string{
 	"TJuRZuf7waur4XUZ+100nSlrTkqRTz6OhCZj7Lh+09QHL6AMYTj5H0khtrv9MNFpygxl0pHCrKFYxlDS",
 	"LhbSwu9YxVBNFMKqIYB1VAT5zyfP/zMURuc2wg6wwyVXvJ8XWt8qX+/bdLTudljHvgMT9+0oQauPyMS7",
 	"fYZvQIlLKkQWBjDZ+dxIavDh9Yf/MwA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

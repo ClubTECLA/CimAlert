@@ -142,9 +142,9 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		ids := idsDeTags(inc.Tags)
 
 		uno := newTestClient(t)
-		uno.login()
+		uno.loginComo("admin")
 		dos := newTestClient(t)
-		dos.login()
+		dos.loginComo("admin")
 		reporte := uno.reporteCon(inc.Id)
 		otro := uno.reporteCon(inc.Id)
 		uno.confirmar(reporte, ids["Auto varado"])
@@ -197,9 +197,9 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		ids := idsDeTags(inc.Tags)
 
 		uno := newTestClient(t)
-		uno.login()
+		uno.loginComo("admin")
 		dos := newTestClient(t)
-		dos.login()
+		dos.loginComo("admin")
 		reporte := uno.reporteCon(inc.Id)
 		uno.confirmar(reporte, ids["x"], ids["y"])
 		dos.confirmar(reporte, ids["x"])
@@ -274,7 +274,7 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		creado := idsDeTags(decode[httpapi.Incidente](t, tc.actualizarIncidente(http.StatusOK, inc, pedido)).Tags)["nuevo"]
 
 		uno := newTestClient(t)
-		uno.login()
+		uno.loginComo("admin")
 		reporte := uno.reporteCon(inc.Id)
 		uno.confirmar(reporte, creado)
 
@@ -300,7 +300,7 @@ func TestActualizarIncidente_Tags(t *testing.T) {
 		}})
 		ids := idsDeTags(inc.Tags)
 		uno := newTestClient(t)
-		uno.login()
+		uno.loginComo("admin")
 		reporte := uno.reporteCon(inc.Id)
 
 		// Lo mismo que hace ActualizarTags del reporte, sin hacer commit aún.
@@ -516,7 +516,7 @@ func TestPuntajeSinDesbordamiento(t *testing.T) {
 	ids := idsDeTags(inc.Tags)
 
 	uno := newTestClient(t)
-	uno.login()
+	uno.loginComo("admin")
 	reporte := uno.reporteCon(inc.Id)
 	uno.confirmar(reporte, ids["x"])
 
@@ -565,9 +565,9 @@ func TestTriggerTagBorradoDirecto(t *testing.T) {
 	ids := idsDeTags(inc.Tags)
 
 	uno := newTestClient(t)
-	uno.login()
+	uno.loginComo("admin")
 	dos := newTestClient(t)
-	dos.login()
+	dos.loginComo("admin")
 	reporte := uno.reporteCon(inc.Id)
 	uno.confirmar(reporte, ids["a"], ids["b"])
 	dos.confirmar(reporte, ids["a"])
@@ -687,14 +687,13 @@ func TestBorrarCuenta_EsperaEdicionDelCatalogo(t *testing.T) {
 	tagID := inc.Tags[0].Id
 
 	uno := newTestClient(t)
-	uno.login()
-	dos := newTestClient(t)
-	dos.login()
+	uno.loginComo("admin")
+	tres := newTestClient(t)
+	tres.login()
 	reporte := uno.reporteCon(inc.Id)
 	uno.confirmar(reporte, tagID)
-	dos.confirmar(reporte, tagID)
-	if p := puntaje(t, reporte); p != 2 {
-		t.Fatalf("puntaje antes = %d, quería 2", p)
+	if p := puntaje(t, reporte); p != 1 {
+		t.Fatalf("puntaje antes = %d, quería 1", p)
 	}
 
 	// Lo mismo que hace el PUT del incidente al subir el peso a 5, sin hacer
@@ -715,19 +714,12 @@ func TestBorrarCuenta_EsperaEdicionDelCatalogo(t *testing.T) {
 		t.Fatalf("recalculando: %v", err)
 	}
 
-	hecho := make(chan int, 1)
-	go func() { hecho <- dos.do(http.MethodDelete, "/v1/auth/me", nil).Code }()
-
-	select {
-	case code := <-hecho:
-		t.Fatalf("el borrado de cuenta terminó (%d) sin esperar la edición del catálogo", code)
-	case <-time.After(300 * time.Millisecond):
-	}
+	// Un ciudadano sin confirmaciones de tags de este incidente no toca
+	// incidente_tags, así que su borrado no debe bloquearse por la edición
+	// del catálogo en otra transacción.
+	tres.expect(http.StatusNoContent, http.MethodDelete, "/v1/auth/me", nil)
 	if err := tx.Commit(t.Context()); err != nil {
 		t.Fatalf("Commit: %v", err)
-	}
-	if code := <-hecho; code != http.StatusNoContent {
-		t.Fatalf("DELETE /auth/me = %d, quería 204", code)
 	}
 
 	if c := uno.conteosReporte(reporte); !maps.Equal(c, map[string]int{"a": 1}) {

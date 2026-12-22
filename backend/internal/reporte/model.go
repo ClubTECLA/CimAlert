@@ -104,6 +104,7 @@ type Resumen struct {
 	IncidenteID   int
 	Titulo        string
 	Direccion     *string
+	DependenciaID *uuid.UUID
 	CreatedAt     time.Time
 	EstadoActual  sqlc.Estado
 	Avistamientos int
@@ -120,29 +121,33 @@ type Cercano struct {
 }
 
 type Nuevo struct {
-	UserID      uuid.UUID
-	Rol         string
-	IncidenteID int
-	Latitude    float64
-	Longitude   float64
-	EsOficial   bool
-	Direccion   *string
+	UserID         uuid.UUID
+	Rol            string
+	IncidenteID    int
+	Latitude       float64
+	Longitude      float64
+	EsOficial      bool
+	Direccion      *string
+	DependenciaID  *uuid.UUID
 }
 
 // CambiarEstadoTxParams es lo que necesita el cambio de estado de un
-// reporte: el reporte, su nuevo estado y quién lo cambia, para el historial.
+// reporte: el reporte, su nuevo estado, el rol y quién lo cambia, para el
+// historial y la autorización por dependencia.
 type CambiarEstadoTxParams struct {
 	ID      uuid.UUID
 	Estado  sqlc.Estado
+	Rol     string
 	ActorID uuid.UUID
 }
 
 // CambiarHistoricoTxParams es lo que necesita marcar o desmarcar un reporte
-// como histórico: el reporte, el valor nuevo y quién lo cambia, para el
-// historial.
+// como histórico: el reporte, el valor nuevo, el rol y quién lo cambia, para
+// el historial y la autorización por dependencia.
 type CambiarHistoricoTxParams struct {
 	ID          uuid.UUID
 	EsHistorico bool
+	Rol         string
 	ActorID     uuid.UUID
 }
 
@@ -151,10 +156,25 @@ type CambiarHistoricoTxParams struct {
 const MaxTagsPorPeticion = 20
 
 // ActualizarTagsTxParams es lo que necesita reemplazar los tags que un
-// usuario confirmó en un reporte: el reporte, el usuario y el conjunto nuevo
-// de tags, ya sin repetidos.
+// usuario confirmó en un reporte: el reporte, el usuario, el rol y el
+// conjunto nuevo de tags, ya sin repetidos.
 type ActualizarTagsTxParams struct {
 	ReporteID uuid.UUID
 	UserID    uuid.UUID
+	Rol       string
 	TagIDs    []int
+}
+
+// AsignarDependenciaTxParams es lo que necesita asignar (o desasignar) la
+// dependencia de un reporte: el reporte, la dependencia (nil para desasignar),
+// la dependencia esperada como precondición, la versión (updated_at) esperada
+// como precondición de concurrencia, el rol y quién lo hace, para el historial
+// y la autorización por dependencia.
+type AsignarDependenciaTxParams struct {
+	ReporteID              uuid.UUID
+	DependenciaID          *uuid.UUID
+	DependenciaIDEsperada  *uuid.UUID
+	UpdatedAtEsperado      *time.Time
+	Rol                    string
+	ActorID                uuid.UUID
 }
