@@ -3,6 +3,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
+import { estadoDeStatus } from '@/theme/perfilTokens';
+import { StatusBadge } from '@/components/StatusBadge';
 import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { FileTextIcon } from '@/components/icons/FileTextIcon';
 import { MapIcon } from '@/components/icons/MapIcon';
@@ -106,13 +108,12 @@ export function ReporteCreado({
                 <CategoriaBadge categoria={categoriaPrincipal} color={colorPrincipal} size={32} />
                 <View style={styles.titulos}>
                   <Text style={styles.codigo}>{codigoReporte(reporte.id)}</Text>
-                  <Text style={styles.recibido}>Recibido hoy {hora(recibido)} · pendiente de revisión</Text>
+                  <Text style={styles.recibido}>
+                    Recibido hoy {hora(recibido)}{reporte.status === 'pendiente' ? ' · pendiente de revisión' : ''}
+                  </Text>
                 </View>
               </View>
-              <View style={styles.probable}>
-                <View style={styles.punto} />
-                <Text style={styles.probableTexto}>Probable</Text>
-              </View>
+              <StatusBadge estado={estadoDeStatus[reporte.status]} />
               {reporte.tags.length > 0 && (
                 <View style={styles.etiquetas}>
                   {reporte.tags.map((tag) => (
@@ -296,27 +297,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 13,
     color: colors.textMuted,
-  },
-  probable: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.etiquetaAdvertenciaBg,
-  },
-  punto: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.etiquetaAdvertenciaText,
-  },
-  probableTexto: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: 11,
-    color: colors.etiquetaAdvertenciaText,
   },
   etiquetas: {
     flexDirection: 'row',

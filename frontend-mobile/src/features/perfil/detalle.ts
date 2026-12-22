@@ -1,4 +1,12 @@
 import type { PasoSeguimiento } from '@/types/seguimiento';
+import { estadoStyles } from '@/theme/perfilTokens';
+import { mapearEstadoMio } from './misReportes';
+
+/** Qué significa cada estado abierto para quien reportó. */
+const SUBTITULOS: Partial<Record<string, string>> = {
+  Probable: 'Falta que el equipo lo verifique',
+  Verificado: 'El equipo confirmó el incidente',
+};
 
 /**
  * Seguimiento derivado del estado actual: el backend no guarda un historial de pasos.
@@ -13,7 +21,7 @@ export function pasosDeSeguimiento(
   const enviado: PasoSeguimiento = {
     id: 'enviado',
     titulo: 'Reporte enviado',
-    subtitulo: 'Recibido por el sistema',
+    subtitulo: 'Quedó registrado',
     hora: hora(creado),
     estado: 'completado',
   };
@@ -33,14 +41,15 @@ export function pasosDeSeguimiento(
     ];
   }
 
-  const enRevision = estado === 'Probable' || estado === 'Verificado';
+  // Sin subtítulo propio (Pendiente o un estado desconocido) nadie lo ha revisado: tampoco hay hora que mostrar.
+  const subtitulo = SUBTITULOS[estado];
   return [
     enviado,
     {
       id: 'revision',
-      titulo: enRevision ? 'En revisión por el equipo' : 'En espera de revisión',
-      subtitulo: enRevision ? 'El equipo lo está revisando' : 'Aún sin revisar',
-      hora: enRevision ? hora(actualizado) : '–',
+      titulo: estadoStyles[mapearEstadoMio(estado)].label,
+      subtitulo: subtitulo ?? 'Aún sin revisar',
+      hora: subtitulo ? hora(actualizado) : '–',
       estado: 'activo',
     },
     { id: 'resuelto', titulo: 'Resuelto', subtitulo: 'Te avisaremos cuando termine', hora: '–', estado: 'pendiente' },
