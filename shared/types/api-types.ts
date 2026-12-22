@@ -1448,6 +1448,11 @@ export interface components {
             created_at: string;
             /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
             terminos_version?: string | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id: string | null;
         };
         /** @description Sesión abierta: token de acceso y datos de la cuenta. */
         auth_response: {
@@ -1517,6 +1522,11 @@ export interface components {
             rol_name: string;
             /** @description Versión de los Términos y Condiciones que el usuario aceptó. Null si nunca aceptó (por ejemplo, el administrador sembrado). */
             terminos_version?: string | null;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id: string | null;
         };
         /** @description Refresh token de una sesión móvil. */
         refresh_request: {
@@ -1736,6 +1746,11 @@ export interface components {
             /** Format: email */
             email: string | null;
             rol_name: string;
+            /**
+             * Format: uuid
+             * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
+             */
+            dependencia_id?: string | null;
         };
         /** @description Rol del sistema. */
         rol: {
