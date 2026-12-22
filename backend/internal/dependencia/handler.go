@@ -113,6 +113,7 @@ func toUsuarioRespuesta(u sqlc.User) httpapi.Usuario {
 		Username:       u.Username,
 		CreatedAt:      u.CreatedAt,
 		TerminosVersion: u.TerminosVersion,
+		DependenciaId:  u.DependenciaID,
 	}
 }
 

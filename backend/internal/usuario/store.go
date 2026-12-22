@@ -302,14 +302,15 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 			}
 		}
 
+		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
+		if err != nil {
+			return err
+		}
+		dependenciaID = objetivoCompleto.DependenciaID
+
 		if objetivo.RolID == arg.RolID {
 			// Mismo rol: nada que registrar.
 			u, err = q.UpdateUserRol(ctx, sqlc.UpdateUserRolParams{ID: arg.UserID, RolID: arg.RolID})
-			return err
-		}
-
-		objetivoCompleto, err := q.GetUserByID(ctx, arg.UserID)
-		if err != nil {
 			return err
 		}
 
@@ -334,7 +335,6 @@ func (s *Store) CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.
 		// Si el usuario cambia a ciudadano, pierde su dependencia asignada.
 		// Si era el único usuario de esa dependencia, sus reportes abiertos
 		// quedan sin dependencia asignada.
-		dependenciaID = objetivoCompleto.DependenciaID
 		if strings.EqualFold(arg.RolNombre, "ciudadano") && dependenciaID != nil {
 			// Desasignar la dependencia del usuario.
 			if _, err = q.DesasignarDependenciaUsuario(ctx, arg.UserID); err != nil {

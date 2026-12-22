@@ -225,7 +225,7 @@ type AuthResponse struct {
 		CreatedAt time.Time `json:"created_at"`
 
 		// DependenciaId ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
-		DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+		DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 		// Email Correo de la cuenta.
 		Email openapi_types.Email `json:"email"`
@@ -474,7 +474,7 @@ type CrearReporteRequest struct {
 	// DependenciaId ID de la dependencia a la que se asigna el reporte (ver GET /dependencias). Solo roles distintos de ciudadano pueden asignarla; un ciudadano no puede enviar este campo con valor.
 	//
 	// Example: 550e8400-e29b-41d4-a716-446655440000
-	DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 	// Direccion Dirección legible del punto; arma el título del reporte.
 	//
@@ -638,7 +638,7 @@ type GoogleAuthResponse struct {
 		CreatedAt time.Time `json:"created_at"`
 
 		// DependenciaId ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
-		DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+		DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 		// Email Correo de la cuenta.
 		Email openapi_types.Email `json:"email"`
@@ -1063,7 +1063,7 @@ type Usuario struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	// DependenciaId ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
-	DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 	// Email Correo de la cuenta.
 	Email openapi_types.Email `json:"email"`
@@ -1096,7 +1096,7 @@ type UsuarioCorreo struct {
 // UsuarioMeResponse Cuenta del usuario autenticado.
 type UsuarioMeResponse struct {
 	// DependenciaId ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
-	DependenciaId *uuid.UUID `json:"dependencia_id,omitempty"`
+	DependenciaId *uuid.UUID `json:"dependencia_id"`
 
 	// Email Correo de la cuenta.
 	Email openapi_types.Email `json:"email"`
