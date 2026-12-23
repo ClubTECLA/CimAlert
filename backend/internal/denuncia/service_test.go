@@ -91,7 +91,7 @@ func (f *fakeStore) ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, i
 	return m, nil
 }
 
-func (f *fakeStore) BorrarMotivo(ctx context.Context, id int) error {
+func (f *fakeStore) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error {
 	if f.err != nil {
 		return f.err
 	}

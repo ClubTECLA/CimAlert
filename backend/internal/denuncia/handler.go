@@ -137,12 +137,16 @@ func (h *Handler) ActualizarMotivoDenuncia(ctx context.Context, request httpapi.
 
 // BorrarMotivoDenuncia borra un motivo. Solo roles de gestión.
 func (h *Handler) BorrarMotivoDenuncia(ctx context.Context, request httpapi.BorrarMotivoDenunciaRequestObject) (httpapi.BorrarMotivoDenunciaResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
 	rol, _ := middleware.RolFromContext(ctx)
 	if !PuedeGestionar(rol) {
 		return nil, ErrNoGestionaMotivos
 	}
 
-	if err := h.svc.BorrarMotivo(ctx, int(request.MotivoId)); err != nil {
+	if err := h.svc.BorrarMotivo(ctx, userID, int(request.MotivoId)); err != nil {
 		return nil, err
 	}
 	return httpapi.BorrarMotivoDenuncia204Response{}, nil

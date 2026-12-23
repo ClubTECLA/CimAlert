@@ -18,7 +18,7 @@ type store interface {
 	ObtenerMotivo(ctx context.Context, id int) (sqlc.MotivosDenuncium, error)
 	CrearMotivoTx(ctx context.Context, actorID uuid.UUID, nombre string, descripcion *string) (sqlc.MotivosDenuncium, error)
 	ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id int, nombre *string, descripcion *string, estaActivo *bool) (sqlc.MotivosDenuncium, error)
-	BorrarMotivo(ctx context.Context, id int) error
+	BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error
 	ListarMotivosPorIDs(ctx context.Context, motivoIDs []int) ([]sqlc.MotivosDenuncium, error)
 	ComentarioPerteneceAReporte(ctx context.Context, comentarioID int, reporteID uuid.UUID) error
 	DenunciaComentarioPorUsuario(ctx context.Context, comentarioID int, userID uuid.UUID) (sqlc.ComentarioDenuncia, error)
@@ -107,8 +107,8 @@ func (s *Service) ActualizarMotivo(ctx context.Context, actorID uuid.UUID, id in
 	return m, nil
 }
 
-func (s *Service) BorrarMotivo(ctx context.Context, id int) error {
-	return s.store.BorrarMotivo(ctx, id)
+func (s *Service) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error {
+	return s.store.BorrarMotivo(ctx, actorID, id)
 }
 
 // validarMotivosIDs comprueba que todos los IDs enviados existan y estén

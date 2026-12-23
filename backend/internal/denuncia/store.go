@@ -38,6 +38,9 @@ func (s *Store) CrearMotivoTx(ctx context.Context, actorID uuid.UUID, nombre str
 	var motivo sqlc.MotivosDenuncium
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := validarAutoridadGestion(ctx, actorID, q); err != nil {
+			return err
+		}
 		var err error
 		motivo, err = q.CreateMotivoDenuncia(ctx, sqlc.CreateMotivoDenunciaParams{
 			Nombre:      nombre,
@@ -61,6 +64,9 @@ func (s *Store) ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id in
 	var motivo sqlc.MotivosDenuncium
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := validarAutoridadGestion(ctx, actorID, q); err != nil {
+			return err
+		}
 		var err error
 		motivo, err = q.UpdateMotivoDenuncia(ctx, sqlc.UpdateMotivoDenunciaParams{
 			ID:          id,
@@ -82,7 +88,10 @@ func (s *Store) ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id in
 	return motivo, nil
 }
 
-func (s *Store) BorrarMotivo(ctx context.Context, id int) error {
+func (s *Store) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error {
+	if err := validarAutoridadGestion(ctx, actorID, s.Queries); err != nil {
+		return err
+	}
 	rowsAffected, err := s.Queries.DeleteMotivoDenuncia(ctx, id)
 	if err != nil &&
 		(db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") ||
@@ -94,6 +103,24 @@ func (s *Store) BorrarMotivo(ctx context.Context, id int) error {
 	}
 	if rowsAffected == 0 {
 		return ErrMotivoNotFound
+	}
+	return nil
+}
+
+// validarAutoridadGestion revalida dentro del límite de escritura que el actor
+// aún puede gestionar el catálogo de motivos. Evita que una petición admitida
+// con rol de gestión siga escribiendo si el actor fue degradado a ciudadano
+// entre el ingreso y la escritura.
+func validarAutoridadGestion(ctx context.Context, actorID uuid.UUID, q *sqlc.Queries) error {
+	rol, err := q.GetRolNombreDeUsuario(ctx, actorID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return ErrNoGestionaMotivos
+		}
+		return err
+	}
+	if !PuedeGestionar(rol) {
+		return ErrNoGestionaMotivos
 	}
 	return nil
 }
