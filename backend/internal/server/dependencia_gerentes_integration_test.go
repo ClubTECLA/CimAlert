@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -299,5 +300,114 @@ func TestAsignarReporteBloqueaAntesLaDependencia(t *testing.T) {
 	}
 	if status := <-listo; status != http.StatusOK {
 		t.Fatalf("asignar la dependencia: status = %d, quería 200", status)
+	}
+}
+
+// gerente liga un rescatista nuevo a la dependencia y devuelve su cliente.
+func (e *equipo) gerente() (*testClient, uuid.UUID) {
+	e.t.Helper()
+	c := newTestClient(e.t)
+	c.loginComo("rescatista")
+	id := c.usuarioActual()
+	e.admin.expect(http.StatusOK, http.MethodPut, rutaDependenciaDe(id), map[string]any{"dependencia_id": e.dep})
+	return c, id
+}
+
+// enOrden retiene la fila que bloquea sql, lanza las peticiones una por una
+// (cada una cuando la anterior ya espera un bloqueo), suelta la fila y devuelve
+// los status. Así el cruce se da siempre, sin depender de la suerte.
+func (e *equipo) enOrden(sql string, id uuid.UUID, peticiones ...func() *httptest.ResponseRecorder) []int {
+	e.t.Helper()
+	tx, err := testPool(e.t).Begin(e.t.Context())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(e.t.Context(), sql, id); err != nil {
+		e.t.Fatal(err)
+	}
+
+	status := make([]int, len(peticiones))
+	var wg sync.WaitGroup
+	for i, p := range peticiones {
+		wg.Go(func() { status[i] = p().Code })
+		esperando := 0
+		for limite := time.Now().Add(10 * time.Second); esperando <= i; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(limite) {
+				e.t.Fatalf("la petición %d no llegó a esperar un bloqueo", i)
+			}
+			if err := tx.QueryRow(e.t.Context(),
+				`SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted`).Scan(&esperando); err != nil {
+				e.t.Fatal(err)
+			}
+		}
+	}
+	if err := tx.Rollback(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+	wg.Wait()
+	return status
+}
+
+// Un gerente gestiona un reporte mientras un admin le quita la dependencia o el
+// rol. Todas las operaciones bloquean usuario, dependencia y reporte en ese
+// orden, así que se esperan en fila; antes acababan en un bloqueo mutuo (500).
+func TestGestionarReporteMientrasSeQuitaAlGerente(t *testing.T) {
+	revisar := func(t *testing.T, status, quiero []int) {
+		t.Helper()
+		if !slices.Equal(status, quiero) {
+			t.Fatalf("status = %v, quería %v", status, quiero)
+		}
+	}
+
+	t.Run("asignar", func(t *testing.T) {
+		e := nuevoEquipo(t, 1)
+		gerente, id := e.gerente()
+		reporte := e.admin.crearReporte().Id
+		status := e.enOrden(`SELECT 1 FROM reporte WHERE id = $1 FOR UPDATE`, reporte,
+			func() *httptest.ResponseRecorder {
+				return gerente.do(http.MethodPatch, "/v1/reportes/"+reporte.String()+"/dependencia",
+					map[string]any{"dependencia_id": e.dep, "dependencia_id_esperada": nil})
+			},
+			func() *httptest.ResponseRecorder {
+				return e.admin.do(http.MethodDelete, rutaDependenciaDe(id), nil)
+			},
+		)
+		revisar(t, status, []int{http.StatusOK, http.StatusOK})
+	})
+
+	// Otro gerente reabre el reporte a la vez: retiene la dependencia y espera
+	// el reporte. Al degradado le toca después de perder el rol: 403.
+	for _, caso := range []struct {
+		nombre, metodo, sufijo string
+		cuerpo                 any
+	}{
+		{"cambiar estado", http.MethodPatch, "/estado", map[string]any{"estado": "Probable"}},
+		{"eliminar", http.MethodDelete, "", nil},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			e := nuevoEquipo(t, 0)
+			otro, _ := e.gerente()
+			gerente, id := e.gerente()
+			ruta := "/v1/reportes/" + e.reporteAbierto().String()
+			e.admin.expect(http.StatusOK, http.MethodPut, ruta+"/historico", nil)
+			status := e.enOrden(`SELECT 1 FROM dependencias WHERE id = $1 FOR UPDATE`, e.dep,
+				func() *httptest.ResponseRecorder { return otro.do(http.MethodDelete, ruta+"/historico", nil) },
+				func() *httptest.ResponseRecorder {
+					return e.admin.do(http.MethodPatch, cambiarRolRuta(id), map[string]any{"rol": "ciudadano"})
+				},
+				func() *httptest.ResponseRecorder { return gerente.do(caso.metodo, ruta+caso.sufijo, caso.cuerpo) },
+			)
+			revisar(t, status, []int{http.StatusOK, http.StatusOK, http.StatusForbidden})
+		})
+	}
+}
+
+// Al pasar a ciudadano, la respuesta trae dependencia_id nulo, no lo omite.
+func TestCambiarRolDevuelveDependenciaNula(t *testing.T) {
+	e := nuevoEquipo(t, 1)
+	r := decode[map[string]any](t, e.admin.expect(http.StatusOK, http.MethodPatch, cambiarRolRuta(e.gerentes[0]), map[string]any{"rol": "ciudadano"}))
+	if v, ok := r["dependencia_id"]; !ok || v != nil {
+		t.Fatalf("dependencia_id = %v (presente: %v), quería null", v, ok)
 	}
 }
