@@ -11,16 +11,50 @@
 #   safe-downgrade.sh
 #
 # Variables de entorno:
-#   DATABASE_URL    cadena de conexión a PostgreSQL (requerida)
-#   MIGRATIONS_DIR  carpeta con los archivos .sql (default: internal/db/migrations)
-#   BACKUP_DIR      carpeta donde se escriben los respaldos (default: /backups)
+#   DATABASE_URL         cadena de conexión a PostgreSQL (requerida)
+#                        formato: postgres://user:pass@host:port/db?sslmode=disable
+#   MIGRATIONS_DIR       carpeta con los archivos .sql (default: internal/db/migrations)
+#   BACKUP_DIR           carpeta donde se escriben los respaldos (default: /backups)
+#   DOCKER_DB_CONTAINER  nombre del contenedor Docker de PostgreSQL (opcional).
+#                        Si se define, psql y pg_dump se ejecutan con
+#                        docker exec en lugar de usar binarios locales.
 set -eu
 
 MIGRATIONS_DIR="${MIGRATIONS_DIR:-internal/db/migrations}"
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
+DOCKER_DB_CONTAINER="${DOCKER_DB_CONTAINER:-}"
+
+# Extraer componentes de DATABASE_URL para poder usarlos con docker exec.
+# Formato: postgres://user:pass@host:port/dbname?params
+DB_USER=$(echo "$DATABASE_URL" | sed -n 's/.*:\/\/\([^:]*\):.*@.*/\1/p')
+DB_PASSWORD=$(echo "$DATABASE_URL" | sed -n 's/.*:\/\/[^:]*:\([^@]*\)@.*/\1/p')
+DB_NAME=$(echo "$DATABASE_URL" | sed -n 's/.*@[^:]*:[0-9]*\/\([^?]*\).*/\1/p')
+
+psql_cmd() {
+    if [ -n "$DOCKER_DB_CONTAINER" ]; then
+        docker exec -e PGPASSWORD="$DB_PASSWORD" "$DOCKER_DB_CONTAINER" \
+            psql -U "$DB_USER" -d "$DB_NAME" -tAq -c "$1"
+    else
+        psql "$DATABASE_URL" -tAq -c "$1"
+    fi
+}
+
+pg_dump_cmd() {
+    # $1 = archivo de salida, $2... = argumentos de tabla (-t public.tabla)
+    output="$1"
+    shift
+    if [ -n "$DOCKER_DB_CONTAINER" ]; then
+        # Construir el comando pg_dump dentro del contenedor.
+        # Pasar PGPASSWORD y los argumentos de tabla.
+        docker exec -e PGPASSWORD="$DB_PASSWORD" "$DOCKER_DB_CONTAINER" \
+            pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --no-privileges "$@" > "$output"
+    else
+        pg_dump "$DATABASE_URL" --no-owner --no-privileges "$@" > "$output"
+    fi
+}
 
 # 1. Versión actual registrada en la base.
-VERSION=$(psql "$DATABASE_URL" -tAq -c "SELECT version FROM public.schema_migrations ORDER BY version DESC LIMIT 1" 2>/dev/null || true)
+VERSION=$(psql_cmd "SELECT version FROM public.schema_migrations ORDER BY version DESC LIMIT 1" 2>/dev/null || true)
 VERSION=$(echo "$VERSION" | sed 's/^0*//')
 [ -n "$VERSION" ] || { echo "safe-downgrade: no hay schema_migrations; nada que revertir" >&2; exit 0; }
 
@@ -58,7 +92,7 @@ for t in $TABLAS; do
     PG_ARGS="$PG_ARGS -t public.$t"
 done
 
-pg_dump "$DATABASE_URL" --schema=public $PG_ARGS --no-owner --no-privileges > "$ARCHIVO"
+pg_dump_cmd "$ARCHIVO" $PG_ARGS
 
 if [ ! -s "$ARCHIVO" ]; then
     echo "ERROR: el respaldo quedó vacío: $ARCHIVO" >&2
