@@ -63,12 +63,15 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		}
 		return false, err
 	}
+	if rolActor.Suspendido {
+		return false, nil
+	}
 	rol := rolActor.RolName
 
 	if rol == "admin" {
 		return true, nil
 	}
-	if rolActor.Suspendido || !PuedeGestionar(rol) {
+	if !PuedeGestionar(rol) {
 		return false, nil
 	}
 	if reporteDependenciaID == nil {

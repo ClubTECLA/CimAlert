@@ -411,3 +411,30 @@ func TestCambiarRolDevuelveDependenciaNula(t *testing.T) {
 		t.Fatalf("dependencia_id = %v (presente: %v), quería null", v, ok)
 	}
 }
+
+// Un suspendido conserva su token hasta que vence, pero ya no gestiona
+// reportes, aunque sea admin.
+func TestSuspendidoNoGestionaReportes(t *testing.T) {
+	e := nuevoEquipo(t, 1)
+	for _, rol := range []string{"admin", "rescatista"} {
+		c := newTestClient(t)
+		c.loginComo(rol)
+		ruta := "/v1/reportes/" + e.admin.crearReporte().Id.String()
+		e.suspender(c.usuarioActual())
+		for _, p := range []struct {
+			nombre, metodo, sufijo string
+			cuerpo                 any
+		}{
+			{"cambiar estado", http.MethodPatch, "/estado", map[string]any{"estado": "Probable"}},
+			{"marcar histórico", http.MethodPut, "/historico", nil},
+			{"asignar dependencia", http.MethodPatch, "/dependencia", map[string]any{"dependencia_id": e.dep, "dependencia_id_esperada": nil}},
+			{"eliminar", http.MethodDelete, "", nil},
+		} {
+			t.Run(rol+" "+p.nombre, func(t *testing.T) {
+				if r := c.do(p.metodo, ruta+p.sufijo, p.cuerpo); r.Code != http.StatusForbidden {
+					t.Fatalf("status = %d, quería 403: %s", r.Code, r.Body)
+				}
+			})
+		}
+	}
+}
