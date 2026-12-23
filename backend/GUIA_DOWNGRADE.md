@@ -9,38 +9,17 @@ La migración `009_denuncias_contenido` crea tablas que almacenan datos generado
 pre-despliegue también descarta esas escrituras, y volver a aplicar la `009` recrea las tablas
 vacías más el catálogo semilla, sin las denuncias aceptadas.
 
-Además, las FK `user_id` de `comentario_denuncias` y `multimedia_denuncias` no tenían política
-de borrado, así que eliminar una cuenta de usuario fallaba mientras existieran denuncias que la
-referenciaran (transacción revertida, incluido el borrado de archivos).
-
 ## Qué se hizo
 
-### 1. Migración 009 — borrado en cascada de cuenta
-
-En `internal/db/migrations/009_denuncias_contenido.up.sql` se agregó `ON DELETE CASCADE` a las
-dos FK `user_id`:
-
-- `comentario_denuncias_user_id_fkey`
-- `multimedia_denuncias_user_id_fkey`
-
-Así, al borrar una cuenta de usuario, sus denuncias se borran automáticamente y el borrado de
-cuenta ya no se bloquea.
-
-### 2. Test — verificar contenido, no solo largo
-
-En `internal/denuncia/service_test.go`,
-`TestCrearDenunciaComentarioMotivoNuevoNoEsDuplicado` ahora verifica que los motivos devueltos
-sean exactamente `{ID: 1, Nombre: "Spam"}` y `{ID: 2, Nombre: "Ofensivo"}`, sin depender del
-orden del slice. Antes solo contaba elementos (`len != 2`), lo que permitía pasar aunque el
-servicio devolviera motivos con valor cero (`ID: 0, Nombre: ""`).
-
-### 3. Scripts nuevos en `scripts/`
+Se agregaron tres scripts en `scripts/` para hacer un downgrade seguro sin perder datos:
 
 | Archivo | Propósito |
 |---------|-----------|
 | `safe-downgrade.sh` | Reemplaza a `migrate-down 1`. Detecta la versión actual, lee el `.down.sql`, extrae las tablas que va a borrar, hace `pg_dump` verificado de solo esas tablas y luego ejecuta el downgrade. |
 | `backup_tablas.sh` | Respalda tablas arbitrarias a un archivo SQL y verifica que el dump no esté vacío. |
 | `restore_tablas.sh` | Restaura un respaldo con `psql -f`. |
+
+El `Taskfile.yml` ya usa `safe-downgrade.sh` en la tarea `migrate-down`.
 
 ## Cómo usar
 
@@ -57,7 +36,7 @@ export DATABASE_URL="postgres://user:pass@localhost:5432/db?sslmode=disable"
 task migrate-down
 ```
 
-El `Taskfile.yml` ya exporta `DATABASE_URL` y llama a `scripts/safe-downgrade.sh`.
+El `Taskfile.yml` exporta `DATABASE_URL` y llama a `scripts/safe-downgrade.sh`.
 
 ### Opción B: ejecutar el script directamente
 
