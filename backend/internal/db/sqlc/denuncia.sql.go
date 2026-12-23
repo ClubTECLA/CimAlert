@@ -133,14 +133,17 @@ func (q *Queries) CreateMultimediaDenunciaMotivos(ctx context.Context, arg Creat
 	return err
 }
 
-const deleteMotivoDenuncia = `-- name: DeleteMotivoDenuncia :exec
+const deleteMotivoDenuncia = `-- name: DeleteMotivoDenuncia :execrows
 DELETE FROM motivos_denuncia
 WHERE id = $1
 `
 
-func (q *Queries) DeleteMotivoDenuncia(ctx context.Context, id int) error {
-	_, err := q.db.Exec(ctx, deleteMotivoDenuncia, id)
-	return err
+func (q *Queries) DeleteMotivoDenuncia(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMotivoDenuncia, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getComentarioDenunciaByUsuario = `-- name: GetComentarioDenunciaByUsuario :one

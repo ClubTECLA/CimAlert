@@ -83,13 +83,19 @@ func (s *Store) ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id in
 }
 
 func (s *Store) BorrarMotivo(ctx context.Context, id int) error {
-	err := s.Queries.DeleteMotivoDenuncia(ctx, id)
+	rowsAffected, err := s.Queries.DeleteMotivoDenuncia(ctx, id)
 	if err != nil &&
 		(db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") ||
 			db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey")) {
 		return ErrMotivoReferenciado
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return ErrMotivoNotFound
+	}
+	return nil
 }
 
 func (s *Store) ListarMotivosPorIDs(ctx context.Context, motivoIDs []int) ([]sqlc.MotivosDenuncium, error) {

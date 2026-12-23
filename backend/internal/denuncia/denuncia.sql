@@ -26,7 +26,7 @@ SET nombre = COALESCE(sqlc.narg(nombre), nombre),
 WHERE id = sqlc.arg(id)
 RETURNING id, nombre, descripcion, esta_activo, created_at, updated_at;
 
--- name: DeleteMotivoDenuncia :exec
+-- name: DeleteMotivoDenuncia :execrows
 DELETE FROM motivos_denuncia
 WHERE id = $1;
 

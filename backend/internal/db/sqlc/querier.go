@@ -90,7 +90,7 @@ type Querier interface {
 	DeleteIncidenteTagsByUserID(ctx context.Context, addedBy uuid.UUID) error
 	DeleteLocalAuthProviderByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteLocationsByUserID(ctx context.Context, userID uuid.UUID) error
-	DeleteMotivoDenuncia(ctx context.Context, id int) error
+	DeleteMotivoDenuncia(ctx context.Context, id int) (int64, error)
 	DeleteMultimediaByUserID(ctx context.Context, userID uuid.UUID) error
 	DeleteMultimediaDeReporte(ctx context.Context, arg DeleteMultimediaDeReporteParams) (Multimedia, error)
 	DeleteMultimediaPorPaths(ctx context.Context, paths []string) (int64, error)

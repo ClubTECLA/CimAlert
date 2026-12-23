@@ -108,13 +108,7 @@ func (s *Service) ActualizarMotivo(ctx context.Context, actorID uuid.UUID, id in
 }
 
 func (s *Service) BorrarMotivo(ctx context.Context, id int) error {
-	if err := s.store.BorrarMotivo(ctx, id); err != nil {
-		if db.IsNotFound(err) {
-			return ErrMotivoNotFound
-		}
-		return err
-	}
-	return nil
+	return s.store.BorrarMotivo(ctx, id)
 }
 
 // validarMotivosIDs comprueba que todos los IDs enviados existan y estén
@@ -197,15 +191,14 @@ func (s *Service) CrearDenunciaComentario(ctx context.Context, reporteID uuid.UU
 			if db.IsUniqueViolation(err) {
 				return DenunciaConMotivos{}, ErrDenunciaDuplicada
 			}
+			if db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") {
+				return DenunciaConMotivos{}, ErrMotivoInvalido
+			}
 			return DenunciaConMotivos{}, err
 		}
-		motivos := append([]sqlc.MotivosDenuncium{}, ya...)
-		motivosMap := map[int]sqlc.MotivosDenuncium{}
-		for _, m := range motivos {
-			motivosMap[m.ID] = m
-		}
-		for _, id := range nuevos {
-			motivos = append(motivos, motivosMap[id])
+		motivos, err := s.store.ListarMotivosDenunciaComentario(ctx, existente.ID)
+		if err != nil {
+			return DenunciaConMotivos{}, err
 		}
 		return denunciaComentarioADominio(existente, motivos), nil
 	}
@@ -220,6 +213,9 @@ func (s *Service) CrearDenunciaComentario(ctx context.Context, reporteID uuid.UU
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return DenunciaConMotivos{}, ErrDenunciaDuplicada
+		}
+		if db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") {
+			return DenunciaConMotivos{}, ErrMotivoInvalido
 		}
 		if db.IsForeignKeyViolation(err, "comentario_denuncias_comentario_id_fkey") ||
 			db.IsForeignKeyViolation(err, "comentario_denuncias_reporte_id_fkey") {
@@ -279,16 +275,16 @@ func (s *Service) CrearDenunciaMultimedia(ctx context.Context, reporteID uuid.UU
 			if db.IsUniqueViolation(err) {
 				return DenunciaConMotivos{}, ErrDenunciaDuplicada
 			}
+			if db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey") {
+				return DenunciaConMotivos{}, ErrMotivoInvalido
+			}
 			return DenunciaConMotivos{}, err
 		}
-		motivosMap := map[int]sqlc.MotivosDenuncium{}
-		for _, m := range ya {
-			motivosMap[m.ID] = m
+		motivos, err := s.store.ListarMotivosDenunciaMultimedia(ctx, existente.ID)
+		if err != nil {
+			return DenunciaConMotivos{}, err
 		}
-		for _, id := range nuevos {
-			ya = append(ya, motivosMap[id])
-		}
-		return denunciaMultimediaADominio(existente, ya), nil
+		return denunciaMultimediaADominio(existente, motivos), nil
 	}
 
 	d, err := s.store.CrearDenunciaMultimedia(ctx, CrearDenunciaMultimediaParams{
@@ -301,6 +297,9 @@ func (s *Service) CrearDenunciaMultimedia(ctx context.Context, reporteID uuid.UU
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return DenunciaConMotivos{}, ErrDenunciaDuplicada
+		}
+		if db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey") {
+			return DenunciaConMotivos{}, ErrMotivoInvalido
 		}
 		if db.IsForeignKeyViolation(err, "multimedia_denuncias_multimedia_id_fkey") ||
 			db.IsForeignKeyViolation(err, "multimedia_denuncias_reporte_id_fkey") {

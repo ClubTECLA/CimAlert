@@ -75,7 +75,7 @@ ALTER TABLE ONLY public.comentario_denuncias
     ADD CONSTRAINT comentario_denuncias_reporte_id_fkey FOREIGN KEY (reporte_id) REFERENCES public.reporte(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.comentario_denuncias
-    ADD CONSTRAINT comentario_denuncias_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT comentario_denuncias_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 -- Límite de texto del detalle (aplica también en el servicio).
 ALTER TABLE ONLY public.comentario_denuncias
@@ -139,7 +139,7 @@ ALTER TABLE ONLY public.multimedia_denuncias
     ADD CONSTRAINT multimedia_denuncias_reporte_id_fkey FOREIGN KEY (reporte_id) REFERENCES public.reporte(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.multimedia_denuncias
-    ADD CONSTRAINT multimedia_denuncias_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT multimedia_denuncias_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.multimedia_denuncias
     ADD CONSTRAINT multimedia_denuncias_detalle_largo_check CHECK (detalle IS NULL OR length(detalle) <= 500);

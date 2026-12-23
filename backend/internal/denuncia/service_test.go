@@ -345,6 +345,18 @@ func TestCrearDenunciaComentarioMotivoNuevoNoEsDuplicado(t *testing.T) {
 	if len(d2.Motivos) != 2 {
 		t.Fatalf("esperaba 2 motivos (el nuevo agregado), got %d", len(d2.Motivos))
 	}
+	// Verifica que los motivos devueltos sean exactamente {ID:1, Nombre:"Spam"} y
+	// {ID:2, Nombre:"Ofensivo"}, sin depender del orden del slice.
+	got := make(map[int]string, len(d2.Motivos))
+	for _, m := range d2.Motivos {
+		got[int(m.ID)] = m.Nombre
+	}
+	esp := [2]struct{ id int; nom string }{{1, "Spam"}, {2, "Ofensivo"}}
+	for _, e := range esp {
+		if got[e.id] != e.nom {
+			t.Fatalf("motivo id=%d: nombre=%q, want %q; motivos=%+v", e.id, got[e.id], e.nom, d2.Motivos)
+		}
+	}
 	if d2.ID != d1.ID {
 		t.Fatalf("esperaba la misma denuncia ID=%d, got %d", d1.ID, d2.ID)
 	}
