@@ -1024,7 +1024,7 @@ export interface paths {
         put?: never;
         /**
          * Denunciar un comentario
-         * @description Registra una denuncia para un comentario de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos; si se repite un motivo ya registrado para la misma denuncia, se ignora sin error. El detalle opcional tiene máximo 500 caracteres.
+         * @description Registra una denuncia para un comentario de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el usuario ya había denunciado este contenido, se agregan a su denuncia los motivos que falten y, si envía un detalle, reemplaza al anterior; si no hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle opcional tiene máximo 500 caracteres.
          */
         post: operations["denunciarComentario"];
         delete?: never;
@@ -1044,7 +1044,7 @@ export interface paths {
         put?: never;
         /**
          * Denunciar un archivo multimedia
-         * @description Registra una denuncia para una foto o video de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos; si se repite un motivo ya registrado para la misma denuncia, se ignora sin error. El detalle opcional tiene máximo 500 caracteres.
+         * @description Registra una denuncia para una foto o video de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el usuario ya había denunciado este contenido, se agregan a su denuncia los motivos que falten y, si envía un detalle, reemplaza al anterior; si no hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle opcional tiene máximo 500 caracteres.
          */
         post: operations["denunciarMultimedia"];
         delete?: never;
@@ -2168,7 +2168,7 @@ export interface components {
         /** @description Datos para crear un motivo de denuncia. */
         crear_motivo_denuncia_request: {
             /**
-             * @description Nombre del motivo (debe ser único).
+             * @description Nombre del motivo (debe ser único, sin distinguir mayúsculas).
              * @example Spam
              */
             nombre: string;
@@ -2181,7 +2181,7 @@ export interface components {
         /** @description Datos para actualizar un motivo de denuncia. */
         actualizar_motivo_denuncia_request: {
             /**
-             * @description Nuevo nombre del motivo (debe ser único).
+             * @description Nuevo nombre del motivo (debe ser único, sin distinguir mayúsculas).
              * @example Spam
              */
             nombre?: string;
@@ -2195,10 +2195,10 @@ export interface components {
         };
         /** @description Datos para denunciar un comentario o un archivo multimedia. */
         crear_denuncia_contenido_request: {
-            /** @description Motivos de la denuncia. Se aceptan uno o más; si se repite un motivo ya registrado para la misma denuncia, se ignora sin error. */
+            /** @description Motivos de la denuncia. Se aceptan uno o más; los que la denuncia ya tenga se ignoran. */
             motivo_ids: number[];
             /**
-             * @description Detalle opcional de la denuncia (máximo 500 caracteres).
+             * @description Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza; si no se envía, se conserva.
              * @example El comentario contiene lenguaje ofensivo y spam repetido.
              */
             detalle?: string;
@@ -6469,7 +6469,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Denuncia de comentario registrada */
+            /** @description Denuncia de comentario registrada, con todos sus motivos */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6505,7 +6505,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description Ya existe una denuncia con los mismos motivos para este usuario y comentario */
+            /** @description La denuncia de este usuario ya tiene todos esos motivos para este comentario */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6543,7 +6543,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Denuncia de multimedia registrada */
+            /** @description Denuncia de multimedia registrada, con todos sus motivos */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6579,7 +6579,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description Ya existe una denuncia con los mismos motivos para este usuario y multimedia */
+            /** @description La denuncia de este usuario ya tiene todos esos motivos para este archivo */
             409: {
                 headers: {
                     [name: string]: unknown;

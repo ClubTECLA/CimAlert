@@ -7,6 +7,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
+	"github.com/ClubTECLA/cimalert/backend/internal/httperr"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -88,169 +89,248 @@ func (s *Store) ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id in
 	return motivo, nil
 }
 
+// BorrarMotivo borra un motivo que ninguna denuncia usa y lo registra en el
+// historial, en la misma transacción. Devuelve pgx.ErrNoRows si no existe y
+// ErrMotivoReferenciado si alguna denuncia lo usa.
 func (s *Store) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error {
-	if err := validarAutoridadGestion(ctx, actorID, s.Queries); err != nil {
-		return err
-	}
-	rowsAffected, err := s.Queries.DeleteMotivoDenuncia(ctx, id)
-	if err != nil &&
-		(db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") ||
-			db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey")) {
-		return ErrMotivoReferenciado
-	}
-	if err != nil {
-		return err
-	}
-	if rowsAffected == 0 {
-		return ErrMotivoNotFound
-	}
-	return nil
+	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := validarAutoridadGestion(ctx, actorID, q); err != nil {
+			return err
+		}
+		nombre, err := q.DeleteMotivoDenuncia(ctx, id)
+		if db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") ||
+			db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey") {
+			return ErrMotivoReferenciado
+		}
+		if err != nil {
+			return err
+		}
+		return historial.Registrar(ctx, q, actorID, "motivo_denuncia.borrar", "motivo_denuncia", strconv.Itoa(id),
+			map[string]any{"nombre": nombre})
+	})
 }
 
-// validarAutoridadGestion revalida dentro del límite de escritura que el actor
-// aún puede gestionar el catálogo de motivos. Evita que una petición admitida
-// con rol de gestión siga escribiendo si el actor fue degradado a ciudadano
-// entre el ingreso y la escritura.
+// validarAutoridadGestion revalida dentro de la transacción que el actor aún
+// puede gestionar el catálogo de motivos. Bloquea su fila (FOR SHARE) hasta el
+// final: si lo degradan a la vez, o el cambio de rol espera a que esto termine
+// o esto ve el rol nuevo.
 func validarAutoridadGestion(ctx context.Context, actorID uuid.UUID, q *sqlc.Queries) error {
-	rol, err := q.GetRolNombreDeUsuario(ctx, actorID)
+	actor, err := q.GetUserRolNameForShare(ctx, actorID)
+	if db.IsNotFound(err) {
+		return ErrNoGestionaMotivos
+	}
 	if err != nil {
-		if db.IsNotFound(err) {
-			return ErrNoGestionaMotivos
-		}
 		return err
 	}
-	if !PuedeGestionar(rol) {
+	if actor.Suspendido || !PuedeGestionar(actor.RolName) {
 		return ErrNoGestionaMotivos
 	}
 	return nil
 }
 
-func (s *Store) ListarMotivosPorIDs(ctx context.Context, motivoIDs []int) ([]sqlc.MotivosDenuncium, error) {
-	return s.Queries.ListMotivosDenunciaByIds(ctx, motivoIDs)
+// --- Denuncias --------------------------------------------------------------
+
+// prepararDenuncia bloquea lo que la denuncia necesita que siga existiendo: el
+// usuario, el reporte, el contenido (con bloquearContenido) y los motivos. Va
+// siempre en ese orden, el mismo del borrado de cuentas y de reportes; al revés
+// se esperarían entre sí y una petición acabaría en 500.
+func prepararDenuncia(ctx context.Context, q *sqlc.Queries, arg CrearDenunciaParams, bloquearContenido func() error, noExiste error) error {
+	if _, err := q.GetUserRolNameForShare(ctx, arg.UserID); err != nil {
+		if db.IsNotFound(err) {
+			return httperr.ErrNoAutenticado // borró su cuenta mientras tanto
+		}
+		return err
+	}
+
+	if _, err := q.LockReporteParaDenuncia(ctx, arg.ReporteID); err != nil {
+		if db.IsNotFound(err) {
+			return noExiste
+		}
+		return err
+	}
+	if err := bloquearContenido(); err != nil {
+		if db.IsNotFound(err) {
+			return noExiste
+		}
+		return err
+	}
+
+	activos, err := q.LockMotivosDenunciaActivos(ctx, arg.MotivoIDs)
+	if err != nil {
+		return err
+	}
+	if len(activos) != len(arg.MotivoIDs) {
+		return ErrMotivoInvalido
+	}
+	return nil
 }
 
-// --- Denuncias de comentarios ---------------------------------------------
-
-func (s *Store) ComentarioPerteneceAReporte(ctx context.Context, comentarioID int, reporteID uuid.UUID) error {
-	_, err := s.Queries.GetComentarioPertenecienteAReporte(ctx, sqlc.GetComentarioPertenecienteAReporteParams{
-		ComentarioID: comentarioID,
-		ReporteID:    reporteID,
-	})
-	return err
-}
-
-func (s *Store) DenunciaComentarioPorUsuario(ctx context.Context, comentarioID int, userID uuid.UUID) (sqlc.ComentarioDenuncia, error) {
-	return s.Queries.GetComentarioDenunciaByUsuario(ctx, sqlc.GetComentarioDenunciaByUsuarioParams{
-		ComentarioID: comentarioID,
-		UserID:       userID,
-	})
-}
-
-func (s *Store) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaComentarioParams) (sqlc.ComentarioDenuncia, error) {
-	var denuncia sqlc.ComentarioDenuncia
+// CrearDenunciaComentario registra la denuncia de un comentario. Si el usuario ya
+// lo había denunciado, le agrega los motivos que falten y, si manda un detalle,
+// reemplaza el anterior; devuelve ErrDenunciaDuplicada si no hay motivos nuevos.
+// Todo va en una transacción, con la respuesta leída dentro, para no responder
+// un error después de haber guardado. arg.MotivoIDs no debe traer repetidos.
+func (s *Store) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	var out DenunciaConMotivos
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var err error
-		denuncia, err = q.CreateComentarioDenuncia(ctx, sqlc.CreateComentarioDenunciaParams{
-			ComentarioID: arg.ComentarioID,
+		if err := prepararDenuncia(ctx, q, arg, func() error {
+			_, err := q.LockComentarioParaDenuncia(ctx, sqlc.LockComentarioParaDenunciaParams{
+				ComentarioID: arg.ContenidoID,
+				ReporteID:    arg.ReporteID,
+			})
+			return err
+		}, ErrComentarioNotFound); err != nil {
+			return err
+		}
+
+		accion := "comentario.denunciar"
+		d, err := q.CreateComentarioDenuncia(ctx, sqlc.CreateComentarioDenunciaParams{
+			ComentarioID: arg.ContenidoID,
 			ReporteID:    arg.ReporteID,
 			UserID:       arg.UserID,
 			Detalle:      arg.Detalle,
 		})
+		existia := db.IsNotFound(err)
+		if existia {
+			accion = "comentario.ampliar_denuncia"
+			d, err = q.GetComentarioDenunciaForUpdate(ctx, sqlc.GetComentarioDenunciaForUpdateParams{
+				ComentarioID: arg.ContenidoID,
+				UserID:       arg.UserID,
+			})
+		}
 		if err != nil {
 			return err
 		}
 
-		if len(arg.MotivoIDs) > 0 {
-			if err = q.CreateComentarioDenunciaMotivos(ctx, sqlc.CreateComentarioDenunciaMotivosParams{
-				DenunciaID: denuncia.ID,
-				MotivoIds:  arg.MotivoIDs,
-			}); err != nil {
-				return err
-			}
-		}
-
-		return historial.Registrar(ctx, q, arg.UserID, "comentario.denunciar", "comentario_denuncia", strconv.Itoa(denuncia.ID),
-			map[string]any{"comentario_id": arg.ComentarioID, "motivos": arg.MotivoIDs})
-	})
-	if err != nil {
-		return sqlc.ComentarioDenuncia{}, err
-	}
-
-	return denuncia, nil
-}
-
-func (s *Store) ListarMotivosDenunciaComentario(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error) {
-	return s.Queries.ListMotivosDeDenunciaComentario(ctx, denunciaID)
-}
-
-// --- Denuncias de multimedia ----------------------------------------------
-
-func (s *Store) MultimediaPerteneceAReporte(ctx context.Context, multimediaID int, reporteID uuid.UUID) error {
-	_, err := s.Queries.GetMultimediaDeReporte(ctx, sqlc.GetMultimediaDeReporteParams{
-		ID:        multimediaID,
-		ReporteID: reporteID,
-	})
-	return err
-}
-
-func (s *Store) DenunciaMultimediaPorUsuario(ctx context.Context, multimediaID int, userID uuid.UUID) (sqlc.MultimediaDenuncia, error) {
-	return s.Queries.GetMultimediaDenunciaByUsuario(ctx, sqlc.GetMultimediaDenunciaByUsuarioParams{
-		MultimediaID: multimediaID,
-		UserID:       userID,
-	})
-}
-
-func (s *Store) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaMultimediaParams) (sqlc.MultimediaDenuncia, error) {
-	var denuncia sqlc.MultimediaDenuncia
-
-	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var err error
-		denuncia, err = q.CreateMultimediaDenuncia(ctx, sqlc.CreateMultimediaDenunciaParams{
-			MultimediaID: arg.MultimediaID,
-			ReporteID:    arg.ReporteID,
-			UserID:       arg.UserID,
-			Detalle:      arg.Detalle,
+		nuevos, err := q.CreateComentarioDenunciaMotivos(ctx, sqlc.CreateComentarioDenunciaMotivosParams{
+			DenunciaID: d.ID,
+			MotivoIds:  arg.MotivoIDs,
 		})
 		if err != nil {
 			return err
 		}
-
-		if len(arg.MotivoIDs) > 0 {
-			if err = q.CreateMultimediaDenunciaMotivos(ctx, sqlc.CreateMultimediaDenunciaMotivosParams{
-				DenunciaID: denuncia.ID,
-				MotivoIds:  arg.MotivoIDs,
-			}); err != nil {
+		if len(nuevos) == 0 {
+			return ErrDenunciaDuplicada
+		}
+		if existia && arg.Detalle != nil {
+			if err := q.UpdateComentarioDenunciaDetalle(ctx, sqlc.UpdateComentarioDenunciaDetalleParams{ID: d.ID, Detalle: arg.Detalle}); err != nil {
 				return err
 			}
+			d.Detalle = arg.Detalle
 		}
 
-		return historial.Registrar(ctx, q, arg.UserID, "multimedia.denunciar", "multimedia_denuncia", strconv.Itoa(denuncia.ID),
-			map[string]any{"multimedia_id": arg.MultimediaID, "motivos": arg.MotivoIDs})
+		if err := historial.Registrar(ctx, q, arg.UserID, accion, "comentario_denuncia", strconv.Itoa(d.ID),
+			map[string]any{"comentario_id": arg.ContenidoID, "motivos": nuevos}); err != nil {
+			return err
+		}
+
+		motivos, err := q.ListMotivosDeDenunciaComentario(ctx, d.ID)
+		if err != nil {
+			return err
+		}
+		out = DenunciaConMotivos{
+			ID:          d.ID,
+			ContenidoID: d.ComentarioID,
+			ReporteID:   d.ReporteID,
+			UserID:      d.UserID,
+			Detalle:     d.Detalle,
+			CreatedAt:   d.CreatedAt,
+		}
+		for _, m := range motivos {
+			out.Motivos = append(out.Motivos, MotivoItem{ID: m.ID, Nombre: m.Nombre})
+		}
+		return nil
 	})
 	if err != nil {
-		return sqlc.MultimediaDenuncia{}, err
+		return DenunciaConMotivos{}, err
 	}
 
-	return denuncia, nil
+	return out, nil
 }
 
-func (s *Store) ListarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error) {
-	return s.Queries.ListMotivosDeDenunciaMultimedia(ctx, denunciaID)
-}
+// CrearDenunciaMultimedia registra la denuncia de un archivo multimedia. Si el usuario ya
+// lo había denunciado, le agrega los motivos que falten y, si manda un detalle,
+// reemplaza el anterior; devuelve ErrDenunciaDuplicada si no hay motivos nuevos.
+// Todo va en una transacción, con la respuesta leída dentro, para no responder
+// un error después de haber guardado. arg.MotivoIDs no debe traer repetidos.
+func (s *Store) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	var out DenunciaConMotivos
 
-func (s *Store) AgregarMotivosDenunciaComentario(ctx context.Context, denunciaID int, motivoIDs []int) error {
-	return s.Queries.CreateComentarioDenunciaMotivos(ctx, sqlc.CreateComentarioDenunciaMotivosParams{
-		DenunciaID: denunciaID,
-		MotivoIds:  motivoIDs,
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := prepararDenuncia(ctx, q, arg, func() error {
+			_, err := q.LockMultimediaParaDenuncia(ctx, sqlc.LockMultimediaParaDenunciaParams{
+				MultimediaID: arg.ContenidoID,
+				ReporteID:    arg.ReporteID,
+			})
+			return err
+		}, ErrMultimediaNotFound); err != nil {
+			return err
+		}
+
+		accion := "multimedia.denunciar"
+		d, err := q.CreateMultimediaDenuncia(ctx, sqlc.CreateMultimediaDenunciaParams{
+			MultimediaID: arg.ContenidoID,
+			ReporteID:    arg.ReporteID,
+			UserID:       arg.UserID,
+			Detalle:      arg.Detalle,
+		})
+		existia := db.IsNotFound(err)
+		if existia {
+			accion = "multimedia.ampliar_denuncia"
+			d, err = q.GetMultimediaDenunciaForUpdate(ctx, sqlc.GetMultimediaDenunciaForUpdateParams{
+				MultimediaID: arg.ContenidoID,
+				UserID:       arg.UserID,
+			})
+		}
+		if err != nil {
+			return err
+		}
+
+		nuevos, err := q.CreateMultimediaDenunciaMotivos(ctx, sqlc.CreateMultimediaDenunciaMotivosParams{
+			DenunciaID: d.ID,
+			MotivoIds:  arg.MotivoIDs,
+		})
+		if err != nil {
+			return err
+		}
+		if len(nuevos) == 0 {
+			return ErrDenunciaDuplicada
+		}
+		if existia && arg.Detalle != nil {
+			if err := q.UpdateMultimediaDenunciaDetalle(ctx, sqlc.UpdateMultimediaDenunciaDetalleParams{ID: d.ID, Detalle: arg.Detalle}); err != nil {
+				return err
+			}
+			d.Detalle = arg.Detalle
+		}
+
+		if err := historial.Registrar(ctx, q, arg.UserID, accion, "multimedia_denuncia", strconv.Itoa(d.ID),
+			map[string]any{"multimedia_id": arg.ContenidoID, "motivos": nuevos}); err != nil {
+			return err
+		}
+
+		motivos, err := q.ListMotivosDeDenunciaMultimedia(ctx, d.ID)
+		if err != nil {
+			return err
+		}
+		out = DenunciaConMotivos{
+			ID:          d.ID,
+			ContenidoID: d.MultimediaID,
+			ReporteID:   d.ReporteID,
+			UserID:      d.UserID,
+			Detalle:     d.Detalle,
+			CreatedAt:   d.CreatedAt,
+		}
+		for _, m := range motivos {
+			out.Motivos = append(out.Motivos, MotivoItem{ID: m.ID, Nombre: m.Nombre})
+		}
+		return nil
 	})
-}
+	if err != nil {
+		return DenunciaConMotivos{}, err
+	}
 
-func (s *Store) AgregarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int, motivoIDs []int) error {
-	return s.Queries.CreateMultimediaDenunciaMotivos(ctx, sqlc.CreateMultimediaDenunciaMotivosParams{
-		DenunciaID: denunciaID,
-		MotivoIds:  motivoIDs,
-	})
+	return out, nil
 }
 
 // estaActivoPG convierte un *bool a pgtype.Bool para sqlc (boolean nullable).

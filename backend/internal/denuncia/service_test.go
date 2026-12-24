@@ -3,6 +3,8 @@ package denuncia
 import (
 	"context"
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
@@ -11,28 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// fakeStore guarda los motivos en memoria. De las denuncias solo recuerda lo
+// que recibió: las reglas que dependen de la base (motivos activos, denuncia ya
+// existente, historial) las prueban los tests de integración.
 type fakeStore struct {
-	motivos                   map[int]sqlc.MotivosDenuncium
-	nextMotivoID              int
-	comentarioReporte         map[int]uuid.UUID // comentarioID -> reporteID al que pertenece
-	multimediaReporte         map[int]uuid.UUID // multimediaID -> reporteID al que pertenece
-	denunciaComentario        map[string]sqlc.ComentarioDenuncia
-	motivosDenunciaComentario map[int]map[int]sqlc.MotivosDenuncium
-	denunciaMultimedia        map[string]sqlc.MultimediaDenuncia
-	motivosDenunciaMultimedia map[int]map[int]sqlc.MotivosDenuncium
-	err                       error
+	motivos      map[int]sqlc.MotivosDenuncium
+	nextMotivoID int
+	recibida     *CrearDenunciaParams
+	err          error
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{
-		motivos:                   map[int]sqlc.MotivosDenuncium{},
-		comentarioReporte:         map[int]uuid.UUID{},
-		multimediaReporte:         map[int]uuid.UUID{},
-		denunciaComentario:        map[string]sqlc.ComentarioDenuncia{},
-		motivosDenunciaComentario: map[int]map[int]sqlc.MotivosDenuncium{},
-		denunciaMultimedia:        map[string]sqlc.MultimediaDenuncia{},
-		motivosDenunciaMultimedia: map[int]map[int]sqlc.MotivosDenuncium{},
-	}
+	return &fakeStore{motivos: map[int]sqlc.MotivosDenuncium{}}
 }
 
 func (f *fakeStore) ListarMotivos(ctx context.Context, incluirInactivos bool) ([]sqlc.MotivosDenuncium, error) {
@@ -102,145 +94,24 @@ func (f *fakeStore) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int)
 	return nil
 }
 
-func (f *fakeStore) ListarMotivosPorIDs(ctx context.Context, motivoIDs []int) ([]sqlc.MotivosDenuncium, error) {
+func (f *fakeStore) crearDenuncia(arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	f.recibida = &arg
 	if f.err != nil {
-		return nil, f.err
+		return DenunciaConMotivos{}, f.err
 	}
-	out := []sqlc.MotivosDenuncium{}
-	for _, id := range motivoIDs {
-		if m, ok := f.motivos[id]; ok {
-			out = append(out, m)
-		}
-	}
-	return out, nil
+	return DenunciaConMotivos{ID: 1, ContenidoID: arg.ContenidoID, UserID: arg.UserID, Detalle: arg.Detalle}, nil
 }
 
-func (f *fakeStore) ComentarioPerteneceAReporte(ctx context.Context, comentarioID int, reporteID uuid.UUID) error {
-	rep, ok := f.comentarioReporte[comentarioID]
-	if !ok || rep != reporteID {
-		return pgx.ErrNoRows
-	}
-	return nil
+func (f *fakeStore) CrearDenunciaComentario(_ context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	return f.crearDenuncia(arg)
 }
 
-func (f *fakeStore) DenunciaComentarioPorUsuario(ctx context.Context, comentarioID int, userID uuid.UUID) (sqlc.ComentarioDenuncia, error) {
-	d, ok := f.denunciaComentario[clave(comentarioID, userID)]
-	if !ok {
-		return sqlc.ComentarioDenuncia{}, pgx.ErrNoRows
-	}
-	return d, nil
-}
-
-func (f *fakeStore) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaComentarioParams) (sqlc.ComentarioDenuncia, error) {
-	if f.err != nil {
-		return sqlc.ComentarioDenuncia{}, f.err
-	}
-	d := sqlc.ComentarioDenuncia{
-		ID:           len(f.denunciaComentario) + 1,
-		ComentarioID: arg.ComentarioID,
-		ReporteID:    arg.ReporteID,
-		UserID:       arg.UserID,
-		Detalle:      arg.Detalle,
-	}
-	f.denunciaComentario[clave(arg.ComentarioID, arg.UserID)] = d
-	f.motivosDenunciaComentario[d.ID] = map[int]sqlc.MotivosDenuncium{}
-	for _, id := range arg.MotivoIDs {
-		if m, ok := f.motivos[id]; ok {
-			f.motivosDenunciaComentario[d.ID][id] = m
-		}
-	}
-	return d, nil
-}
-
-func (f *fakeStore) AgregarMotivosDenunciaComentario(ctx context.Context, denunciaID int, motivoIDs []int) error {
-	if f.err != nil {
-		return f.err
-	}
-	if f.motivosDenunciaComentario[denunciaID] == nil {
-		f.motivosDenunciaComentario[denunciaID] = map[int]sqlc.MotivosDenuncium{}
-	}
-	for _, id := range motivoIDs {
-		if m, ok := f.motivos[id]; ok {
-			f.motivosDenunciaComentario[denunciaID][id] = m
-		}
-	}
-	return nil
-}
-
-func (f *fakeStore) ListarMotivosDenunciaComentario(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error) {
-	out := []sqlc.MotivosDenuncium{}
-	for _, m := range f.motivosDenunciaComentario[denunciaID] {
-		out = append(out, m)
-	}
-	return out, nil
-}
-
-func (f *fakeStore) MultimediaPerteneceAReporte(ctx context.Context, multimediaID int, reporteID uuid.UUID) error {
-	rep, ok := f.multimediaReporte[multimediaID]
-	if !ok || rep != reporteID {
-		return pgx.ErrNoRows
-	}
-	return nil
-}
-
-func (f *fakeStore) DenunciaMultimediaPorUsuario(ctx context.Context, multimediaID int, userID uuid.UUID) (sqlc.MultimediaDenuncia, error) {
-	d, ok := f.denunciaMultimedia[clave(multimediaID, userID)]
-	if !ok {
-		return sqlc.MultimediaDenuncia{}, pgx.ErrNoRows
-	}
-	return d, nil
-}
-
-func (f *fakeStore) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaMultimediaParams) (sqlc.MultimediaDenuncia, error) {
-	if f.err != nil {
-		return sqlc.MultimediaDenuncia{}, f.err
-	}
-	d := sqlc.MultimediaDenuncia{
-		ID:           len(f.denunciaMultimedia) + 1,
-		MultimediaID: arg.MultimediaID,
-		ReporteID:    arg.ReporteID,
-		UserID:       arg.UserID,
-		Detalle:      arg.Detalle,
-	}
-	f.denunciaMultimedia[clave(arg.MultimediaID, arg.UserID)] = d
-	f.motivosDenunciaMultimedia[d.ID] = map[int]sqlc.MotivosDenuncium{}
-	for _, id := range arg.MotivoIDs {
-		if m, ok := f.motivos[id]; ok {
-			f.motivosDenunciaMultimedia[d.ID][id] = m
-		}
-	}
-	return d, nil
-}
-
-func (f *fakeStore) AgregarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int, motivoIDs []int) error {
-	if f.err != nil {
-		return f.err
-	}
-	if f.motivosDenunciaMultimedia[denunciaID] == nil {
-		f.motivosDenunciaMultimedia[denunciaID] = map[int]sqlc.MotivosDenuncium{}
-	}
-	for _, id := range motivoIDs {
-		if m, ok := f.motivos[id]; ok {
-			f.motivosDenunciaMultimedia[denunciaID][id] = m
-		}
-	}
-	return nil
-}
-
-func (f *fakeStore) ListarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error) {
-	out := []sqlc.MotivosDenuncium{}
-	for _, m := range f.motivosDenunciaMultimedia[denunciaID] {
-		out = append(out, m)
-	}
-	return out, nil
-}
-
-func clave(contenidoID int, userID uuid.UUID) string {
-	return string(rune('a'+contenidoID)) + ":" + userID.String()
+func (f *fakeStore) CrearDenunciaMultimedia(_ context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	return f.crearDenuncia(arg)
 }
 
 func uniqueViolation() error {
-	return &pgconn.PgError{Code: "23505", ConstraintName: "motivos_denuncia_nombre_key"}
+	return &pgconn.PgError{Code: "23505", ConstraintName: "motivos_denuncia_nombre_lower_key"}
 }
 
 func TestCrearMotivoOK(t *testing.T) {
@@ -301,149 +172,57 @@ func TestListarMotivos(t *testing.T) {
 	}
 }
 
-func TestCrearDenunciaComentarioOK(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-	f.motivos[2] = sqlc.MotivosDenuncium{ID: 2, Nombre: "Ofensivo", EstaActivo: true}
-
-	svc := NewService(f)
-	detalle := "texto de prueba"
-	d, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1, 2}, &detalle)
-	if err != nil {
-		t.Fatalf("CrearDenunciaComentario error = %v", err)
+// TestCrearDenuncia comprueba lo que el servicio valida y normaliza antes de
+// llegar al store, igual para comentarios y multimedia.
+func TestCrearDenuncia(t *testing.T) {
+	texto := func(s string) *string { return &s }
+	casos := []struct {
+		nombre      string
+		motivos     []int
+		detalle     *string
+		wantMotivos []int
+		wantDetalle *string
+		wantErr     error
+	}{
+		{"motivos repetidos", []int{2, 1, 2}, nil, []int{1, 2}, nil, nil},
+		{"detalle con espacios", []int{1}, texto("  insulta  "), []int{1}, texto("insulta"), nil},
+		{"detalle en blanco", []int{1}, texto("   "), []int{1}, nil, nil},
+		{"detalle en el límite, con acentos", []int{1}, texto(strings.Repeat("á", 500)), []int{1}, texto(strings.Repeat("á", 500)), nil},
+		{"detalle muy largo", []int{1}, texto(strings.Repeat("a", 501)), nil, nil, ErrDetalleMuyLargo},
+		{"sin motivos", nil, nil, nil, nil, ErrMotivosVacios},
 	}
-	if d.ContenidoID != 10 || d.UserID != userID || len(d.Motivos) != 2 {
-		t.Fatalf("denuncia inesperada: %+v", d)
-	}
-}
-
-func TestCrearDenunciaComentarioMotivoNuevoNoEsDuplicado(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-	f.motivos[2] = sqlc.MotivosDenuncium{ID: 2, Nombre: "Ofensivo", EstaActivo: true}
-
-	svc := NewService(f)
-
-	d1, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1}, nil)
-	if err != nil {
-		t.Fatalf("primera denuncia error = %v", err)
-	}
-	if len(d1.Motivos) != 1 {
-		t.Fatalf("esperaba 1 motivo, got %d", len(d1.Motivos))
-	}
-
-	d2, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{2}, nil)
-	if err != nil {
-		t.Fatalf("segunda denuncia con motivo nuevo error = %v", err)
-	}
-	if len(d2.Motivos) != 2 {
-		t.Fatalf("esperaba 2 motivos (el nuevo agregado), got %d", len(d2.Motivos))
-	}
-	// Verifica que los motivos devueltos sean exactamente {ID:1, Nombre:"Spam"} y
-	// {ID:2, Nombre:"Ofensivo"}, sin depender del orden del slice.
-	got := make(map[int]string, len(d2.Motivos))
-	for _, m := range d2.Motivos {
-		got[int(m.ID)] = m.Nombre
-	}
-	esp := [2]struct{ id int; nom string }{{1, "Spam"}, {2, "Ofensivo"}}
-	for _, e := range esp {
-		if got[e.id] != e.nom {
-			t.Fatalf("motivo id=%d: nombre=%q, want %q; motivos=%+v", e.id, got[e.id], e.nom, d2.Motivos)
-		}
-	}
-	if d2.ID != d1.ID {
-		t.Fatalf("esperaba la misma denuncia ID=%d, got %d", d1.ID, d2.ID)
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			f := newFakeStore()
+			svc := NewService(f)
+			for tipo, crear := range map[string]func(context.Context, CrearDenunciaParams) (DenunciaConMotivos, error){
+				"comentario": svc.CrearDenunciaComentario,
+				"multimedia": svc.CrearDenunciaMultimedia,
+			} {
+				f.recibida = nil
+				arg := CrearDenunciaParams{ContenidoID: 10, ReporteID: uuid.New(), UserID: uuid.New(), Detalle: c.detalle, MotivoIDs: c.motivos}
+				_, err := crear(context.Background(), arg)
+				if !errors.Is(err, c.wantErr) {
+					t.Fatalf("%s: err = %v, quería %v", tipo, err, c.wantErr)
+				}
+				if c.wantErr != nil {
+					if f.recibida != nil {
+						t.Errorf("%s: una denuncia inválida llegó al store", tipo)
+					}
+					continue
+				}
+				arg.MotivoIDs, arg.Detalle = c.wantMotivos, c.wantDetalle
+				if !reflect.DeepEqual(*f.recibida, arg) {
+					t.Errorf("%s: el store recibió %+v, quería %+v", tipo, *f.recibida, arg)
+				}
+			}
+		})
 	}
 }
 
-func TestCrearDenunciaComentarioMismoMotivoEsDuplicado(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-
-	svc := NewService(f)
-
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1}, nil); err != nil {
-		t.Fatalf("primera denuncia error = %v", err)
-	}
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1}, nil); !errors.Is(err, ErrDenunciaDuplicada) {
-		t.Fatalf("esperaba ErrDenunciaDuplicada, got %v", err)
-	}
-}
-
-func TestCrearDenunciaComentarioComentarioNoPertenece(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-	svc := NewService(f)
-
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 999, userID, []int{1}, nil); !errors.Is(err, ErrComentarioNotFound) {
-		t.Fatalf("esperaba ErrComentarioNotFound, got %v", err)
-	}
-}
-
-func TestCrearDenunciaComentarioMotivoInvalido(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	svc := NewService(f)
-
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1}, nil); !errors.Is(err, ErrMotivoInvalido) {
-		t.Fatalf("esperaba ErrMotivoInvalido, got %v", err)
-	}
-}
-
-func TestCrearDenunciaComentarioSinMotivos(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	svc := NewService(f)
-
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{}, nil); !errors.Is(err, ErrMotivosVacios) {
-		t.Fatalf("esperaba ErrMotivosVacios, got %v", err)
-	}
-}
-
-func TestCrearDenunciaComentarioDetalleMuyLargo(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.comentarioReporte[10] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-	svc := NewService(f)
-
-	detalle := string(make([]byte, 501))
-	if _, err := svc.CrearDenunciaComentario(context.Background(), reporteID, 10, userID, []int{1}, &detalle); !errors.Is(err, ErrDetalleMuyLargo) {
-		t.Fatalf("esperaba ErrDetalleMuyLargo, got %v", err)
-	}
-}
-
-func TestCrearDenunciaMultimediaOK(t *testing.T) {
-	f := newFakeStore()
-	reporteID := uuid.New()
-	userID := uuid.New()
-	f.multimediaReporte[20] = reporteID
-	f.motivos[1] = sqlc.MotivosDenuncium{ID: 1, Nombre: "Spam", EstaActivo: true}
-
-	svc := NewService(f)
-	d, err := svc.CrearDenunciaMultimedia(context.Background(), reporteID, 20, userID, []int{1}, nil)
-	if err != nil {
-		t.Fatalf("CrearDenunciaMultimedia error = %v", err)
-	}
-	if d.ContenidoID != 20 || d.UserID != userID || len(d.Motivos) != 1 {
-		t.Fatalf("denuncia multimedia inesperada: %+v", d)
+func TestBorrarMotivoNoEncontrado(t *testing.T) {
+	if err := NewService(newFakeStore()).BorrarMotivo(context.Background(), uuid.New(), 1); !errors.Is(err, ErrMotivoNotFound) {
+		t.Fatalf("esperaba ErrMotivoNotFound, got %v", err)
 	}
 }
 

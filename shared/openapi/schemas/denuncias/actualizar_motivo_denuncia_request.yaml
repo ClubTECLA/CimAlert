@@ -3,7 +3,7 @@ type: object
 properties:
   nombre:
     type: string
-    description: Nuevo nombre del motivo (debe ser único).
+    description: Nuevo nombre del motivo (debe ser único, sin distinguir mayúsculas).
     minLength: 1
     maxLength: 100
     example: Spam

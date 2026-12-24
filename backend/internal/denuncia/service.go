@@ -3,6 +3,7 @@ package denuncia
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -19,17 +20,8 @@ type store interface {
 	CrearMotivoTx(ctx context.Context, actorID uuid.UUID, nombre string, descripcion *string) (sqlc.MotivosDenuncium, error)
 	ActualizarMotivoTx(ctx context.Context, actorID uuid.UUID, id int, nombre *string, descripcion *string, estaActivo *bool) (sqlc.MotivosDenuncium, error)
 	BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error
-	ListarMotivosPorIDs(ctx context.Context, motivoIDs []int) ([]sqlc.MotivosDenuncium, error)
-	ComentarioPerteneceAReporte(ctx context.Context, comentarioID int, reporteID uuid.UUID) error
-	DenunciaComentarioPorUsuario(ctx context.Context, comentarioID int, userID uuid.UUID) (sqlc.ComentarioDenuncia, error)
-	CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaComentarioParams) (sqlc.ComentarioDenuncia, error)
-	AgregarMotivosDenunciaComentario(ctx context.Context, denunciaID int, motivoIDs []int) error
-	ListarMotivosDenunciaComentario(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error)
-	MultimediaPerteneceAReporte(ctx context.Context, multimediaID int, reporteID uuid.UUID) error
-	DenunciaMultimediaPorUsuario(ctx context.Context, multimediaID int, userID uuid.UUID) (sqlc.MultimediaDenuncia, error)
-	CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaMultimediaParams) (sqlc.MultimediaDenuncia, error)
-	AgregarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int, motivoIDs []int) error
-	ListarMotivosDenunciaMultimedia(ctx context.Context, denunciaID int) ([]sqlc.MotivosDenuncium, error)
+	CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error)
+	CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error)
 }
 
 // Service implementa las reglas de negocio de motivos y denuncias.
@@ -66,11 +58,7 @@ func (s *Service) ObtenerMotivo(ctx context.Context, id int) (sqlc.MotivosDenunc
 }
 
 func (s *Service) CrearMotivo(ctx context.Context, actorID uuid.UUID, nuevo NuevoMotivo) (sqlc.MotivosDenuncium, error) {
-	nombre := ""
-	if nuevo.Nombre != "" {
-		nombre = nuevo.Nombre
-	}
-	nombre = strings.TrimSpace(nombre)
+	nombre := strings.TrimSpace(nuevo.Nombre)
 	if nombre == "" || utf8.RuneCountInString(nombre) > maxMotivoNombre {
 		return sqlc.MotivosDenuncium{}, fmt.Errorf("%w: nombre debe tener entre 1 y %d caracteres", ErrMotivoInvalido, maxMotivoNombre)
 	}
@@ -107,241 +95,58 @@ func (s *Service) ActualizarMotivo(ctx context.Context, actorID uuid.UUID, id in
 	return m, nil
 }
 
+// BorrarMotivo borra un motivo que ninguna denuncia usa.
 func (s *Service) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) error {
-	return s.store.BorrarMotivo(ctx, actorID, id)
+	err := s.store.BorrarMotivo(ctx, actorID, id)
+	if db.IsNotFound(err) {
+		return ErrMotivoNotFound
+	}
+	return err
 }
 
-// validarMotivosIDs comprueba que todos los IDs enviados existan y estén
-// activos, devolviéndolos sin repetidos y en el orden recibido.
-func (s *Service) validarMotivosIDs(ctx context.Context, motivoIDs []int) ([]int, error) {
-	if len(motivoIDs) == 0 {
-		return nil, ErrMotivosVacios
-	}
+// --- Denuncias --------------------------------------------------------------
 
-	motivos, err := s.store.ListarMotivosPorIDs(ctx, motivoIDs)
+// CrearDenunciaComentario registra la denuncia de un comentario o, si el
+// usuario ya lo había denunciado, le agrega los motivos nuevos. Que el
+// comentario sea del reporte y que los motivos sigan activos lo comprueba el
+// store, dentro de la transacción que escribe.
+func (s *Service) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	arg, err := normalizarDenuncia(arg)
 	if err != nil {
-		return nil, err
+		return DenunciaConMotivos{}, err
 	}
-
-	encontrados := map[int]sqlc.MotivosDenuncium{}
-	for _, m := range motivos {
-		encontrados[m.ID] = m
-	}
-
-	vistos := map[int]bool{}
-	var unicos []int
-	for _, id := range motivoIDs {
-		if vistos[id] {
-			continue
-		}
-		vistos[id] = true
-		m, ok := encontrados[id]
-		if !ok || !m.EstaActivo {
-			return nil, ErrMotivoInvalido
-		}
-		unicos = append(unicos, id)
-	}
-	return unicos, nil
+	return s.store.CrearDenunciaComentario(ctx, arg)
 }
 
-// --- Denuncias de comentarios ---------------------------------------------
-
-func (s *Service) CrearDenunciaComentario(ctx context.Context, reporteID uuid.UUID, comentarioID int, userID uuid.UUID, motivoIDs []int, detalle *string) (DenunciaConMotivos, error) {
-	motivoIDs, err := s.validarMotivosIDs(ctx, motivoIDs)
+// CrearDenunciaMultimedia hace lo mismo que CrearDenunciaComentario con un
+// archivo multimedia.
+func (s *Service) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
+	arg, err := normalizarDenuncia(arg)
 	if err != nil {
 		return DenunciaConMotivos{}, err
 	}
-	if detalle != nil && utf8.RuneCountInString(*detalle) > maxDetalle {
-		return DenunciaConMotivos{}, ErrDetalleMuyLargo
-	}
-
-	if err := s.store.ComentarioPerteneceAReporte(ctx, comentarioID, reporteID); err != nil {
-		if db.IsNotFound(err) {
-			return DenunciaConMotivos{}, ErrComentarioNotFound
-		}
-		return DenunciaConMotivos{}, err
-	}
-
-	existente, err := s.store.DenunciaComentarioPorUsuario(ctx, comentarioID, userID)
-	if err != nil && !db.IsNotFound(err) {
-		return DenunciaConMotivos{}, err
-	}
-
-	if err == nil {
-		// Ya existe una denuncia de este usuario para este comentario:
-		// solo se agregan los motivos que aún no tiene.
-		ya, err := s.store.ListarMotivosDenunciaComentario(ctx, existente.ID)
-		if err != nil {
-			return DenunciaConMotivos{}, err
-		}
-		yaMap := map[int]bool{}
-		for _, m := range ya {
-			yaMap[m.ID] = true
-		}
-		var nuevos []int
-		for _, id := range motivoIDs {
-			if !yaMap[id] {
-				nuevos = append(nuevos, id)
-			}
-		}
-		if len(nuevos) == 0 {
-			return DenunciaConMotivos{}, ErrDenunciaDuplicada
-		}
-		if err := s.store.AgregarMotivosDenunciaComentario(ctx, existente.ID, nuevos); err != nil {
-			if db.IsUniqueViolation(err) {
-				return DenunciaConMotivos{}, ErrDenunciaDuplicada
-			}
-			if db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") {
-				return DenunciaConMotivos{}, ErrMotivoInvalido
-			}
-			return DenunciaConMotivos{}, err
-		}
-		motivos, err := s.store.ListarMotivosDenunciaComentario(ctx, existente.ID)
-		if err != nil {
-			return DenunciaConMotivos{}, err
-		}
-		return denunciaComentarioADominio(existente, motivos), nil
-	}
-
-	d, err := s.store.CrearDenunciaComentario(ctx, CrearDenunciaComentarioParams{
-		ComentarioID: comentarioID,
-		ReporteID:    reporteID,
-		UserID:       userID,
-		Detalle:      detalle,
-		MotivoIDs:    motivoIDs,
-	})
-	if err != nil {
-		if db.IsUniqueViolation(err) {
-			return DenunciaConMotivos{}, ErrDenunciaDuplicada
-		}
-		if db.IsForeignKeyViolation(err, "comentario_denuncia_motivos_motivo_id_fkey") {
-			return DenunciaConMotivos{}, ErrMotivoInvalido
-		}
-		if db.IsForeignKeyViolation(err, "comentario_denuncias_comentario_id_fkey") ||
-			db.IsForeignKeyViolation(err, "comentario_denuncias_reporte_id_fkey") {
-			return DenunciaConMotivos{}, ErrComentarioNotFound
-		}
-		return DenunciaConMotivos{}, err
-	}
-	motivos, err := s.store.ListarMotivosDenunciaComentario(ctx, d.ID)
-	if err != nil {
-		return DenunciaConMotivos{}, err
-	}
-	return denunciaComentarioADominio(d, motivos), nil
+	return s.store.CrearDenunciaMultimedia(ctx, arg)
 }
 
-// --- Denuncias de multimedia ----------------------------------------------
+// normalizarDenuncia quita los motivos repetidos y los espacios de los extremos
+// del detalle (en blanco cuenta como no enviado), y valida los límites.
+func normalizarDenuncia(arg CrearDenunciaParams) (CrearDenunciaParams, error) {
+	if len(arg.MotivoIDs) == 0 {
+		return arg, ErrMotivosVacios
+	}
+	ids := slices.Clone(arg.MotivoIDs)
+	slices.Sort(ids)
+	arg.MotivoIDs = slices.Compact(ids)
 
-func (s *Service) CrearDenunciaMultimedia(ctx context.Context, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, motivoIDs []int, detalle *string) (DenunciaConMotivos, error) {
-	motivoIDs, err := s.validarMotivosIDs(ctx, motivoIDs)
-	if err != nil {
-		return DenunciaConMotivos{}, err
-	}
-	if detalle != nil && utf8.RuneCountInString(*detalle) > maxDetalle {
-		return DenunciaConMotivos{}, ErrDetalleMuyLargo
-	}
-
-	if err := s.store.MultimediaPerteneceAReporte(ctx, multimediaID, reporteID); err != nil {
-		if db.IsNotFound(err) {
-			return DenunciaConMotivos{}, ErrMultimediaNotFound
+	if arg.Detalle != nil {
+		detalle := strings.TrimSpace(*arg.Detalle)
+		if utf8.RuneCountInString(detalle) > maxDetalle {
+			return arg, ErrDetalleMuyLargo
 		}
-		return DenunciaConMotivos{}, err
-	}
-
-	existente, err := s.store.DenunciaMultimediaPorUsuario(ctx, multimediaID, userID)
-	if err != nil && !db.IsNotFound(err) {
-		return DenunciaConMotivos{}, err
-	}
-
-	if err == nil {
-		ya, err := s.store.ListarMotivosDenunciaMultimedia(ctx, existente.ID)
-		if err != nil {
-			return DenunciaConMotivos{}, err
+		arg.Detalle = &detalle
+		if detalle == "" {
+			arg.Detalle = nil
 		}
-		yaMap := map[int]bool{}
-		for _, m := range ya {
-			yaMap[m.ID] = true
-		}
-		var nuevos []int
-		for _, id := range motivoIDs {
-			if !yaMap[id] {
-				nuevos = append(nuevos, id)
-			}
-		}
-		if len(nuevos) == 0 {
-			return DenunciaConMotivos{}, ErrDenunciaDuplicada
-		}
-		if err := s.store.AgregarMotivosDenunciaMultimedia(ctx, existente.ID, nuevos); err != nil {
-			if db.IsUniqueViolation(err) {
-				return DenunciaConMotivos{}, ErrDenunciaDuplicada
-			}
-			if db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey") {
-				return DenunciaConMotivos{}, ErrMotivoInvalido
-			}
-			return DenunciaConMotivos{}, err
-		}
-		motivos, err := s.store.ListarMotivosDenunciaMultimedia(ctx, existente.ID)
-		if err != nil {
-			return DenunciaConMotivos{}, err
-		}
-		return denunciaMultimediaADominio(existente, motivos), nil
 	}
-
-	d, err := s.store.CrearDenunciaMultimedia(ctx, CrearDenunciaMultimediaParams{
-		MultimediaID: multimediaID,
-		ReporteID:    reporteID,
-		UserID:       userID,
-		Detalle:      detalle,
-		MotivoIDs:    motivoIDs,
-	})
-	if err != nil {
-		if db.IsUniqueViolation(err) {
-			return DenunciaConMotivos{}, ErrDenunciaDuplicada
-		}
-		if db.IsForeignKeyViolation(err, "multimedia_denuncia_motivos_motivo_id_fkey") {
-			return DenunciaConMotivos{}, ErrMotivoInvalido
-		}
-		if db.IsForeignKeyViolation(err, "multimedia_denuncias_multimedia_id_fkey") ||
-			db.IsForeignKeyViolation(err, "multimedia_denuncias_reporte_id_fkey") {
-			return DenunciaConMotivos{}, ErrMultimediaNotFound
-		}
-		return DenunciaConMotivos{}, err
-	}
-	motivos, err := s.store.ListarMotivosDenunciaMultimedia(ctx, d.ID)
-	if err != nil {
-		return DenunciaConMotivos{}, err
-	}
-	return denunciaMultimediaADominio(d, motivos), nil
-}
-
-// --- Helpers de conversión -------------------------------------------------
-
-func denunciaComentarioADominio(d sqlc.ComentarioDenuncia, motivos []sqlc.MotivosDenuncium) DenunciaConMotivos {
-	out := DenunciaConMotivos{
-		ID:          d.ID,
-		ContenidoID: d.ComentarioID,
-		ReporteID:   d.ReporteID,
-		UserID:      d.UserID,
-		Detalle:     d.Detalle,
-		CreatedAt:   d.CreatedAt,
-	}
-	for _, m := range motivos {
-		out.Motivos = append(out.Motivos, toMotivoItem(m))
-	}
-	return out
-}
-
-func denunciaMultimediaADominio(d sqlc.MultimediaDenuncia, motivos []sqlc.MotivosDenuncium) DenunciaConMotivos {
-	out := DenunciaConMotivos{
-		ID:          d.ID,
-		ContenidoID: d.MultimediaID,
-		ReporteID:   d.ReporteID,
-		UserID:      d.UserID,
-		Detalle:     d.Detalle,
-		CreatedAt:   d.CreatedAt,
-	}
-	for _, m := range motivos {
-		out.Motivos = append(out.Motivos, toMotivoItem(m))
-	}
-	return out
+	return arg, nil
 }

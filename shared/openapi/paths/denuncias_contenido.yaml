@@ -4,9 +4,11 @@ denunciarComentario:
     summary: Denunciar un comentario
     description: >-
       Registra una denuncia para un comentario de un reporte. Cualquier usuario
-      autenticado puede denunciar. Se aceptan uno o más motivos; si se repite un
-      motivo ya registrado para la misma denuncia, se ignora sin error. El
-      detalle opcional tiene máximo 500 caracteres.
+      autenticado puede denunciar. Se aceptan uno o más motivos. Si el
+      usuario ya había denunciado este contenido, se agregan a su denuncia los
+      motivos que falten y, si envía un detalle, reemplaza al anterior; si no
+      hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle
+      opcional tiene máximo 500 caracteres.
     tags: [Denuncias]
     security:
       - bearerAuth: []
@@ -21,7 +23,7 @@ denunciarComentario:
             $ref: '../schemas/denuncias/crear_denuncia_contenido_request.yaml'
     responses:
       '201':
-        description: Denuncia de comentario registrada
+        description: Denuncia de comentario registrada, con todos sus motivos
         content:
           application/json:
             schema:
@@ -45,7 +47,7 @@ denunciarComentario:
             schema:
               $ref: '../schemas/error_response.yaml'
       '409':
-        description: Ya existe una denuncia con los mismos motivos para este usuario y comentario
+        description: La denuncia de este usuario ya tiene todos esos motivos para este comentario
         content:
           application/json:
             schema:
@@ -63,9 +65,11 @@ denunciarMultimedia:
     summary: Denunciar un archivo multimedia
     description: >-
       Registra una denuncia para una foto o video de un reporte. Cualquier
-      usuario autenticado puede denunciar. Se aceptan uno o más motivos; si se
-      repite un motivo ya registrado para la misma denuncia, se ignora sin
-      error. El detalle opcional tiene máximo 500 caracteres.
+      usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el
+      usuario ya había denunciado este contenido, se agregan a su denuncia los
+      motivos que falten y, si envía un detalle, reemplaza al anterior; si no
+      hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle
+      opcional tiene máximo 500 caracteres.
     tags: [Denuncias]
     security:
       - bearerAuth: []
@@ -80,7 +84,7 @@ denunciarMultimedia:
             $ref: '../schemas/denuncias/crear_denuncia_contenido_request.yaml'
     responses:
       '201':
-        description: Denuncia de multimedia registrada
+        description: Denuncia de multimedia registrada, con todos sus motivos
         content:
           application/json:
             schema:
@@ -104,7 +108,7 @@ denunciarMultimedia:
             schema:
               $ref: '../schemas/error_response.yaml'
       '409':
-        description: Ya existe una denuncia con los mismos motivos para este usuario y multimedia
+        description: La denuncia de este usuario ya tiene todos esos motivos para este archivo
         content:
           application/json:
             schema:

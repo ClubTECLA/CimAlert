@@ -3,7 +3,6 @@ package denuncia
 import (
 	"time"
 
-	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/google/uuid"
 )
 
@@ -22,27 +21,17 @@ type ActualizarMotivoParams struct {
 	EstaActivo  *bool
 }
 
-// CrearDenunciaComentarioParams agrupa lo que se necesita para denunciar
-// un comentario.
-type CrearDenunciaComentarioParams struct {
-	ComentarioID int
-	ReporteID    uuid.UUID
-	UserID       uuid.UUID
-	Detalle      *string
-	MotivoIDs    []int
+// CrearDenunciaParams agrupa lo que se necesita para denunciar un comentario
+// o un archivo multimedia (ContenidoID es el id de uno u otro).
+type CrearDenunciaParams struct {
+	ContenidoID int
+	ReporteID   uuid.UUID
+	UserID      uuid.UUID
+	Detalle     *string
+	MotivoIDs   []int
 }
 
-// CrearDenunciaMultimediaParams agrupa lo que se necesita para denunciar
-// un archivo multimedia.
-type CrearDenunciaMultimediaParams struct {
-	MultimediaID int
-	ReporteID    uuid.UUID
-	UserID       uuid.UUID
-	Detalle      *string
-	MotivoIDs    []int
-}
-
-// DenunciaConMotivos es una denuncia ya creada junto con sus motivos.
+// DenunciaConMotivos es una denuncia ya guardada junto con todos sus motivos.
 type DenunciaConMotivos struct {
 	ID          int
 	ContenidoID int
@@ -69,8 +58,4 @@ const (
 // cualquier rol distinto de ciudadano. Un rol vacío cuenta como ciudadano.
 func PuedeGestionar(rol string) bool {
 	return rol != "" && rol != rolCiudadano
-}
-
-func toMotivoItem(m sqlc.MotivosDenuncium) MotivoItem {
-	return MotivoItem{ID: m.ID, Nombre: m.Nombre}
 }

@@ -15,6 +15,7 @@ import (
 const createComentarioDenuncia = `-- name: CreateComentarioDenuncia :one
 INSERT INTO comentario_denuncias (comentario_id, reporte_id, user_id, detalle)
 VALUES ($1, $2, $3, $4)
+ON CONFLICT (comentario_id, user_id) DO NOTHING
 RETURNING id, comentario_id, reporte_id, user_id, detalle, created_at
 `
 
@@ -25,6 +26,8 @@ type CreateComentarioDenunciaParams struct {
 	Detalle      *string   `json:"detalle"`
 }
 
+// Sin filas si el usuario ya había denunciado este contenido; si otra petición
+// suya lo está haciendo a la vez, espera a que termine.
 func (q *Queries) CreateComentarioDenuncia(ctx context.Context, arg CreateComentarioDenunciaParams) (ComentarioDenuncia, error) {
 	row := q.db.QueryRow(ctx, createComentarioDenuncia,
 		arg.ComentarioID,
@@ -44,10 +47,11 @@ func (q *Queries) CreateComentarioDenuncia(ctx context.Context, arg CreateComent
 	return i, err
 }
 
-const createComentarioDenunciaMotivos = `-- name: CreateComentarioDenunciaMotivos :exec
+const createComentarioDenunciaMotivos = `-- name: CreateComentarioDenunciaMotivos :many
 INSERT INTO comentario_denuncia_motivos (denuncia_id, motivo_id)
 SELECT $1, unnest($2::int[])
 ON CONFLICT (denuncia_id, motivo_id) DO NOTHING
+RETURNING motivo_id
 `
 
 type CreateComentarioDenunciaMotivosParams struct {
@@ -55,9 +59,25 @@ type CreateComentarioDenunciaMotivosParams struct {
 	MotivoIds  []int `json:"motivo_ids"`
 }
 
-func (q *Queries) CreateComentarioDenunciaMotivos(ctx context.Context, arg CreateComentarioDenunciaMotivosParams) error {
-	_, err := q.db.Exec(ctx, createComentarioDenunciaMotivos, arg.DenunciaID, arg.MotivoIds)
-	return err
+// Devuelve solo los motivos que la denuncia no tenía.
+func (q *Queries) CreateComentarioDenunciaMotivos(ctx context.Context, arg CreateComentarioDenunciaMotivosParams) ([]int, error) {
+	rows, err := q.db.Query(ctx, createComentarioDenunciaMotivos, arg.DenunciaID, arg.MotivoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int
+	for rows.Next() {
+		var motivo_id int
+		if err := rows.Scan(&motivo_id); err != nil {
+			return nil, err
+		}
+		items = append(items, motivo_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const createMotivoDenuncia = `-- name: CreateMotivoDenuncia :one
@@ -88,6 +108,7 @@ func (q *Queries) CreateMotivoDenuncia(ctx context.Context, arg CreateMotivoDenu
 const createMultimediaDenuncia = `-- name: CreateMultimediaDenuncia :one
 INSERT INTO multimedia_denuncias (multimedia_id, reporte_id, user_id, detalle)
 VALUES ($1, $2, $3, $4)
+ON CONFLICT (multimedia_id, user_id) DO NOTHING
 RETURNING id, multimedia_id, reporte_id, user_id, detalle, created_at
 `
 
@@ -98,6 +119,8 @@ type CreateMultimediaDenunciaParams struct {
 	Detalle      *string   `json:"detalle"`
 }
 
+// Sin filas si el usuario ya había denunciado este contenido; si otra petición
+// suya lo está haciendo a la vez, espera a que termine.
 func (q *Queries) CreateMultimediaDenuncia(ctx context.Context, arg CreateMultimediaDenunciaParams) (MultimediaDenuncia, error) {
 	row := q.db.QueryRow(ctx, createMultimediaDenuncia,
 		arg.MultimediaID,
@@ -117,10 +140,11 @@ func (q *Queries) CreateMultimediaDenuncia(ctx context.Context, arg CreateMultim
 	return i, err
 }
 
-const createMultimediaDenunciaMotivos = `-- name: CreateMultimediaDenunciaMotivos :exec
+const createMultimediaDenunciaMotivos = `-- name: CreateMultimediaDenunciaMotivos :many
 INSERT INTO multimedia_denuncia_motivos (denuncia_id, motivo_id)
 SELECT $1, unnest($2::int[])
 ON CONFLICT (denuncia_id, motivo_id) DO NOTHING
+RETURNING motivo_id
 `
 
 type CreateMultimediaDenunciaMotivosParams struct {
@@ -128,38 +152,54 @@ type CreateMultimediaDenunciaMotivosParams struct {
 	MotivoIds  []int `json:"motivo_ids"`
 }
 
-func (q *Queries) CreateMultimediaDenunciaMotivos(ctx context.Context, arg CreateMultimediaDenunciaMotivosParams) error {
-	_, err := q.db.Exec(ctx, createMultimediaDenunciaMotivos, arg.DenunciaID, arg.MotivoIds)
-	return err
+// Devuelve solo los motivos que la denuncia no tenía.
+func (q *Queries) CreateMultimediaDenunciaMotivos(ctx context.Context, arg CreateMultimediaDenunciaMotivosParams) ([]int, error) {
+	rows, err := q.db.Query(ctx, createMultimediaDenunciaMotivos, arg.DenunciaID, arg.MotivoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int
+	for rows.Next() {
+		var motivo_id int
+		if err := rows.Scan(&motivo_id); err != nil {
+			return nil, err
+		}
+		items = append(items, motivo_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const deleteMotivoDenuncia = `-- name: DeleteMotivoDenuncia :execrows
+const deleteMotivoDenuncia = `-- name: DeleteMotivoDenuncia :one
 DELETE FROM motivos_denuncia
 WHERE id = $1
+RETURNING nombre
 `
 
-func (q *Queries) DeleteMotivoDenuncia(ctx context.Context, id int) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteMotivoDenuncia, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteMotivoDenuncia(ctx context.Context, id int) (string, error) {
+	row := q.db.QueryRow(ctx, deleteMotivoDenuncia, id)
+	var nombre string
+	err := row.Scan(&nombre)
+	return nombre, err
 }
 
-const getComentarioDenunciaByUsuario = `-- name: GetComentarioDenunciaByUsuario :one
+const getComentarioDenunciaForUpdate = `-- name: GetComentarioDenunciaForUpdate :one
 SELECT id, comentario_id, reporte_id, user_id, detalle, created_at
 FROM comentario_denuncias
-WHERE comentario_id = $1
-  AND user_id = $2
+WHERE comentario_id = $1 AND user_id = $2
+FOR UPDATE
 `
 
-type GetComentarioDenunciaByUsuarioParams struct {
+type GetComentarioDenunciaForUpdateParams struct {
 	ComentarioID int       `json:"comentario_id"`
 	UserID       uuid.UUID `json:"user_id"`
 }
 
-func (q *Queries) GetComentarioDenunciaByUsuario(ctx context.Context, arg GetComentarioDenunciaByUsuarioParams) (ComentarioDenuncia, error) {
-	row := q.db.QueryRow(ctx, getComentarioDenunciaByUsuario, arg.ComentarioID, arg.UserID)
+func (q *Queries) GetComentarioDenunciaForUpdate(ctx context.Context, arg GetComentarioDenunciaForUpdateParams) (ComentarioDenuncia, error) {
+	row := q.db.QueryRow(ctx, getComentarioDenunciaForUpdate, arg.ComentarioID, arg.UserID)
 	var i ComentarioDenuncia
 	err := row.Scan(
 		&i.ID,
@@ -169,30 +209,6 @@ func (q *Queries) GetComentarioDenunciaByUsuario(ctx context.Context, arg GetCom
 		&i.Detalle,
 		&i.CreatedAt,
 	)
-	return i, err
-}
-
-const getComentarioPertenecienteAReporte = `-- name: GetComentarioPertenecienteAReporte :one
-SELECT c.id, c.reporte_id
-FROM comentarios c
-WHERE c.id = $1
-  AND c.reporte_id = $2
-`
-
-type GetComentarioPertenecienteAReporteParams struct {
-	ComentarioID int       `json:"comentario_id"`
-	ReporteID    uuid.UUID `json:"reporte_id"`
-}
-
-type GetComentarioPertenecienteAReporteRow struct {
-	ID        int       `json:"id"`
-	ReporteID uuid.UUID `json:"reporte_id"`
-}
-
-func (q *Queries) GetComentarioPertenecienteAReporte(ctx context.Context, arg GetComentarioPertenecienteAReporteParams) (GetComentarioPertenecienteAReporteRow, error) {
-	row := q.db.QueryRow(ctx, getComentarioPertenecienteAReporte, arg.ComentarioID, arg.ReporteID)
-	var i GetComentarioPertenecienteAReporteRow
-	err := row.Scan(&i.ID, &i.ReporteID)
 	return i, err
 }
 
@@ -216,21 +232,20 @@ func (q *Queries) GetMotivoDenunciaById(ctx context.Context, id int) (MotivosDen
 	return i, err
 }
 
-const getMultimediaDenunciaByUsuario = `-- name: GetMultimediaDenunciaByUsuario :one
+const getMultimediaDenunciaForUpdate = `-- name: GetMultimediaDenunciaForUpdate :one
 SELECT id, multimedia_id, reporte_id, user_id, detalle, created_at
 FROM multimedia_denuncias
-WHERE multimedia_id = $1
-  AND user_id = $2
+WHERE multimedia_id = $1 AND user_id = $2
+FOR UPDATE
 `
 
-type GetMultimediaDenunciaByUsuarioParams struct {
+type GetMultimediaDenunciaForUpdateParams struct {
 	MultimediaID int       `json:"multimedia_id"`
 	UserID       uuid.UUID `json:"user_id"`
 }
 
-// Reusa GetMultimediaDeReporte de multimedia.sql para validar pertenencia.
-func (q *Queries) GetMultimediaDenunciaByUsuario(ctx context.Context, arg GetMultimediaDenunciaByUsuarioParams) (MultimediaDenuncia, error) {
-	row := q.db.QueryRow(ctx, getMultimediaDenunciaByUsuario, arg.MultimediaID, arg.UserID)
+func (q *Queries) GetMultimediaDenunciaForUpdate(ctx context.Context, arg GetMultimediaDenunciaForUpdateParams) (MultimediaDenuncia, error) {
+	row := q.db.QueryRow(ctx, getMultimediaDenunciaForUpdate, arg.MultimediaID, arg.UserID)
 	var i MultimediaDenuncia
 	err := row.Scan(
 		&i.ID,
@@ -244,30 +259,28 @@ func (q *Queries) GetMultimediaDenunciaByUsuario(ctx context.Context, arg GetMul
 }
 
 const listMotivosDeDenunciaComentario = `-- name: ListMotivosDeDenunciaComentario :many
-SELECT m.id, m.nombre, m.descripcion, m.esta_activo, m.created_at, m.updated_at
-FROM comentario_denuncia_motivos cdm
-JOIN motivos_denuncia m ON m.id = cdm.motivo_id
-WHERE cdm.denuncia_id = $1
+SELECT m.id, m.nombre
+FROM comentario_denuncia_motivos dm
+JOIN motivos_denuncia m ON m.id = dm.motivo_id
+WHERE dm.denuncia_id = $1
 ORDER BY m.nombre
 `
 
-func (q *Queries) ListMotivosDeDenunciaComentario(ctx context.Context, denunciaID int) ([]MotivosDenuncium, error) {
+type ListMotivosDeDenunciaComentarioRow struct {
+	ID     int    `json:"id"`
+	Nombre string `json:"nombre"`
+}
+
+func (q *Queries) ListMotivosDeDenunciaComentario(ctx context.Context, denunciaID int) ([]ListMotivosDeDenunciaComentarioRow, error) {
 	rows, err := q.db.Query(ctx, listMotivosDeDenunciaComentario, denunciaID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MotivosDenuncium
+	var items []ListMotivosDeDenunciaComentarioRow
 	for rows.Next() {
-		var i MotivosDenuncium
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Descripcion,
-			&i.EstaActivo,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
+		var i ListMotivosDeDenunciaComentarioRow
+		if err := rows.Scan(&i.ID, &i.Nombre); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -279,30 +292,28 @@ func (q *Queries) ListMotivosDeDenunciaComentario(ctx context.Context, denunciaI
 }
 
 const listMotivosDeDenunciaMultimedia = `-- name: ListMotivosDeDenunciaMultimedia :many
-SELECT m.id, m.nombre, m.descripcion, m.esta_activo, m.created_at, m.updated_at
-FROM multimedia_denuncia_motivos cdm
-JOIN motivos_denuncia m ON m.id = cdm.motivo_id
-WHERE cdm.denuncia_id = $1
+SELECT m.id, m.nombre
+FROM multimedia_denuncia_motivos dm
+JOIN motivos_denuncia m ON m.id = dm.motivo_id
+WHERE dm.denuncia_id = $1
 ORDER BY m.nombre
 `
 
-func (q *Queries) ListMotivosDeDenunciaMultimedia(ctx context.Context, denunciaID int) ([]MotivosDenuncium, error) {
+type ListMotivosDeDenunciaMultimediaRow struct {
+	ID     int    `json:"id"`
+	Nombre string `json:"nombre"`
+}
+
+func (q *Queries) ListMotivosDeDenunciaMultimedia(ctx context.Context, denunciaID int) ([]ListMotivosDeDenunciaMultimediaRow, error) {
 	rows, err := q.db.Query(ctx, listMotivosDeDenunciaMultimedia, denunciaID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MotivosDenuncium
+	var items []ListMotivosDeDenunciaMultimediaRow
 	for rows.Next() {
-		var i MotivosDenuncium
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Descripcion,
-			&i.EstaActivo,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
+		var i ListMotivosDeDenunciaMultimediaRow
+		if err := rows.Scan(&i.ID, &i.Nombre); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -350,37 +361,100 @@ func (q *Queries) ListMotivosDenuncia(ctx context.Context, incluirInactivos bool
 	return items, nil
 }
 
-const listMotivosDenunciaByIds = `-- name: ListMotivosDenunciaByIds :many
-SELECT id, nombre, descripcion, esta_activo, created_at, updated_at
-FROM motivos_denuncia
-WHERE id = ANY($1::int[])
+const lockComentarioParaDenuncia = `-- name: LockComentarioParaDenuncia :one
+SELECT id
+FROM comentarios
+WHERE id = $1 AND reporte_id = $2
+FOR KEY SHARE
 `
 
-func (q *Queries) ListMotivosDenunciaByIds(ctx context.Context, motivoIds []int) ([]MotivosDenuncium, error) {
-	rows, err := q.db.Query(ctx, listMotivosDenunciaByIds, motivoIds)
+type LockComentarioParaDenunciaParams struct {
+	ComentarioID int       `json:"comentario_id"`
+	ReporteID    uuid.UUID `json:"reporte_id"`
+}
+
+func (q *Queries) LockComentarioParaDenuncia(ctx context.Context, arg LockComentarioParaDenunciaParams) (int, error) {
+	row := q.db.QueryRow(ctx, lockComentarioParaDenuncia, arg.ComentarioID, arg.ReporteID)
+	var id int
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockMotivosDenunciaActivos = `-- name: LockMotivosDenunciaActivos :many
+SELECT id
+FROM motivos_denuncia
+WHERE id = ANY($1::int[]) AND esta_activo
+ORDER BY id
+FOR SHARE
+`
+
+// De los ids dados, los que existen y están activos, bloqueados hasta el final
+// de la transacción: nadie los desactiva ni los borra mientras se registra la
+// denuncia. En orden de id, para que dos denuncias no se esperen entre sí.
+func (q *Queries) LockMotivosDenunciaActivos(ctx context.Context, motivoIds []int) ([]int, error) {
+	rows, err := q.db.Query(ctx, lockMotivosDenunciaActivos, motivoIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MotivosDenuncium
+	var items []int
 	for rows.Next() {
-		var i MotivosDenuncium
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Descripcion,
-			&i.EstaActivo,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
+		var id int
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockMultimediaParaDenuncia = `-- name: LockMultimediaParaDenuncia :one
+SELECT id
+FROM multimedia
+WHERE id = $1 AND reporte_id = $2
+FOR KEY SHARE
+`
+
+type LockMultimediaParaDenunciaParams struct {
+	MultimediaID int       `json:"multimedia_id"`
+	ReporteID    uuid.UUID `json:"reporte_id"`
+}
+
+func (q *Queries) LockMultimediaParaDenuncia(ctx context.Context, arg LockMultimediaParaDenunciaParams) (int, error) {
+	row := q.db.QueryRow(ctx, lockMultimediaParaDenuncia, arg.MultimediaID, arg.ReporteID)
+	var id int
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockReporteParaDenuncia = `-- name: LockReporteParaDenuncia :one
+SELECT id FROM reporte WHERE id = $1 FOR KEY SHARE
+`
+
+// Impide que borren el reporte mientras se registra la denuncia. Va antes que
+// el contenido, en el mismo orden que el borrado de un reporte.
+func (q *Queries) LockReporteParaDenuncia(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockReporteParaDenuncia, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const updateComentarioDenunciaDetalle = `-- name: UpdateComentarioDenunciaDetalle :exec
+UPDATE comentario_denuncias SET detalle = $1 WHERE id = $2
+`
+
+type UpdateComentarioDenunciaDetalleParams struct {
+	Detalle *string `json:"detalle"`
+	ID      int     `json:"id"`
+}
+
+func (q *Queries) UpdateComentarioDenunciaDetalle(ctx context.Context, arg UpdateComentarioDenunciaDetalleParams) error {
+	_, err := q.db.Exec(ctx, updateComentarioDenunciaDetalle, arg.Detalle, arg.ID)
+	return err
 }
 
 const updateMotivoDenuncia = `-- name: UpdateMotivoDenuncia :one
@@ -417,4 +491,18 @@ func (q *Queries) UpdateMotivoDenuncia(ctx context.Context, arg UpdateMotivoDenu
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateMultimediaDenunciaDetalle = `-- name: UpdateMultimediaDenunciaDetalle :exec
+UPDATE multimedia_denuncias SET detalle = $1 WHERE id = $2
+`
+
+type UpdateMultimediaDenunciaDetalleParams struct {
+	Detalle *string `json:"detalle"`
+	ID      int     `json:"id"`
+}
+
+func (q *Queries) UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) error {
+	_, err := q.db.Exec(ctx, updateMultimediaDenunciaDetalle, arg.Detalle, arg.ID)
+	return err
 }

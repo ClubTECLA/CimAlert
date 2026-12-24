@@ -161,7 +161,13 @@ func (h *Handler) DenunciarComentario(ctx context.Context, request httpapi.Denun
 	}
 
 	b := request.Body
-	d, err := h.svc.CrearDenunciaComentario(ctx, request.ReporteId, int(request.ComentarioId), userID, b.MotivoIds, b.Detalle)
+	d, err := h.svc.CrearDenunciaComentario(ctx, CrearDenunciaParams{
+		ContenidoID: int(request.ComentarioId),
+		ReporteID:   request.ReporteId,
+		UserID:      userID,
+		Detalle:     b.Detalle,
+		MotivoIDs:   b.MotivoIds,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +182,13 @@ func (h *Handler) DenunciarMultimedia(ctx context.Context, request httpapi.Denun
 	}
 
 	b := request.Body
-	d, err := h.svc.CrearDenunciaMultimedia(ctx, request.ReporteId, int(request.MultimediaId), userID, b.MotivoIds, b.Detalle)
+	d, err := h.svc.CrearDenunciaMultimedia(ctx, CrearDenunciaParams{
+		ContenidoID: int(request.MultimediaId),
+		ReporteID:   request.ReporteId,
+		UserID:      userID,
+		Detalle:     b.Detalle,
+		MotivoIDs:   b.MotivoIds,
+	})
 	if err != nil {
 		return nil, err
 	}

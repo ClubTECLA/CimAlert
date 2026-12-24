@@ -1,7 +1,8 @@
 -- Denuncias de comentarios y multimedia, con catálogo de motivos administrable.
 --
 -- Diseño:
---  * motivos_denuncia: catálogo de motivos (nombre único, activo/inactivo).
+--  * motivos_denuncia: catálogo de motivos (nombre único sin distinguir mayúsculas,
+--    activo/inactivo).
 --  * comentario_denuncias / multimedia_denuncias: una denuncia por usuario y
 --    contenido (comentario o archivo multimedia). El detalle opcional tiene
 --    máximo 500 caracteres.
@@ -34,8 +35,9 @@ ALTER TABLE ONLY public.motivos_denuncia ALTER COLUMN id SET DEFAULT nextval('pu
 ALTER TABLE ONLY public.motivos_denuncia
     ADD CONSTRAINT motivos_denuncia_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.motivos_denuncia
-    ADD CONSTRAINT motivos_denuncia_nombre_key UNIQUE (nombre);
+-- Nombre único sin distinguir mayúsculas, como en dependencias: "Spam" y "spam"
+-- son el mismo motivo.
+CREATE UNIQUE INDEX motivos_denuncia_nombre_lower_key ON public.motivos_denuncia (lower(nombre));
 
 CREATE INDEX idx_motivos_denuncia_esta_activo ON public.motivos_denuncia USING btree (esta_activo);
 

@@ -26,64 +26,96 @@ SET nombre = COALESCE(sqlc.narg(nombre), nombre),
 WHERE id = sqlc.arg(id)
 RETURNING id, nombre, descripcion, esta_activo, created_at, updated_at;
 
--- name: DeleteMotivoDenuncia :execrows
+-- name: DeleteMotivoDenuncia :one
 DELETE FROM motivos_denuncia
-WHERE id = $1;
+WHERE id = $1
+RETURNING nombre;
 
--- name: ListMotivosDenunciaByIds :many
-SELECT id, nombre, descripcion, esta_activo, created_at, updated_at
+-- name: LockMotivosDenunciaActivos :many
+-- De los ids dados, los que existen y están activos, bloqueados hasta el final
+-- de la transacción: nadie los desactiva ni los borra mientras se registra la
+-- denuncia. En orden de id, para que dos denuncias no se esperen entre sí.
+SELECT id
 FROM motivos_denuncia
-WHERE id = ANY(sqlc.arg(motivo_ids)::int[]);
+WHERE id = ANY(sqlc.arg(motivo_ids)::int[]) AND esta_activo
+ORDER BY id
+FOR SHARE;
 
--- name: GetComentarioPertenecienteAReporte :one
-SELECT c.id, c.reporte_id
-FROM comentarios c
-WHERE c.id = sqlc.arg(comentario_id)
-  AND c.reporte_id = sqlc.arg(reporte_id);
+-- name: LockReporteParaDenuncia :one
+-- Impide que borren el reporte mientras se registra la denuncia. Va antes que
+-- el contenido, en el mismo orden que el borrado de un reporte.
+SELECT id FROM reporte WHERE id = $1 FOR KEY SHARE;
 
--- name: GetComentarioDenunciaByUsuario :one
-SELECT id, comentario_id, reporte_id, user_id, detalle, created_at
-FROM comentario_denuncias
-WHERE comentario_id = sqlc.arg(comentario_id)
-  AND user_id = sqlc.arg(user_id);
+-- name: LockComentarioParaDenuncia :one
+SELECT id
+FROM comentarios
+WHERE id = sqlc.arg(comentario_id) AND reporte_id = sqlc.arg(reporte_id)
+FOR KEY SHARE;
+
+-- name: LockMultimediaParaDenuncia :one
+SELECT id
+FROM multimedia
+WHERE id = sqlc.arg(multimedia_id) AND reporte_id = sqlc.arg(reporte_id)
+FOR KEY SHARE;
 
 -- name: CreateComentarioDenuncia :one
+-- Sin filas si el usuario ya había denunciado este contenido; si otra petición
+-- suya lo está haciendo a la vez, espera a que termine.
 INSERT INTO comentario_denuncias (comentario_id, reporte_id, user_id, detalle)
 VALUES (sqlc.arg(comentario_id), sqlc.arg(reporte_id), sqlc.arg(user_id), sqlc.narg(detalle))
+ON CONFLICT (comentario_id, user_id) DO NOTHING
 RETURNING id, comentario_id, reporte_id, user_id, detalle, created_at;
 
--- name: CreateComentarioDenunciaMotivos :exec
+-- name: GetComentarioDenunciaForUpdate :one
+SELECT id, comentario_id, reporte_id, user_id, detalle, created_at
+FROM comentario_denuncias
+WHERE comentario_id = sqlc.arg(comentario_id) AND user_id = sqlc.arg(user_id)
+FOR UPDATE;
+
+-- name: UpdateComentarioDenunciaDetalle :exec
+UPDATE comentario_denuncias SET detalle = sqlc.narg(detalle) WHERE id = sqlc.arg(id);
+
+-- name: CreateComentarioDenunciaMotivos :many
+-- Devuelve solo los motivos que la denuncia no tenía.
 INSERT INTO comentario_denuncia_motivos (denuncia_id, motivo_id)
 SELECT sqlc.arg(denuncia_id), unnest(sqlc.arg(motivo_ids)::int[])
-ON CONFLICT (denuncia_id, motivo_id) DO NOTHING;
+ON CONFLICT (denuncia_id, motivo_id) DO NOTHING
+RETURNING motivo_id;
 
 -- name: ListMotivosDeDenunciaComentario :many
-SELECT m.id, m.nombre, m.descripcion, m.esta_activo, m.created_at, m.updated_at
-FROM comentario_denuncia_motivos cdm
-JOIN motivos_denuncia m ON m.id = cdm.motivo_id
-WHERE cdm.denuncia_id = sqlc.arg(denuncia_id)
+SELECT m.id, m.nombre
+FROM comentario_denuncia_motivos dm
+JOIN motivos_denuncia m ON m.id = dm.motivo_id
+WHERE dm.denuncia_id = sqlc.arg(denuncia_id)
 ORDER BY m.nombre;
 
--- name: GetMultimediaDenunciaByUsuario :one
--- Reusa GetMultimediaDeReporte de multimedia.sql para validar pertenencia.
-SELECT id, multimedia_id, reporte_id, user_id, detalle, created_at
-FROM multimedia_denuncias
-WHERE multimedia_id = sqlc.arg(multimedia_id)
-  AND user_id = sqlc.arg(user_id);
-
 -- name: CreateMultimediaDenuncia :one
+-- Sin filas si el usuario ya había denunciado este contenido; si otra petición
+-- suya lo está haciendo a la vez, espera a que termine.
 INSERT INTO multimedia_denuncias (multimedia_id, reporte_id, user_id, detalle)
 VALUES (sqlc.arg(multimedia_id), sqlc.arg(reporte_id), sqlc.arg(user_id), sqlc.narg(detalle))
+ON CONFLICT (multimedia_id, user_id) DO NOTHING
 RETURNING id, multimedia_id, reporte_id, user_id, detalle, created_at;
 
--- name: CreateMultimediaDenunciaMotivos :exec
+-- name: GetMultimediaDenunciaForUpdate :one
+SELECT id, multimedia_id, reporte_id, user_id, detalle, created_at
+FROM multimedia_denuncias
+WHERE multimedia_id = sqlc.arg(multimedia_id) AND user_id = sqlc.arg(user_id)
+FOR UPDATE;
+
+-- name: UpdateMultimediaDenunciaDetalle :exec
+UPDATE multimedia_denuncias SET detalle = sqlc.narg(detalle) WHERE id = sqlc.arg(id);
+
+-- name: CreateMultimediaDenunciaMotivos :many
+-- Devuelve solo los motivos que la denuncia no tenía.
 INSERT INTO multimedia_denuncia_motivos (denuncia_id, motivo_id)
 SELECT sqlc.arg(denuncia_id), unnest(sqlc.arg(motivo_ids)::int[])
-ON CONFLICT (denuncia_id, motivo_id) DO NOTHING;
+ON CONFLICT (denuncia_id, motivo_id) DO NOTHING
+RETURNING motivo_id;
 
 -- name: ListMotivosDeDenunciaMultimedia :many
-SELECT m.id, m.nombre, m.descripcion, m.esta_activo, m.created_at, m.updated_at
-FROM multimedia_denuncia_motivos cdm
-JOIN motivos_denuncia m ON m.id = cdm.motivo_id
-WHERE cdm.denuncia_id = sqlc.arg(denuncia_id)
+SELECT m.id, m.nombre
+FROM multimedia_denuncia_motivos dm
+JOIN motivos_denuncia m ON m.id = dm.motivo_id
+WHERE dm.denuncia_id = sqlc.arg(denuncia_id)
 ORDER BY m.nombre;

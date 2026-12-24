@@ -4,7 +4,7 @@ required: [nombre]
 properties:
   nombre:
     type: string
-    description: Nombre del motivo (debe ser único).
+    description: Nombre del motivo (debe ser único, sin distinguir mayúsculas).
     minLength: 1
     maxLength: 100
     example: Spam
