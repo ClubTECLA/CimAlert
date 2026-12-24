@@ -53,8 +53,8 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // que varias transacciones lean al mismo actor sin bloquearse entre sí,
 // evitando 500 cuando dos peticiones tocan al mismo usuario (p. ej. borrar y
 // asignar una dependencia a la vez). El orden de bloqueo es usuario ->
-// dependencia -> reporte: se bloquea el actor primero, luego la dependencia
-// si es necesario, y finalmente el reporte.
+// dependencia -> reporte: quien la llama ya bloqueó al actor con
+// bloquearActorTx antes que el reporte.
 func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
 	rolActor, err := q.GetUserRolNameForShare(ctx, userID)
 	if err != nil {
@@ -63,12 +63,15 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		}
 		return false, err
 	}
+	if rolActor.Suspendido {
+		return false, nil
+	}
 	rol := rolActor.RolName
 
 	if rol == "admin" {
 		return true, nil
 	}
-	if rolActor.Suspendido || !PuedeGestionar(rol) {
+	if !PuedeGestionar(rol) {
 		return false, nil
 	}
 	if reporteDependenciaID == nil {
@@ -80,6 +83,19 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		return false, nil
 	}
 	return *rolActor.DependenciaID == *reporteDependenciaID, nil
+}
+
+// bloquearActorTx bloquea la fila del actor (FOR SHARE) hasta el final de la
+// transacción. Va antes de bloquear la dependencia y el reporte: quitarle la
+// dependencia o el rol a un usuario bloquea primero al usuario y luego la
+// dependencia, y con el orden contrario las dos transacciones se esperarían
+// entre sí y una acabaría en 500.
+func bloquearActorTx(ctx context.Context, q *sqlc.Queries, actorID uuid.UUID) error {
+	_, err := q.GetUserRolNameForShare(ctx, actorID)
+	if db.IsNotFound(err) {
+		return ErrDependenciaSinPermiso
+	}
+	return err
 }
 
 // CreateReporte inserta un reporte con su ubicación inicial y asociación al
@@ -150,14 +166,13 @@ func (s *Store) CreateReporte(ctx context.Context, arg CreateTxParams) (Detalle,
 // su dependencia ya no tiene gerentes activos.
 func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		// Para reabrir, primero se lee al usuario (actor) con FOR SHARE y luego
-	// se bloquea la dependencia, en el mismo orden que
-	// AsignarDependenciaUsuarioTx y DesasignarDependenciaUsuarioTx
-	// (usuario -> dependencia). FOR SHARE es compatible con las lecturas
-	// compartidas que hacen EliminarReporte y el marcado histórico sobre el
-	// mismo actor, evitando deadlocks cuando un administrador quita al
-	// manager de una dependencia mientras este intenta reabrir un reporte
-	// de la misma dependencia.
+		if err := bloquearActorTx(ctx, q, arg.ActorID); err != nil {
+			return err
+		}
+
+		// Para reabrir, la dependencia se bloquea antes que el reporte, en el
+		// mismo orden que CambiarRolTx al soltar los reportes de una
+		// dependencia; al revés se esperarían entre sí.
 		var dependenciaBloqueada *uuid.UUID
 		if !arg.EsHistorico {
 			var err error
@@ -165,13 +180,6 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 				return err
 			}
 			if dependenciaBloqueada != nil {
-				// Leer primero al usuario (FOR SHARE), luego bloquear la dependencia.
-				if _, err := q.GetUserRolNameForShare(ctx, arg.ActorID); err != nil {
-					if db.IsNotFound(err) {
-						return ErrDependenciaSinPermiso
-					}
-					return err
-				}
 				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
 					return err
 				}
@@ -234,6 +242,10 @@ func (s *Store) CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxPar
 	var reporte sqlc.Reporte
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := bloquearActorTx(ctx, q, arg.ActorID); err != nil {
+			return err
+		}
+
 		anterior, err := q.GetEstadoReporteForUpdate(ctx, arg.ID)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
@@ -367,6 +379,10 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 // pgx.ErrNoRows si el reporte no existe.
 func (s *Store) EliminarReporte(ctx context.Context, rol string, id, actorID uuid.UUID) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := bloquearActorTx(ctx, q, actorID); err != nil {
+			return err
+		}
+
 		// Bloquear la fila del reporte para evitar que dos operaciones
 		// simultáneas se pisuen, antes de verificar permisos y de borrar.
 		reporte, err := q.GetReporteForUpdate(ctx, id)
@@ -404,6 +420,10 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 	cambio := false
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := bloquearActorTx(ctx, q, arg.ActorID); err != nil {
+			return err
+		}
+
 		// La dependencia destino se bloquea antes que el reporte, en el mismo
 		// orden que CambiarHistorico y CambiarRolTx; al revés se esperarían
 		// entre sí. Si existe y está activa se comprueba más abajo.

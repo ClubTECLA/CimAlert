@@ -1777,7 +1777,7 @@ export interface components {
              * Format: uuid
              * @description ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.
              */
-            dependencia_id?: string | null;
+            dependencia_id: string | null;
         };
         /** @description Rol del sistema. */
         rol: {
