@@ -29,10 +29,9 @@ tasks:
       - migrate -path internal/db/migrations -database "{{.DATABASE_URL}}" up
 
   migrate-down:
-    desc: Revierte la última migración con backup verificado de las tablas afectadas
+    desc: Revierte la última migración con un respaldo verificado de lo que borra
     cmds:
-      - export DATABASE_URL="{{.DATABASE_URL}}"
-      - sh scripts/safe-downgrade.sh
+      - DATABASE_URL="{{.DATABASE_URL}}" sh scripts/safe-downgrade.sh
 
   test:
     desc: Corre los tests

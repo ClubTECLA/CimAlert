@@ -126,7 +126,7 @@ Aplica o revierte las migraciones con:
 ```sh
 task migrate-up                                    # usa DATABASE_URL o el valor por defecto
 task migrate-up DATABASE_URL="postgres://..."      # contra otra base
-task migrate-down                                  # revierte la última
+task migrate-down                                  # revierte la última, con respaldo (ver GUIA_DOWNGRADE.md)
 ```
 
 > El ejemplo (`GET /reportes/{reporteId}`) no necesita migración: la tabla `reporte`

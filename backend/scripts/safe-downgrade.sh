@@ -1,112 +1,90 @@
 #!/bin/sh
-# safe-downgrade.sh — downgrade controlado con backup verificado de las tablas
-# que el down.sql de la versión actual va a borrar.
+# safe-downgrade.sh — revierte la última migración, con un respaldo verificado
+# de lo que su .down.sql va a borrar.
 #
-# Detecta automáticamente la versión actual en schema_migrations, lee el
-# archivo 0NN_*.down.sql correspondiente, extrae los nombres de tabla de las
-# líneas "DROP TABLE IF EXISTS public.tabla;" y hace un pg_dump verificado de
-# solo esas tablas antes de ejecutar migrate down 1.
+#  * Tablas que borra (DROP TABLE): un respaldo que restore_tablas.sh puede
+#    devolver después de volver a subir la migración.
+#  * Cualquier otra pérdida (columnas, filas, o un DROP TABLE que no se sepa
+#    leer): además, un respaldo de la base completa.
 #
 # Uso:
 #   safe-downgrade.sh
 #
-# Variables de entorno:
-#   DATABASE_URL         cadena de conexión a PostgreSQL (requerida)
-#                        formato: postgres://user:pass@host:port/db?sslmode=disable
-#   MIGRATIONS_DIR       carpeta con los archivos .sql (default: internal/db/migrations)
-#   BACKUP_DIR           carpeta donde se escriben los respaldos (default: /backups)
-#   DOCKER_DB_CONTAINER  nombre del contenedor Docker de PostgreSQL (opcional).
-#                        Si se define, psql y pg_dump se ejecutan con
-#                        docker exec en lugar de usar binarios locales.
+# Variables de entorno (además de las de pg_comun.sh):
+#   MIGRATIONS_DIR        carpeta con los .sql (default: internal/db/migrations)
+#   BACKUP_DIR            carpeta de los respaldos (default: backups)
+#   PERMITIR_CONEXIONES   con 1, no exige que la API esté detenida
 set -eu
+. "$(dirname "$0")/pg_comun.sh"
 
 MIGRATIONS_DIR="${MIGRATIONS_DIR:-internal/db/migrations}"
-BACKUP_DIR="${BACKUP_DIR:-/backups}"
-DOCKER_DB_CONTAINER="${DOCKER_DB_CONTAINER:-}"
+BACKUP_DIR="${BACKUP_DIR:-backups}"
 
-# Extraer componentes de DATABASE_URL para poder usarlos con docker exec.
-# Formato: postgres://user:pass@host:port/dbname?params
-DB_USER=$(echo "$DATABASE_URL" | sed -n 's/.*:\/\/\([^:]*\):.*@.*/\1/p')
-DB_PASSWORD=$(echo "$DATABASE_URL" | sed -n 's/.*:\/\/[^:]*:\([^@]*\)@.*/\1/p')
-DB_NAME=$(echo "$DATABASE_URL" | sed -n 's/.*@[^:]*:[0-9]*\/\([^?]*\).*/\1/p')
+command -v migrate >/dev/null || error "falta migrate en el PATH"
 
-psql_cmd() {
-    if [ -n "$DOCKER_DB_CONTAINER" ]; then
-        docker exec -e PGPASSWORD="$DB_PASSWORD" "$DOCKER_DB_CONTAINER" \
-            psql -U "$DB_USER" -d "$DB_NAME" -tAq -c "$1"
-    else
-        psql "$DATABASE_URL" -tAq -c "$1"
+# 1. Versión actual. Un error de conexión no es lo mismo que una base vacía.
+existe=$(consulta "SELECT to_regclass('public.schema_migrations') IS NOT NULL") || error "no se pudo consultar la base"
+estado=""
+[ "$existe" != "t" ] || estado=$(consulta "SELECT version || ' ' || dirty FROM public.schema_migrations") || error "no se pudo leer la versión"
+[ -n "$estado" ] || { echo "safe-downgrade: no hay migraciones aplicadas; nada que revertir"; exit 0; }
+version="${estado% *}"
+[ "${estado#* }" = "false" ] || error "la versión $version quedó a medias (dirty); arréglala antes de revertir"
+
+# migrate usa DATABASE_URL y el respaldo puede salir de DOCKER_DB_CONTAINER.
+en_migrate=$(migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" version 2>&1) || error "migrate: $en_migrate"
+[ "$en_migrate" = "$version" ] || error "DATABASE_URL está en la versión $en_migrate y DOCKER_DB_CONTAINER en la $version: no son la misma base"
+
+# 2. El down.sql de esa versión y la versión a la que se vuelve.
+down="" anterior=""
+for f in "$MIGRATIONS_DIR"/*.down.sql; do
+    n=$(basename "$f" | sed -E 's/^0*([0-9]+)_.*/\1/')
+    if [ "$n" -eq "$version" ]; then
+        down="$f"
+    elif [ "$n" -lt "$version" ] && [ "$n" -gt "${anterior:-0}" ]; then
+        anterior="$n"
     fi
-}
+done
+[ -n "$down" ] || error "no hay down.sql para la versión $version en $MIGRATIONS_DIR"
 
-pg_dump_cmd() {
-    # $1 = archivo de salida, $2... = argumentos de tabla (-t public.tabla)
-    output="$1"
-    shift
-    if [ -n "$DOCKER_DB_CONTAINER" ]; then
-        # Construir el comando pg_dump dentro del contenedor.
-        # Pasar PGPASSWORD y los argumentos de tabla.
-        docker exec -e PGPASSWORD="$DB_PASSWORD" "$DOCKER_DB_CONTAINER" \
-            pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --no-privileges "$@" > "$output"
-    else
-        pg_dump "$DATABASE_URL" --no-owner --no-privileges "$@" > "$output"
-    fi
-}
+# 3. Qué borra: una sentencia por línea, sin comentarios y en minúsculas.
+sentencias=$(sed 's/--.*//' "$down" | tr '\n\t' '  ' | tr 'A-Z;' 'a-z\n' | sed -E 's/ +/ /g; s/^ //; s/ $//')
+borradas=$(printf '%s\n' "$sentencias" | sed -nE 's/^drop table (if exists )?//p' |
+    sed -E 's/ (cascade|restrict)$//' | tr ',' '\n' | sed -E 's/^ *(public\.)?//; s/ *$//')
 
-# 1. Versión actual registrada en la base.
-VERSION=$(psql_cmd "SELECT version FROM public.schema_migrations ORDER BY version DESC LIMIT 1" 2>/dev/null || true)
-VERSION=$(echo "$VERSION" | sed 's/^0*//')
-[ -n "$VERSION" ] || { echo "safe-downgrade: no hay schema_migrations; nada que revertir" >&2; exit 0; }
-
-# 2. Buscar el down.sql de esa versión.
-DOWN_FILE=$(ls "$MIGRATIONS_DIR" 2>/dev/null | grep -E "^0*${VERSION}_.*\.down\.sql$" | head -1 || true)
-[ -n "$DOWN_FILE" ] || {
-    echo "safe-downgrade: no se encontró down.sql para la versión $VERSION en $MIGRATIONS_DIR" >&2
-    exit 1
-}
-
-# 3. Extraer nombres de tabla de las líneas DROP TABLE del down.sql.
-TABLAS=""
-while IFS= read -r linea; do
-    tabla=$(echo "$linea" | sed -n 's/.*DROP TABLE IF EXISTS public\.\([a-zA-Z0-9_]*\).*/\1/p')
-    [ -n "$tabla" ] && TABLAS="$TABLAS $tabla"
-done < "$MIGRATIONS_DIR/$DOWN_FILE"
-
-TABLAS=$(echo "$TABLAS" | xargs)  # quitar espacios sobrantes
-
-# 4. Si no hay tablas que respaldar, downgrade directo.
-if [ -z "$TABLAS" ]; then
-    echo "safe-downgrade: versión $VERSION ($DOWN_FILE) no tiene tablas para respaldar; downgrade directo"
-    migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" down 1
-    echo "safe-downgrade: downgrade a versión $((VERSION - 1)) completado"
-    exit 0
+completo=""
+if printf '%s\n' "$sentencias" | grep -v '^drop table ' |
+    grep -qE 'drop (table|column|schema|materialized)|delete from|truncate|update '; then
+    completo=1
 fi
-
-# 5. Backup verificado de esas tablas.
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-ARCHIVO="$BACKUP_DIR/backup_v${VERSION}_${TIMESTAMP}.sql"
-mkdir -p "$BACKUP_DIR"
-
-PG_ARGS=""
-for t in $TABLAS; do
-    PG_ARGS="$PG_ARGS -t public.$t"
+set -f
+set --
+for tabla in $borradas; do
+    case "$tabla" in
+    *[!a-z0-9_]*) completo=1 ;;
+    *) [ "$(consulta "SELECT to_regclass('public.$tabla') IS NOT NULL")" != "t" ] || set -- "$@" "$tabla" ;;
+    esac
 done
 
-pg_dump_cmd "$ARCHIVO" $PG_ARGS
-
-if [ ! -s "$ARCHIVO" ]; then
-    echo "ERROR: el respaldo quedó vacío: $ARCHIVO" >&2
-    exit 1
+# 4. Respaldos.
+if [ -n "$completo" ] || [ $# -gt 0 ]; then
+    exigir_sin_conexiones
+    mkdir -p "$BACKUP_DIR"
+    base="$BACKUP_DIR/backup_v${version}_$(date +%Y%m%d_%H%M%S)_$$"
+fi
+if [ -n "$completo" ]; then
+    respaldar "${base}_completo.sql"
+    echo "safe-downgrade: respaldo de la base completa en ${base}_completo.sql"
+fi
+if [ $# -gt 0 ]; then
+    sh "$(dirname "$0")/backup_tablas.sh" backup "$base.sql" "$@"
+    verificar "$base.sql" "$@"
 fi
 
-if ! grep -qE 'COPY |CREATE TABLE' "$ARCHIVO"; then
-    echo "ERROR: el respaldo no parece contener datos ni estructura: $ARCHIVO" >&2
-    exit 1
+# 5. Con la versión de destino fija, dos ejecuciones a la vez no revierten dos
+# migraciones: la segunda ya la encuentra revertida.
+if [ -n "$anterior" ]; then
+    migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" goto "$anterior"
+else
+    migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" down 1
 fi
-
-echo "safe-downgrade: respaldo verificado en $ARCHIVO (tablas: $TABLAS)"
-
-# 6. Ejecutar el downgrade.
-migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" down 1
-
-echo "safe-downgrade: downgrade a versión $((VERSION - 1)) completado. Respaldo en $ARCHIVO"
+echo "safe-downgrade: versión $version revertida; la base queda en la ${anterior:-0}"

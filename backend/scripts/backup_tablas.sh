@@ -1,47 +1,36 @@
 #!/bin/sh
-# backup_tablas.sh — respalda tablas específicas a un archivo SQL.
+# backup_tablas.sh — respalda tablas del esquema public a un archivo SQL.
 #
 # Uso:
 #   backup_tablas.sh backup <archivo.sql> <tabla1> [tabla2 ...]
-#   backup_tablas.sh verify <archivo.sql>
+#   backup_tablas.sh verify <archivo.sql> [tabla1 ...]
 #
-# Variables de entorno:
-#   DATABASE_URL  cadena de conexión a PostgreSQL (requerida)
+# Variables de entorno: ver pg_comun.sh.
 set -eu
+. "$(dirname "$0")/pg_comun.sh"
 
 comando="${1:?falta comando (backup|verify)}"
+archivo="${2:?falta el archivo del respaldo}"
+shift 2
 
 case "$comando" in
-  backup)
-    archivo="${2:?falta archivo de salida}"
-    shift 2
-    [ $# -gt 0 ] || { echo "ERROR: se requiere al menos una tabla" >&2; exit 1; }
-
-    PG_ARGS=""
-    for t in "$@"; do
-        PG_ARGS="$PG_ARGS -t public.$t"
+backup)
+    [ $# -gt 0 ] || error "se requiere al menos una tabla"
+    tablas="$*"
+    # Cambia cada tabla por "-t public.tabla", sin partir ni expandir nombres.
+    for tabla in "$@"; do
+        shift
+        set -- "$@" -t "public.$tabla"
     done
-
-    pg_dump "$DATABASE_URL" --schema=public $PG_ARGS --no-owner --no-privileges > "$archivo"
-
-    if [ ! -s "$archivo" ]; then
-        echo "ERROR: el respaldo quedó vacío: $archivo" >&2
-        exit 1
-    fi
-    echo "backup_tablas: respaldo escrito en $archivo (tablas: $*)"
+    # --clean: al restaurar, reemplaza las tablas que ya existan.
+    respaldar "$archivo" --clean --if-exists "$@"
+    echo "backup_tablas: respaldo verificado en $archivo (tablas: $tablas)"
     ;;
-
-  verify)
-    archivo="${2:?falta archivo de respaldo}"
-    [ -s "$archivo" ] || { echo "ERROR: archivo vacío o inexistente: $archivo" >&2; exit 1; }
-    grep -qE 'COPY |CREATE TABLE' "$archivo" || {
-        echo "ERROR: el respaldo no parece contener datos ni estructura: $archivo" >&2
-        exit 1
-    }
+verify)
+    verificar "$archivo" "$@"
     echo "backup_tablas: verificado $archivo"
     ;;
-
-  *)
+*)
     echo "Uso: $0 {backup|verify} <archivo.sql> [tablas...]" >&2
     exit 1
     ;;

@@ -1,120 +1,83 @@
-# Downgrade seguro de migraciones con datos de denuncias
+# Revertir una migración sin perder datos
 
-## Problema
+Revertir una migración ejecuta su `.down.sql`, que puede borrar tablas con datos de usuarios.
+Por ejemplo, revertir `009_denuncias_contenido` borra todas las denuncias, y volver a subirla
+crea las tablas vacías, solo con los motivos de siempre.
 
-La migración `009_denuncias_contenido` crea tablas que almacenan datos generados por usuarios
-(`motivos_denuncia`, `comentario_denuncias`, `comentario_denuncia_motivos`,
-`multimedia_denuncias`, `multimedia_denuncia_motivos`). Al ejecutar `migrate-down`, el
-`.down.sql` borra esas tablas y sus datos. Restaurar un backup de base completo
-pre-despliegue también descarta esas escrituras, y volver a aplicar la `009` recrea las tablas
-vacías más el catálogo semilla, sin las denuncias aceptadas.
+Por eso `task migrate-down` guarda antes un respaldo de lo que se va a borrar.
 
-## Qué se hizo
+## Revertir la última migración
 
-Se agregaron tres scripts en `scripts/` para hacer un downgrade seguro sin perder datos:
+1. **Detén la API** (y no la vuelvas a levantar hasta terminar). Lo que alguien escriba
+   después del respaldo se perdería aunque haya recibido un 201. El script se niega a seguir
+   si ve otras conexiones a la base, pero la API puede estar encendida sin ninguna abierta:
+   detenla tú.
 
-| Archivo | Propósito |
-|---------|-----------|
-| `safe-downgrade.sh` | Reemplaza a `migrate-down 1`. Detecta la versión actual, lee el `.down.sql`, extrae las tablas que va a borrar, hace `pg_dump` verificado de solo esas tablas y luego ejecuta el downgrade. |
-| `backup_tablas.sh` | Respalda tablas arbitrarias a un archivo SQL y verifica que el dump no esté vacío. |
-| `restore_tablas.sh` | Restaura un respaldo con `psql -f`. |
+2. **Revierte:**
 
-El `Taskfile.yml` ya usa `safe-downgrade.sh` en la tarea `migrate-down`.
+   ```sh
+   cd backend
+   task migrate-down DATABASE_URL="postgres://usuario:clave@localhost:5432/base?sslmode=disable"
+   ```
 
-## Cómo usar
+   Necesita `migrate`, `psql` y `pg_dump`. Si los dos últimos no están instalados, define
+   `DOCKER_DB_CONTAINER` con el nombre del contenedor de PostgreSQL y se usan los de ahí:
 
-### Requisitos
+   ```sh
+   DOCKER_DB_CONTAINER=mi-postgres task migrate-down DATABASE_URL="postgres://..."
+   ```
 
-- `DATABASE_URL` definida en el entorno (formato `postgres://user:pass@host:port/db?sslmode=disable`).
-- `migrate` disponible en el `PATH`.
-- `psql` y `pg_dump` disponibles localmente, **o** definir `DOCKER_DB_CONTAINER` con el nombre del contenedor de PostgreSQL (ver abajo).
+3. **Guarda la ruta del respaldo** que imprime el script. Si el respaldo falla, la migración
+   no se revierte.
 
-### Opción A: `task migrate-down` (recomendado)
+## Recuperar los datos
+
+Con la API detenida, vuelve a subir la migración y restaura el archivo que imprimió el paso 2:
 
 ```sh
-export DATABASE_URL="postgres://user:pass@localhost:5432/db?sslmode=disable"
-task migrate-down
+task migrate-up DATABASE_URL="postgres://..."
+DATABASE_URL="postgres://..." sh scripts/restore_tablas.sh backups/backup_v9_<fecha>.sql
 ```
 
-El `Taskfile.yml` exporta `DATABASE_URL` y llama a `scripts/safe-downgrade.sh`.
+- **Reemplaza** esas tablas: lo que tengan en ese momento se pierde.
+- Va en una transacción: si algo falla, la base queda como estaba.
+- Falla si entretanto se borró algo a lo que apuntan los datos (por ejemplo, un comentario
+  denunciado o la cuenta de quien denunció). El error dice cuál es.
 
-### Opción B: ejecutar el script directamente
+## Qué se respalda
+
+| El `.down.sql`… | Respaldo |
+|---|---|
+| borra tablas | `backup_v<versión>_<fecha>.sql`, con esas tablas. Se restaura como arriba. |
+| borra columnas o filas, o tiene un `DROP TABLE` que el script no sabe leer | Además, `…_completo.sql`, con toda la base. |
+| no borra datos (índices, funciones, vistas) | Ninguno. |
+
+`restore_tablas.sh` **no** sirve con un respaldo completo. Restáuralo en una base nueva y
+vacía, y copia de ahí lo que necesites:
 
 ```sh
-export DATABASE_URL="postgres://user:pass@localhost:5432/db?sslmode=disable"
-export BACKUP_DIR="/backups"   # opcional, default: /backups
-sh scripts/safe-downgrade.sh
+createdb recuperada
+psql -d recuperada -v ON_ERROR_STOP=1 -f backups/backup_v8_<fecha>_completo.sql
 ```
 
-### Con base de datos en Docker (sin psql/pg_dump locales)
+Los respaldos tienen datos personales. Se crean legibles solo para tu usuario y
+`backend/backups/` está en `.gitignore`; bórralos cuando ya no hagan falta.
 
-Si `psql` y `pg_dump` no están instalados en el host, define `DOCKER_DB_CONTAINER`:
+## Respaldar tablas a mano
 
 ```sh
-export DATABASE_URL="postgres://cimarron:12345@localhost:5432/cimalert?sslmode=disable"
-export DOCKER_DB_CONTAINER="cimalert-postgres-1"
-export BACKUP_DIR="/tmp/opencode/backups"
-sh scripts/safe-downgrade.sh
+sh scripts/backup_tablas.sh backup respaldo.sql tabla1 tabla2
+sh scripts/backup_tablas.sh verify respaldo.sql tabla1 tabla2
 ```
-
-El script extrae usuario, contraseña y nombre de base de datos de `DATABASE_URL` y ejecuta
-`psql` / `pg_dump` dentro del contenedor vía `docker exec`.
-
-## Procedimiento de liberación (downgrade)
-
-1. **Antes del downgrade:**
-   ```sh
-   export DATABASE_URL="..."
-   export DOCKER_DB_CONTAINER="..."   # si la BD está en Docker
-   task migrate-down
-   ```
-   Esto respalda las tablas afectadas a `BACKUP_DIR/backup_v<version>_<timestamp>.sql`, verifica
-   que contiene datos y estructura, y solo entonces ejecuta `migrate down 1`.
-
-2. **Si necesitas volver a subir:**
-   ```sh
-   task migrate-up
-   ```
-   Las tablas quedan vacías más el catálogo semilla (motivos por defecto).
-
-3. **Restaurar las denuncias aceptadas:**
-   ```sh
-   sh scripts/restore_tablas.sh /backups/backup_v009_<timestamp>.sql
-   ```
 
 ## Variables de entorno
 
+Los scripts no leen el `.env`; defínelas antes.
+
 | Variable | Default | Descripción |
-|----------|---------|-------------|
-| `DATABASE_URL` | (requerida) | Cadena de conexión a PostgreSQL |
-| `MIGRATIONS_DIR` | `internal/db/migrations` | Carpeta con los archivos `.sql` de migración |
-| `BACKUP_DIR` | `/backups` | Carpeta donde se escriben los respaldos |
-| `DOCKER_DB_CONTAINER` | (vacío) | Nombre del contenedor Docker de PostgreSQL (opcional) |
-
-## Comandos útiles
-
-```sh
-# Downgrade seguro (con backup automático)
-task migrate-down DATABASE_URL="postgres://..."
-
-# Subir migraciones pendientes
-task migrate-up DATABASE_URL="postgres://..."
-
-# Respaldo manual de tablas específicas
-sh scripts/backup_tablas.sh backup /tmp/mi_backup.sql tabla1 tabla2
-
-# Restaurar desde un respaldo
-sh scripts/restore_tablas.sh /tmp/mi_backup.sql
-
-# Verificar que un respaldo es válido
-sh scripts/backup_tablas.sh verify /tmp/mi_backup.sql
-```
-
-## Notas
-
-- `safe-downgrade.sh` solo hace backup si el `.down.sql` de la versión actual contiene líneas
-  `DROP TABLE IF EXISTS public.tabla;`. Si no hay tablas que borrar, hace el downgrade directo.
-- El backup se verifica antes del downgrade: si el archivo está vacío o no contiene `COPY` /
-  `CREATE TABLE`, el script falla y no ejecuta el downgrade.
-- Los scripts no leen archivos `.env` automáticamente. Carga las variables antes de ejecutarlos
-  (por ejemplo con `set -a; . .env; set +a`) o expórtalas en el shell.
+|---|---|---|
+| `DATABASE_URL` | (requerida) | Conexión a PostgreSQL. `task` la recibe como argumento o del entorno. |
+| `DOCKER_DB_CONTAINER` | (vacío) | Contenedor donde ejecutar `psql` y `pg_dump`. Debe ser la misma base que `DATABASE_URL`. |
+| `BACKUP_DIR` | `backups` | Carpeta de los respaldos. |
+| `MIGRATIONS_DIR` | `internal/db/migrations` | Carpeta de las migraciones. |
+| `PERMITIR_CONEXIONES` | (vacío) | Con `1`, no exige que la base esté sin otras conexiones. |
