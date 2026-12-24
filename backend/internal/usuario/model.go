@@ -35,6 +35,7 @@ type ConRol struct {
 	Username        string
 	RolName         string
 	TerminosVersion *string
+	DependenciaID   *uuid.UUID
 }
 
 // GoogleLoginParams son los datos verificados del token de Google para
@@ -96,11 +97,12 @@ type DeleteUserTxParams struct {
 
 // UsuarioConRol es el usuario ya actualizado, con el nombre de su rol.
 type UsuarioConRol struct {
-	ID        uuid.UUID
-	Email     *string
-	Username  string
-	RolID     int
-	RolNombre string
+	ID            uuid.UUID
+	Email         *string
+	Username      string
+	RolID         int
+	RolNombre     string
+	DependenciaID *uuid.UUID
 }
 
 // emailAutoritativo dice si Google es la autoridad del email: una cuenta

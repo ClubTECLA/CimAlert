@@ -162,6 +162,12 @@ type Querier interface {
 	// filas mientras se borra.
 	GetUserRolForNoKeyUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForNoKeyUpdateRow, error)
 	GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUserRolForUpdateRow, error)
+	// Lee rol, nombre de rol, dependencia_id y estado de suspenso con FOR SHARE:
+	// varias transacciones pueden leer al mismo tiempo sin bloquearse entre sí,
+	// evitando 500 cuando dos peticiones tocan al mismo actor (p. ej. borrar y
+	// asignar una dependencia a la vez). El orden de bloqueo es usuario ->
+	// dependencia -> reporte.
+	GetUserRolNameForShare(ctx context.Context, id uuid.UUID) (GetUserRolNameForShareRow, error)
 	// El bloqueo serializa los intentos concurrentes de vincular la misma cuenta.
 	GetUserWithRolByEmailForUpdate(ctx context.Context, email *string) (GetUserWithRolByEmailForUpdateRow, error)
 	GetUserWithRolByGoogleSub(ctx context.Context, providerID *string) (GetUserWithRolByGoogleSubRow, error)

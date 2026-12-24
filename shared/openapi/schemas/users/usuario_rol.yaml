@@ -1,5 +1,5 @@
 type: object
-required: [id, username, email, rol_name]
+required: [id, username, email, rol_name, dependencia_id]
 properties:
   id:
     type: string
@@ -12,3 +12,8 @@ properties:
     nullable: true
   rol_name:
     type: string
+  dependencia_id:
+    type: string
+    format: uuid
+    nullable: true
+    description: ID de la dependencia a la que pertenece el usuario, si tiene alguna. Nulo cuando no pertenece a ninguna.

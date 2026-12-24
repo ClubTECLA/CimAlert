@@ -175,9 +175,10 @@ func toUsuarioRol(u UsuarioConRol) httpapi.UsuarioRol {
 	}
 
 	return httpapi.UsuarioRol{
-		Id:       u.ID,
-		Username: u.Username,
-		Email:    email,
-		RolName:  u.RolNombre,
+		Id:            u.ID,
+		Username:      u.Username,
+		Email:         email,
+		RolName:       u.RolNombre,
+		DependenciaId: u.DependenciaID,
 	}
 }

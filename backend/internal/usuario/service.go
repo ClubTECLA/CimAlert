@@ -19,7 +19,7 @@ type store interface {
 	GetUserByEmail(ctx context.Context, email *string) (sqlc.User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (sqlc.User, error)
 	GetRolByNombre(ctx context.Context, nombre string) (sqlc.Role, error)
-	CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error)
+	CambiarRolTx(ctx context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, *uuid.UUID, error)
 	CreateRolTx(ctx context.Context, arg RolParams) (sqlc.Role, error)
 	UpdateRolTx(ctx context.Context, arg UpdateRolTxParams) (sqlc.Role, error)
 	DeleteRolTx(ctx context.Context, id int, actorId uuid.UUID) error
@@ -110,7 +110,7 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 		return UsuarioConRol{}, err
 	}
 
-	u, err := s.store.CambiarRolTx(ctx, CambiarRolTxParams{
+	u, dependenciaID, err := s.store.CambiarRolTx(ctx, CambiarRolTxParams{
 		UserID:     userID,
 		RolID:      rol.ID,
 		RolAdminID: admin.ID,
@@ -125,8 +125,12 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 	}
 
 	return UsuarioConRol{
-		ID: u.ID, Email: u.Email, Username: u.Username,
-		RolID: u.RolID, RolNombre: rol.Nombre,
+		ID:            u.ID,
+		Email:         u.Email,
+		Username:      u.Username,
+		RolID:         u.RolID,
+		RolNombre:     rol.Nombre,
+		DependenciaID: dependenciaID,
 	}, nil
 }
 

@@ -21,6 +21,7 @@ type fakeUserStore struct {
 
 	roles       map[string]sqlc.Role
 	cambiarRow  sqlc.UpdateUserRolRow
+	cambiarDep  *uuid.UUID
 	cambiarErr  error
 	gotCambiar  CambiarRolTxParams
 	cambiarCall bool
@@ -95,10 +96,10 @@ func (f *fakeUserStore) GetRolByNombre(_ context.Context, nombre string) (sqlc.R
 	return r, nil
 }
 
-func (f *fakeUserStore) CambiarRolTx(_ context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, error) {
+func (f *fakeUserStore) CambiarRolTx(_ context.Context, arg CambiarRolTxParams) (sqlc.UpdateUserRolRow, *uuid.UUID, error) {
 	f.cambiarCall = true
 	f.gotCambiar = arg
-	return f.cambiarRow, f.cambiarErr
+	return f.cambiarRow, f.cambiarDep, f.cambiarErr
 }
 
 func (f *fakeUserStore) CreateRolTx(_ context.Context, arg RolParams) (sqlc.Role, error) {

@@ -564,6 +564,39 @@ func (q *Queries) GetUserRolForUpdate(ctx context.Context, id uuid.UUID) (GetUse
 	return i, err
 }
 
+const getUserRolNameForShare = `-- name: GetUserRolNameForShare :one
+SELECT u.rol_id, r.nombre AS rol_name, u.dependencia_id,
+       ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+FOR SHARE
+`
+
+type GetUserRolNameForShareRow struct {
+	RolID         int        `json:"rol_id"`
+	RolName       string     `json:"rol_name"`
+	DependenciaID *uuid.UUID `json:"dependencia_id"`
+	Suspendido    bool       `json:"suspendido"`
+}
+
+// Lee rol, nombre de rol, dependencia_id y estado de suspenso con FOR SHARE:
+// varias transacciones pueden leer al mismo tiempo sin bloquearse entre sí,
+// evitando 500 cuando dos peticiones tocan al mismo actor (p. ej. borrar y
+// asignar una dependencia a la vez). El orden de bloqueo es usuario ->
+// dependencia -> reporte.
+func (q *Queries) GetUserRolNameForShare(ctx context.Context, id uuid.UUID) (GetUserRolNameForShareRow, error) {
+	row := q.db.QueryRow(ctx, getUserRolNameForShare, id)
+	var i GetUserRolNameForShareRow
+	err := row.Scan(
+		&i.RolID,
+		&i.RolName,
+		&i.DependenciaID,
+		&i.Suspendido,
+	)
+	return i, err
+}
+
 const getUserWithRolByEmailForUpdate = `-- name: GetUserWithRolByEmailForUpdate :one
 SELECT
     u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,

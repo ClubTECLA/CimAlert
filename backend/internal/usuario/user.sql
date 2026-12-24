@@ -281,6 +281,19 @@ FROM users WHERE id = $1 FOR UPDATE;
 SELECT rol_id, ((state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users WHERE id = $1 FOR NO KEY UPDATE;
 
+-- name: GetUserRolNameForShare :one
+-- Lee rol, nombre de rol, dependencia_id y estado de suspenso con FOR SHARE:
+-- varias transacciones pueden leer al mismo tiempo sin bloquearse entre sí,
+-- evitando 500 cuando dos peticiones tocan al mismo actor (p. ej. borrar y
+-- asignar una dependencia a la vez). El orden de bloqueo es usuario ->
+-- dependencia -> reporte.
+SELECT u.rol_id, r.nombre AS rol_name, u.dependencia_id,
+       ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
+FROM users u
+JOIN roles r ON r.id = u.rol_id
+WHERE u.id = $1
+FOR SHARE;
+
 -- name: LockCambioRol :exec
 -- Serializa los cambios de rol: sin esto, dos admins que se degradan entre
 -- sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
