@@ -12,7 +12,6 @@ import (
 )
 
 type Querier interface {
-	AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error)
 	AddPINAttemptByPINID(ctx context.Context, id uuid.UUID) (int, error)
 	AnonymizeHistorialByActorID(ctx context.Context, actorID uuid.UUID) error
 	AsignarDependenciaUsuario(ctx context.Context, arg AsignarDependenciaUsuarioParams) (User, error)
@@ -23,6 +22,11 @@ type Querier interface {
 	// Sin filtrar por expires_at: un PIN verificado puede haber expirado y
 	// tener todavía un token de reset vivo, que también hay que cancelar.
 	CancelPINByUserID(ctx context.Context, userID uuid.UUID) error
+	// Une al usuario al reporte y suma un avistamiento solo si no estaba unido: el
+	// UNIQUE (user_id, reporte_id) hace que cada persona cuente una vez, aunque
+	// repita la petición o mande dos a la vez. Quien creó el reporte ya está unido,
+	// así que no se suma a sí mismo. Devuelve 0 filas si ya estaba unido.
+	ConfirmarReportePorUsuario(ctx context.Context, arg ConfirmarReportePorUsuarioParams) (int64, error)
 	// Cierra el token de reset; 0 filas si ya se usó, se canceló o expiró.
 	ConsumeResetByID(ctx context.Context, id uuid.UUID) (int64, error)
 	CountActiveUsersByRol(ctx context.Context, rolID int) (int, error)

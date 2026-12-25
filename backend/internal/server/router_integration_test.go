@@ -830,16 +830,68 @@ func TestComentarReporte(t *testing.T) {
 	})
 }
 
-func TestAgregarAvistamiento(t *testing.T) {
+// Cada persona suma una sola confirmación por reporte, sin importar cuántas
+// veces la mande ni por cuál de las dos rutas; quien lo creó no se suma.
+func TestConfirmarReporteCuentaUnaVezPorPersona(t *testing.T) {
 	c := newTestClient(t)
 	c.login()
 	reporte := c.crearReporte()
+	ruta := "/v1/reportes/" + reporte.Id.String()
 
-	rec := c.expect(http.StatusOK, http.MethodPatch, "/v1/reportes/"+reporte.Id.String()+"/avistamientos", nil)
-	actualizado := decode[httpapi.Reporte](t, rec)
+	avistar := func(quien string, want int) {
+		t.Helper()
+		rec := c.expect(http.StatusOK, http.MethodPatch, ruta+"/avistamientos", nil)
+		if got := decode[httpapi.Reporte](t, rec).Avistamientos; got != want {
+			t.Fatalf("%s: avistamientos = %d, quería %d", quien, got, want)
+		}
+	}
 
-	if actualizado.Avistamientos != reporte.Avistamientos+1 {
-		t.Errorf("avistamientos = %d, quería %d", actualizado.Avistamientos, reporte.Avistamientos+1)
+	avistar("quien lo creó", 0)
+	c.expect(http.StatusConflict, http.MethodPost, ruta+"/confirmar-duplicado", nil)
+	avistar("quien lo creó, tras el 409", 0)
+
+	// La app manda las dos peticiones seguidas: suman una entre ambas.
+	c.login()
+	c.expect(http.StatusCreated, http.MethodPost, ruta+"/confirmar-duplicado", nil)
+	avistar("segunda persona", 1)
+	c.expect(http.StatusConflict, http.MethodPost, ruta+"/confirmar-duplicado", nil)
+	avistar("segunda persona repite", 1)
+
+	c.login()
+	avistar("tercera persona", 2)
+	avistar("tercera persona repite", 2)
+}
+
+// Dos toques a la vez de la misma persona no suman dos: lo decide el UNIQUE de
+// la base y no una lectura previa.
+func TestConfirmarReporteALaVez(t *testing.T) {
+	c := newTestClient(t)
+	c.login()
+	id := c.crearReporte().Id
+	pool := testPool(t)
+
+	var personas []uuid.UUID
+	for range 3 {
+		c.login()
+		me := decode[httpapi.Usuario](t, c.expect(http.StatusOK, http.MethodGet, "/v1/auth/me", nil))
+		personas = append(personas, me.Id)
+	}
+
+	var wg sync.WaitGroup
+	for i := range 30 {
+		wg.Go(func() {
+			if _, err := sqlc.New(pool).ConfirmarReportePorUsuario(t.Context(), sqlc.ConfirmarReportePorUsuarioParams{
+				UserID: personas[i%len(personas)], ReporteID: id,
+			}); err != nil {
+				t.Errorf("confirmando: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+
+	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+id.String(), nil)
+	if got := decode[httpapi.Reporte](t, rec).Avistamientos; got != len(personas) {
+		t.Errorf("avistamientos = %d, quería %d", got, len(personas))
 	}
 }
 

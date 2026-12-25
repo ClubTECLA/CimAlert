@@ -147,7 +147,7 @@ export interface paths {
         head?: never;
         /**
          * Agregar un avistamiento
-         * @description Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
+         * @description Confirma el reporte a nombre del usuario autenticado y lo devuelve actualizado. Cada persona suma un solo avistamiento por reporte: si lo creó o ya lo había confirmado, se devuelve sin cambios.
          */
         patch: operations["agregarAvistamiento"];
         trace?: never;
@@ -287,7 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Confirmar un reporte duplicado
-         * @description Registra al usuario autenticado como participante de un reporte existente que confirmó como el mismo incidente. La operación evita relaciones duplicadas.
+         * @description Registra al usuario autenticado como participante de un reporte existente que confirmó como el mismo incidente y suma un avistamiento. Cada persona cuenta una sola vez por reporte: si lo creó o ya lo había confirmado, no vuelve a sumar.
          */
         post: operations["confirmarReporteDuplicado"];
         delete?: never;
