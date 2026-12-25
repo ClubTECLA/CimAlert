@@ -186,7 +186,7 @@ func TestCrearDenuncia(t *testing.T) {
 	}{
 		{"motivos repetidos", []int{2, 1, 2}, nil, []int{1, 2}, nil, nil},
 		{"detalle con espacios", []int{1}, texto("  insulta  "), []int{1}, texto("insulta"), nil},
-		{"detalle en blanco", []int{1}, texto("   "), []int{1}, nil, nil},
+		{"detalle en blanco", []int{1}, texto("   "), []int{1}, texto(""), nil},
 		{"detalle en el límite, con acentos", []int{1}, texto(strings.Repeat("á", 500)), []int{1}, texto(strings.Repeat("á", 500)), nil},
 		{"detalle muy largo", []int{1}, texto(strings.Repeat("a", 501)), nil, nil, ErrDetalleMuyLargo},
 		{"sin motivos", nil, nil, nil, nil, ErrMotivosVacios},

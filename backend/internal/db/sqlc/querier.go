@@ -356,14 +356,16 @@ type Querier interface {
 	// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
 	// ni en el histórico.
 	TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error)
-	UpdateComentarioDenunciaDetalle(ctx context.Context, arg UpdateComentarioDenunciaDetalleParams) error
+	// Un detalle vacío borra el que había.
+	UpdateComentarioDenunciaDetalle(ctx context.Context, arg UpdateComentarioDenunciaDetalleParams) (*string, error)
 	UpdateDependencia(ctx context.Context, arg UpdateDependenciaParams) (Dependencia, error)
 	UpdateDependenciaReporte(ctx context.Context, arg UpdateDependenciaReporteParams) (Reporte, error)
 	UpdateEstadoReporte(ctx context.Context, arg UpdateEstadoReporteParams) (Reporte, error)
 	UpdateHistoricoReporte(ctx context.Context, arg UpdateHistoricoReporteParams) error
 	UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error)
 	UpdateMotivoDenuncia(ctx context.Context, arg UpdateMotivoDenunciaParams) (MotivosDenuncium, error)
-	UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) error
+	// Un detalle vacío borra el que había.
+	UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) (*string, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
 	// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
 	// el servicio ya lo haya comprobado.

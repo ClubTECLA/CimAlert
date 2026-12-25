@@ -167,7 +167,8 @@ func prepararDenuncia(ctx context.Context, q *sqlc.Queries, arg CrearDenunciaPar
 
 // CrearDenunciaComentario registra la denuncia de un comentario. Si el usuario ya
 // lo había denunciado, le agrega los motivos que falten y, si manda un detalle,
-// reemplaza el anterior; devuelve ErrDenunciaDuplicada si no hay motivos nuevos.
+// reemplaza el anterior (vacío, lo borra); devuelve ErrDenunciaDuplicada si no
+// hay motivos nuevos.
 // Todo va en una transacción, con la respuesta leída dentro, para no responder
 // un error después de haber guardado. arg.MotivoIDs no debe traer repetidos.
 func (s *Store) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
@@ -214,10 +215,10 @@ func (s *Store) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaPa
 			return ErrDenunciaDuplicada
 		}
 		if existia && arg.Detalle != nil {
-			if err := q.UpdateComentarioDenunciaDetalle(ctx, sqlc.UpdateComentarioDenunciaDetalleParams{ID: d.ID, Detalle: arg.Detalle}); err != nil {
+			d.Detalle, err = q.UpdateComentarioDenunciaDetalle(ctx, sqlc.UpdateComentarioDenunciaDetalleParams{ID: d.ID, Detalle: *arg.Detalle})
+			if err != nil {
 				return err
 			}
-			d.Detalle = arg.Detalle
 		}
 
 		if err := historial.Registrar(ctx, q, arg.UserID, accion, "comentario_denuncia", strconv.Itoa(d.ID),
@@ -251,7 +252,8 @@ func (s *Store) CrearDenunciaComentario(ctx context.Context, arg CrearDenunciaPa
 
 // CrearDenunciaMultimedia registra la denuncia de un archivo multimedia. Si el usuario ya
 // lo había denunciado, le agrega los motivos que falten y, si manda un detalle,
-// reemplaza el anterior; devuelve ErrDenunciaDuplicada si no hay motivos nuevos.
+// reemplaza el anterior (vacío, lo borra); devuelve ErrDenunciaDuplicada si no
+// hay motivos nuevos.
 // Todo va en una transacción, con la respuesta leída dentro, para no responder
 // un error después de haber guardado. arg.MotivoIDs no debe traer repetidos.
 func (s *Store) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaParams) (DenunciaConMotivos, error) {
@@ -298,10 +300,10 @@ func (s *Store) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenunciaPa
 			return ErrDenunciaDuplicada
 		}
 		if existia && arg.Detalle != nil {
-			if err := q.UpdateMultimediaDenunciaDetalle(ctx, sqlc.UpdateMultimediaDenunciaDetalleParams{ID: d.ID, Detalle: arg.Detalle}); err != nil {
+			d.Detalle, err = q.UpdateMultimediaDenunciaDetalle(ctx, sqlc.UpdateMultimediaDenunciaDetalleParams{ID: d.ID, Detalle: *arg.Detalle})
+			if err != nil {
 				return err
 			}
-			d.Detalle = arg.Detalle
 		}
 
 		if err := historial.Registrar(ctx, q, arg.UserID, accion, "multimedia_denuncia", strconv.Itoa(d.ID),

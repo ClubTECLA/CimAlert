@@ -2,8 +2,10 @@ package server_test
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,7 +103,7 @@ func mientras(t *testing.T, sql string, args []any, peticiones ...func() *httpte
 func TestDenunciarContenido(t *testing.T) {
 	admin := newTestClient(t)
 	admin.loginComo("admin")
-	m := admin.nuevosMotivos(3)
+	m := admin.nuevosMotivos(4)
 	inactivo := admin.nuevosMotivos(1)[0]
 	admin.expect(http.StatusOK, http.MethodPatch, rutaMotivo(inactivo), map[string]any{"esta_activo": false})
 	otroReporte := "/v1/reportes/" + admin.crearReporte().Id.String()
@@ -114,17 +116,22 @@ func TestDenunciarContenido(t *testing.T) {
 				t.Helper()
 				return decode[denunciaCreada](t, c.expect(http.StatusCreated, http.MethodPost, ruta, cuerpo))
 			}
+			// Un detalle "" es que la denuncia no tiene ninguno (NULL).
 			comprobar := func(d denunciaCreada, motivos []int, detalle string) {
 				t.Helper()
 				if !slices.Equal(d.motivos(), motivos) {
 					t.Errorf("motivos = %+v, quería %v con su nombre", d.Motivos, motivos)
 				}
-				if d.Detalle == nil || *d.Detalle != detalle {
+				var quiero *string
+				if detalle != "" {
+					quiero = &detalle
+				}
+				if !reflect.DeepEqual(d.Detalle, quiero) {
 					t.Errorf("detalle = %v, quería %q", d.Detalle, detalle)
 				}
-				var guardado string
-				if err := testPool(t).QueryRow(t.Context(), `SELECT detalle FROM `+tipo+`_denuncias WHERE id = $1`, d.Id).Scan(&guardado); err != nil || guardado != detalle {
-					t.Errorf("detalle guardado = %q (%v), quería %q", guardado, err, detalle)
+				var guardado *string
+				if err := testPool(t).QueryRow(t.Context(), `SELECT detalle FROM `+tipo+`_denuncias WHERE id = $1`, d.Id).Scan(&guardado); err != nil || !reflect.DeepEqual(guardado, quiero) {
+					t.Errorf("detalle guardado = %v (%v), quería %q", guardado, err, detalle)
 				}
 			}
 
@@ -137,17 +144,24 @@ func TestDenunciarContenido(t *testing.T) {
 			if ampliada.Id != d.Id {
 				t.Errorf("id = %d, quería la misma denuncia %d", ampliada.Id, d.Id)
 			}
-			comprobar(denunciar(map[string]any{"motivo_ids": m[2:], "detalle": "segundo"}), m, "segundo")
+			segunda := denunciar(map[string]any{"motivo_ids": m[2:3], "detalle": "segundo"})
+			comprobar(segunda, m[:3], "segundo")
 
 			// Sin motivos nuevos es un 409 y no cambia nada.
 			c.expect(http.StatusConflict, http.MethodPost, ruta, map[string]any{"motivo_ids": m[:1], "detalle": "tercero"})
+			comprobar(segunda, m[:3], "segundo")
+
+			// Un detalle vacío borra el anterior, y al denunciar cuenta como ninguno.
+			comprobar(denunciar(map[string]any{"motivo_ids": m[3:], "detalle": " "}), m, "")
+			c.login()
+			comprobar(denunciar(map[string]any{"motivo_ids": m[:1], "detalle": ""}), m[:1], "")
 
 			id := strconv.Itoa(d.Id)
 			if n := contarHistorial(t, tipo+".denunciar", tipo+"_denuncia", id); n != 1 {
 				t.Errorf("eventos %s.denunciar = %d, quería 1", tipo, n)
 			}
-			if n := contarHistorial(t, tipo+".ampliar_denuncia", tipo+"_denuncia", id); n != 2 {
-				t.Errorf("eventos %s.ampliar_denuncia = %d, quería 2", tipo, n)
+			if n := contarHistorial(t, tipo+".ampliar_denuncia", tipo+"_denuncia", id); n != 3 {
+				t.Errorf("eventos %s.ampliar_denuncia = %d, quería 3", tipo, n)
 			}
 
 			partes := strings.Split(ruta, "/")
@@ -158,6 +172,7 @@ func TestDenunciarContenido(t *testing.T) {
 			}{
 				{"motivo inactivo", ruta, []int{inactivo}, http.StatusBadRequest},
 				{"motivo inexistente", ruta, []int{999999}, http.StatusBadRequest},
+				{"motivo fuera del rango de integer", ruta, []int{math.MaxInt32 + 1}, http.StatusBadRequest},
 				{"sin motivos", ruta, []int{}, http.StatusBadRequest},
 				{"contenido de otro reporte", otroReporte + "/" + strings.Join(partes[4:], "/"), m, http.StatusNotFound},
 				{"reporte inexistente", "/v1/reportes/" + uuid.NewString() + "/" + strings.Join(partes[4:], "/"), m, http.StatusNotFound},

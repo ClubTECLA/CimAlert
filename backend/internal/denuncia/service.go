@@ -129,7 +129,8 @@ func (s *Service) CrearDenunciaMultimedia(ctx context.Context, arg CrearDenuncia
 }
 
 // normalizarDenuncia quita los motivos repetidos y los espacios de los extremos
-// del detalle (en blanco cuenta como no enviado), y valida los límites.
+// del detalle, y valida los límites. Un detalle en blanco llega al store como
+// vacío, no como nil: nil es que no se envió.
 func normalizarDenuncia(arg CrearDenunciaParams) (CrearDenunciaParams, error) {
 	if len(arg.MotivoIDs) == 0 {
 		return arg, ErrMotivosVacios
@@ -144,9 +145,6 @@ func normalizarDenuncia(arg CrearDenunciaParams) (CrearDenunciaParams, error) {
 			return arg, ErrDetalleMuyLargo
 		}
 		arg.Detalle = &detalle
-		if detalle == "" {
-			arg.Detalle = nil
-		}
 	}
 	return arg, nil
 }

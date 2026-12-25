@@ -2198,7 +2198,7 @@ export interface components {
             /** @description Motivos de la denuncia. Se aceptan uno o más; los que la denuncia ya tenga se ignoran. */
             motivo_ids: number[];
             /**
-             * @description Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza; si no se envía, se conserva.
+             * @description Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza, o lo borra si llega vacío; si no se envía, se conserva.
              * @example El comentario contiene lenguaje ofensivo y spam repetido.
              */
             detalle?: string;

@@ -14,7 +14,7 @@ import (
 
 const createComentarioDenuncia = `-- name: CreateComentarioDenuncia :one
 INSERT INTO comentario_denuncias (comentario_id, reporte_id, user_id, detalle)
-VALUES ($1, $2, $3, $4)
+VALUES ($1, $2, $3, NULLIF($4::text, ''))
 ON CONFLICT (comentario_id, user_id) DO NOTHING
 RETURNING id, comentario_id, reporte_id, user_id, detalle, created_at
 `
@@ -107,7 +107,7 @@ func (q *Queries) CreateMotivoDenuncia(ctx context.Context, arg CreateMotivoDenu
 
 const createMultimediaDenuncia = `-- name: CreateMultimediaDenuncia :one
 INSERT INTO multimedia_denuncias (multimedia_id, reporte_id, user_id, detalle)
-VALUES ($1, $2, $3, $4)
+VALUES ($1, $2, $3, NULLIF($4::text, ''))
 ON CONFLICT (multimedia_id, user_id) DO NOTHING
 RETURNING id, multimedia_id, reporte_id, user_id, detalle, created_at
 `
@@ -443,18 +443,23 @@ func (q *Queries) LockReporteParaDenuncia(ctx context.Context, id uuid.UUID) (uu
 	return id_2, err
 }
 
-const updateComentarioDenunciaDetalle = `-- name: UpdateComentarioDenunciaDetalle :exec
-UPDATE comentario_denuncias SET detalle = $1 WHERE id = $2
+const updateComentarioDenunciaDetalle = `-- name: UpdateComentarioDenunciaDetalle :one
+UPDATE comentario_denuncias SET detalle = NULLIF($1::text, '')
+WHERE id = $2
+RETURNING detalle
 `
 
 type UpdateComentarioDenunciaDetalleParams struct {
-	Detalle *string `json:"detalle"`
-	ID      int     `json:"id"`
+	Detalle string `json:"detalle"`
+	ID      int    `json:"id"`
 }
 
-func (q *Queries) UpdateComentarioDenunciaDetalle(ctx context.Context, arg UpdateComentarioDenunciaDetalleParams) error {
-	_, err := q.db.Exec(ctx, updateComentarioDenunciaDetalle, arg.Detalle, arg.ID)
-	return err
+// Un detalle vacío borra el que había.
+func (q *Queries) UpdateComentarioDenunciaDetalle(ctx context.Context, arg UpdateComentarioDenunciaDetalleParams) (*string, error) {
+	row := q.db.QueryRow(ctx, updateComentarioDenunciaDetalle, arg.Detalle, arg.ID)
+	var detalle *string
+	err := row.Scan(&detalle)
+	return detalle, err
 }
 
 const updateMotivoDenuncia = `-- name: UpdateMotivoDenuncia :one
@@ -493,16 +498,21 @@ func (q *Queries) UpdateMotivoDenuncia(ctx context.Context, arg UpdateMotivoDenu
 	return i, err
 }
 
-const updateMultimediaDenunciaDetalle = `-- name: UpdateMultimediaDenunciaDetalle :exec
-UPDATE multimedia_denuncias SET detalle = $1 WHERE id = $2
+const updateMultimediaDenunciaDetalle = `-- name: UpdateMultimediaDenunciaDetalle :one
+UPDATE multimedia_denuncias SET detalle = NULLIF($1::text, '')
+WHERE id = $2
+RETURNING detalle
 `
 
 type UpdateMultimediaDenunciaDetalleParams struct {
-	Detalle *string `json:"detalle"`
-	ID      int     `json:"id"`
+	Detalle string `json:"detalle"`
+	ID      int    `json:"id"`
 }
 
-func (q *Queries) UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) error {
-	_, err := q.db.Exec(ctx, updateMultimediaDenunciaDetalle, arg.Detalle, arg.ID)
-	return err
+// Un detalle vacío borra el que había.
+func (q *Queries) UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) (*string, error) {
+	row := q.db.QueryRow(ctx, updateMultimediaDenunciaDetalle, arg.Detalle, arg.ID)
+	var detalle *string
+	err := row.Scan(&detalle)
+	return detalle, err
 }

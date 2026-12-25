@@ -62,7 +62,7 @@ FOR KEY SHARE;
 -- Sin filas si el usuario ya había denunciado este contenido; si otra petición
 -- suya lo está haciendo a la vez, espera a que termine.
 INSERT INTO comentario_denuncias (comentario_id, reporte_id, user_id, detalle)
-VALUES (sqlc.arg(comentario_id), sqlc.arg(reporte_id), sqlc.arg(user_id), sqlc.narg(detalle))
+VALUES (sqlc.arg(comentario_id), sqlc.arg(reporte_id), sqlc.arg(user_id), NULLIF(sqlc.narg(detalle)::text, ''))
 ON CONFLICT (comentario_id, user_id) DO NOTHING
 RETURNING id, comentario_id, reporte_id, user_id, detalle, created_at;
 
@@ -72,8 +72,11 @@ FROM comentario_denuncias
 WHERE comentario_id = sqlc.arg(comentario_id) AND user_id = sqlc.arg(user_id)
 FOR UPDATE;
 
--- name: UpdateComentarioDenunciaDetalle :exec
-UPDATE comentario_denuncias SET detalle = sqlc.narg(detalle) WHERE id = sqlc.arg(id);
+-- name: UpdateComentarioDenunciaDetalle :one
+-- Un detalle vacío borra el que había.
+UPDATE comentario_denuncias SET detalle = NULLIF(sqlc.arg(detalle)::text, '')
+WHERE id = sqlc.arg(id)
+RETURNING detalle;
 
 -- name: CreateComentarioDenunciaMotivos :many
 -- Devuelve solo los motivos que la denuncia no tenía.
@@ -93,7 +96,7 @@ ORDER BY m.nombre;
 -- Sin filas si el usuario ya había denunciado este contenido; si otra petición
 -- suya lo está haciendo a la vez, espera a que termine.
 INSERT INTO multimedia_denuncias (multimedia_id, reporte_id, user_id, detalle)
-VALUES (sqlc.arg(multimedia_id), sqlc.arg(reporte_id), sqlc.arg(user_id), sqlc.narg(detalle))
+VALUES (sqlc.arg(multimedia_id), sqlc.arg(reporte_id), sqlc.arg(user_id), NULLIF(sqlc.narg(detalle)::text, ''))
 ON CONFLICT (multimedia_id, user_id) DO NOTHING
 RETURNING id, multimedia_id, reporte_id, user_id, detalle, created_at;
 
@@ -103,8 +106,11 @@ FROM multimedia_denuncias
 WHERE multimedia_id = sqlc.arg(multimedia_id) AND user_id = sqlc.arg(user_id)
 FOR UPDATE;
 
--- name: UpdateMultimediaDenunciaDetalle :exec
-UPDATE multimedia_denuncias SET detalle = sqlc.narg(detalle) WHERE id = sqlc.arg(id);
+-- name: UpdateMultimediaDenunciaDetalle :one
+-- Un detalle vacío borra el que había.
+UPDATE multimedia_denuncias SET detalle = NULLIF(sqlc.arg(detalle)::text, '')
+WHERE id = sqlc.arg(id)
+RETURNING detalle;
 
 -- name: CreateMultimediaDenunciaMotivos :many
 -- Devuelve solo los motivos que la denuncia no tenía.

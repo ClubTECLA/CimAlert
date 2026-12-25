@@ -12,9 +12,10 @@ properties:
       type: integer
       description: ID de un motivo de denuncia válido y activo.
       minimum: 1
+      maximum: 2147483647
       example: 1
   detalle:
     type: string
-    description: Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza; si no se envía, se conserva.
+    description: Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza, o lo borra si llega vacío; si no se envía, se conserva.
     maxLength: 500
     example: El comentario contiene lenguaje ofensivo y spam repetido.
