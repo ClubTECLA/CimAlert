@@ -20,11 +20,10 @@ const MOCK_ME: UsuarioMeApi = {
 };
 
 const MOCK_MIS_REPORTES: ReporteMioApi[] = [
-  { id: '1', titulo: 'Inundación en 3ra y Constitución (reporte mock)', direccion: 'Se unió a INC-2471', estado_actual: 'Verificado' },
-  { id: '2', titulo: 'Árbol caído en Blvd. Agua Caliente (reporte mock)', direccion: 'Hoy 14:33', estado_actual: 'Probable' },
-  { id: '3', titulo: 'Socavón en Col. Libertad (reporte mock)', direccion: 'Enviando...', estado_actual: 'Pendiente' },
-  { id: '4', titulo: 'Drenaje tapado en Col. Obrera (reporte mock)', direccion: '28 ago', estado_actual: 'Resuelto' },
-  { id: '5', titulo: 'Luz intermitente en Otay (reporte mock)', direccion: 'Duplicado de INC-2464', estado_actual: 'Descartado' },
+  { id: '1', titulo: 'Inundación en 3ra y Constitución (reporte mock)', direccion: 'Se unió a INC-2471', estado_actual: 'Verificado', dependencia_id: 'mock' },
+  { id: '2', titulo: 'Árbol caído en Blvd. Agua Caliente (reporte mock)', direccion: 'Hoy 14:33', estado_actual: 'Probable', dependencia_id: null },
+  { id: '3', titulo: 'Socavón en Col. Libertad (reporte mock)', direccion: 'Enviando...', estado_actual: 'Pendiente', dependencia_id: null },
+  { id: '4', titulo: 'Drenaje tapado en Col. Obrera (reporte mock)', direccion: '28 ago', estado_actual: 'Resuelto', dependencia_id: 'mock' },
 ];
 
 /** Usuario de la sesión. Un invitado no tiene token (daría 401), así que no se pide. */
@@ -54,6 +53,7 @@ const MOCK_DETALLE: ReporteDetalleMioApi = {
   titulo: 'Inundación en 3ra y Constitución (reporte mock)',
   direccion: '3ra y Constitución, Tijuana',
   estado_actual: 'Verificado',
+  dependencia_id: 'mock',
   created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
   updated_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
   avistamientos: 3,

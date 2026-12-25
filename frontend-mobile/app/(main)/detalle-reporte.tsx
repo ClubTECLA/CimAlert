@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/http';
 import { hace } from '@/lib/time';
 import { useEsInvitado } from '@/lib/session';
 import { urlMultimedia } from '@/features/reportes/mappers';
-import { mapearEstadoMio } from '@/features/perfil/misReportes';
+import { estadoVisible } from '@/features/reportes/estadoVisible';
 import { pasosDeSeguimiento } from '@/features/perfil/detalle';
 import { useDetalleMiReporte } from '@/features/perfil/hooks';
 
@@ -18,17 +18,19 @@ export default function DetalleReporte() {
   const r = detalle.data;
 
   const sinId = id === undefined;
-  const noEncontrado = sinId || (detalle.error instanceof ApiError && detalle.error.status === 404);
+  const estado = r && estadoVisible(r);
+  // Un reporte descartado no se muestra: es como si ya no estuviera.
+  const noEncontrado = sinId || estado === null || (detalle.error instanceof ApiError && detalle.error.status === 404);
 
-  const vista: DetalleVista | undefined = r
+  const vista: DetalleVista | undefined = r && estado
     ? {
         titulo: r.titulo,
         direccion: r.direccion,
-        estado: mapearEstadoMio(r.estado_actual),
+        estado,
         enviado: `Enviado ${hace(r.created_at).toLowerCase()}`,
         confirmaciones: r.avistamientos,
         fotoUrl: r.multimedia[0] ? urlMultimedia(r.multimedia[0].path, env.apiUrl) : undefined,
-        pasos: pasosDeSeguimiento(r.estado_actual, r.created_at, r.updated_at, hace),
+        pasos: pasosDeSeguimiento(estado, !!r.dependencia_id, r.created_at, r.updated_at, hace),
       }
     : undefined;
 

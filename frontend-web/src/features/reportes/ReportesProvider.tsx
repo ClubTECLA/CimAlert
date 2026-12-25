@@ -10,6 +10,7 @@ import { listarIncidentes } from "@/features/categorias/incidentes.services";
 import { listarReportes } from "./reportes.services";
 import { publicarReporte, subirFoto, type NuevoReporte } from "./publicarReporte";
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
+import { estaDescartado } from "./estadoVisible";
 import { DEFAULT_FILTERS, filterReportes, type ReportFilters } from "./reportFilters";
 import { ReportesContext, type ReportesContextType } from "./ReportesContext.ts";
 import { useReportesSSE } from "./useReportesSSE";
@@ -87,10 +88,12 @@ export function ReportesProvider({ children }: { children: ReactNode }) {
             reportesScopeRef.current = scope;
             if (reportResult.value.total !== undefined) areaFilterStore.setTotalReportes(reportResult.value.total);
             setLastSync(Date.now());
-            const signature = JSON.stringify(reportResult.value.lista);
+            // Un descartado no se muestra en ninguna parte de la web.
+            const lista = reportResult.value.lista.filter((reporte) => !estaDescartado(reporte));
+            const signature = JSON.stringify(lista);
             if (signature !== reportesSignatureRef.current) {
                 reportesSignatureRef.current = signature;
-                setReportes(reportResult.value.lista);
+                setReportes(lista);
             }
         } else if (reportesScopeRef.current !== scope) {
             reportesScopeRef.current = scope;

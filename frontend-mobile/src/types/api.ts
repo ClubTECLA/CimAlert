@@ -1,8 +1,10 @@
+import type { EstadoVisible } from '@/features/reportes/estadoVisible';
+
 /** Slug de la categoría (`incidentes.nombre` del backend: luz, socavon, incendio…); 'otro' si no se conoce. */
 export type CategoriaReporte = string;
 
-/** 'descartado' solo llega en el detalle: las listas excluyen esos reportes. */
-export type StatusReporte = 'pendiente' | 'probable' | 'en_proceso' | 'resuelto' | 'descartado';
+/** El estado que se muestra. 'descartado' no se muestra: solo llega en el detalle, las listas excluyen esos reportes. */
+export type StatusReporte = EstadoVisible | 'descartado';
 
 export interface Usuario {
   id: string;

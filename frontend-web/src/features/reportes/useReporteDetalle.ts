@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { crearColaSerial } from "./colaSerial";
-import { borrarMultimedia, cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte, subirMultimedia } from "./reportes.services";
+import { asignarDependenciaReporte, borrarMultimedia, cambiarEstadoReporte, cambiarHistoricoReporte, crearComentario, obtenerReporte, subirMultimedia } from "./reportes.services";
 import { useReportes } from "./useReportes";
 import type { ApiEstadoReporte, ApiReporte } from "@/types/api-types";
 
@@ -52,6 +52,23 @@ export function useReporteDetalle(reporteId: string) {
     }), [enCola, reporteId, refresh]);
 
     /**
+     * Asigna el reporte a una dependencia, o le quita la que tiene con null (solo roles oficiales). `esperada` es la que
+     * mostraba la vista; si falla, lanza el error para que la vista lo muestre.
+     */
+    const asignarDependencia = useCallback((dependenciaId: string | null, esperada: string | null) => enCola(async () => {
+        try {
+            setReporte(await asignarDependenciaReporte(reporteId, dependenciaId, esperada));
+        } catch (err) {
+            if ((err as { status?: number } | null)?.status !== 409) throw err;
+            // 409: otra persona cambió la dependencia. Se recarga para mostrar la que tiene ahora.
+            setReporte(await obtenerReporte(reporteId));
+            void refresh();
+            throw new Error("La dependencia de este incidente cambió mientras tanto. Ya se muestra la actual.", { cause: err });
+        }
+        void refresh();
+    }), [enCola, reporteId, refresh]);
+
+    /**
      * Pasa el reporte a histórico (sale de Incidentes y cuenta para el riesgo) o lo devuelve a activo. Solo roles
      * oficiales; si falla, lanza el error para que la vista lo muestre.
      */
@@ -84,5 +101,5 @@ export function useReporteDetalle(reporteId: string) {
         void refresh();
     }), [enCola, reporteId, refresh]);
 
-    return { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto, retirarFoto };
+    return { reporte, error, comentar, cambiarEstado, asignarDependencia, cambiarHistorico, agregarFoto, retirarFoto };
 }

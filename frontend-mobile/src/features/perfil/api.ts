@@ -14,6 +14,8 @@ export interface ReporteMioApi {
   titulo: string;
   direccion?: string;
   estado_actual: string;
+  /** Dependencia asignada; null si no tiene. */
+  dependencia_id: string | null;
 }
 
 /** GET /reportes/{id}: lo que el detalle de "Mis reportes" lee. */
