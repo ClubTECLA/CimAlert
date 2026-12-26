@@ -1,0 +1,33 @@
+description: Denuncia de un archivo multimedia (foto o video) creada.
+type: object
+required: [id, multimedia_id, reporte_id, user_id, created_at, motivos]
+properties:
+  id:
+    type: integer
+    description: ID de la denuncia.
+    minimum: 1
+  multimedia_id:
+    type: integer
+    description: ID del archivo multimedia denunciado.
+    minimum: 1
+  reporte_id:
+    type: string
+    format: uuid
+    description: UUID del reporte al que pertenece el archivo multimedia.
+  user_id:
+    type: string
+    format: uuid
+    description: UUID del usuario que denuncia.
+  detalle:
+    type: string
+    description: Detalle opcional de la denuncia.
+    nullable: true
+  created_at:
+    type: string
+    format: date-time
+    description: Fecha de la denuncia.
+  motivos:
+    type: array
+    description: Motivos registrados en esta denuncia.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/MotivoDenunciaItem'

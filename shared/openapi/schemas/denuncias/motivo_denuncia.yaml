@@ -1,0 +1,22 @@
+description: Motivo de denuncia de contenido (comentario o multimedia).
+type: object
+required: [id, nombre, esta_activo, created_at]
+properties:
+  id:
+    type: integer
+    description: ID del motivo.
+    minimum: 1
+  nombre:
+    type: string
+    description: Nombre del motivo (ej. "Spam", "Ofensivo").
+    maxLength: 100
+  descripcion:
+    type: string
+    description: Descripción opcional del motivo.
+  esta_activo:
+    type: boolean
+    description: Si el motivo está disponible para denunciar.
+  created_at:
+    type: string
+    format: date-time
+    description: Fecha de creación.
