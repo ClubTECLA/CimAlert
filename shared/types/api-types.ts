@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Listar mis reportes
-         * @description Lista los reportes creados por el usuario autenticado, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
+         * @description Lista los reportes que el usuario autenticado creó o confirmó, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
          */
         get: operations["listarMisReportes"];
         put?: never;
@@ -147,7 +147,7 @@ export interface paths {
         head?: never;
         /**
          * Agregar un avistamiento
-         * @description Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
+         * @description Confirma el reporte a nombre del usuario autenticado y lo devuelve actualizado. Cada persona suma un solo avistamiento por reporte: si lo creó o ya lo había confirmado, se devuelve sin cambios.
          */
         patch: operations["agregarAvistamiento"];
         trace?: never;
@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * Subir la foto o el video de un reporte
-         * @description Sube la foto o el video del reporte. Lo puede subir su creador, o cualquier rol oficial (no ciudadano), y un solo archivo (foto o video, no los dos) por usuario por reporte. La foto debe ser un JPEG ya reducido por la app. El video debe ser un MP4 (H.264) ya comprimido por la app, de unos 5 segundos (por defecto el servidor acepta hasta 6; el despliegue puede cambiarlo con MAX_VIDEO_SEGUNDOS); los .mov de QuickTime se rechazan. El backend detecta el tipo por el contenido, no por el nombre ni el Content-Type, valida el tamaño y las dimensiones de la foto o la duración del video, y le quita los metadatos: el EXIF de la foto y, en el video, los del contenedor (las cajas udta, meta y uuid). No analiza los datos del video, así que la información que el códec lleve dentro de sus muestras (por ejemplo mensajes SEI de H.264) se conserva. El servicio multimedia lo guarda; el path de la respuesta se sirve en /multimedia/{path} y termina en .jpg o .mp4.
+         * @description Sube la foto o el video del reporte. Lo puede subir su creador, quien lo haya confirmado (como duplicado o con un avistamiento) o cualquier rol oficial (no ciudadano), y un solo archivo (foto o video, no los dos) por usuario por reporte. La foto debe ser un JPEG ya reducido por la app. El video debe ser un MP4 (H.264) ya comprimido por la app, de unos 5 segundos (por defecto el servidor acepta hasta 6; el despliegue puede cambiarlo con MAX_VIDEO_SEGUNDOS); los .mov de QuickTime se rechazan. El backend detecta el tipo por el contenido, no por el nombre ni el Content-Type, valida el tamaño y las dimensiones de la foto o la duración del video, y le quita los metadatos: el EXIF de la foto y, en el video, los del contenedor (las cajas udta, meta y uuid). No analiza los datos del video, así que la información que el códec lleve dentro de sus muestras (por ejemplo mensajes SEI de H.264) se conserva. El servicio multimedia lo guarda; el path de la respuesta se sirve en /multimedia/{path} y termina en .jpg o .mp4.
          */
         post: operations["subirMultimedia"];
         delete?: never;
@@ -291,7 +291,7 @@ export interface paths {
         put?: never;
         /**
          * Confirmar un reporte duplicado
-         * @description Registra al usuario autenticado como participante de un reporte existente que confirmó como el mismo incidente. La operación evita relaciones duplicadas.
+         * @description Registra al usuario autenticado como participante de un reporte existente que confirmó como el mismo incidente y suma un avistamiento. Cada persona cuenta una sola vez por reporte: si lo creó o ya lo había confirmado, no vuelve a sumar.
          */
         post: operations["confirmarReporteDuplicado"];
         delete?: never;

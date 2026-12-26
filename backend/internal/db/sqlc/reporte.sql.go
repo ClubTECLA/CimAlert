@@ -12,23 +12,34 @@ import (
 	"github.com/google/uuid"
 )
 
-const addAvistamientoById = `-- name: AddAvistamientoById :one
+const confirmarReportePorUsuario = `-- name: ConfirmarReportePorUsuario :execrows
+WITH nueva AS (
+    INSERT INTO users_reports (user_id, reporte_id)
+    VALUES ($1, $2)
+    ON CONFLICT (user_id, reporte_id) DO NOTHING
+    RETURNING reporte_id
+)
 UPDATE reporte
-SET avistamientos = avistamientos + 1 
-WHERE id = $1
-RETURNING id, avistamientos
+SET avistamientos = avistamientos + 1
+FROM nueva
+WHERE reporte.id = nueva.reporte_id
 `
 
-type AddAvistamientoByIdRow struct {
-	ID            uuid.UUID `json:"id"`
-	Avistamientos int       `json:"avistamientos"`
+type ConfirmarReportePorUsuarioParams struct {
+	UserID    uuid.UUID `json:"user_id"`
+	ReporteID uuid.UUID `json:"reporte_id"`
 }
 
-func (q *Queries) AddAvistamientoById(ctx context.Context, id uuid.UUID) (AddAvistamientoByIdRow, error) {
-	row := q.db.QueryRow(ctx, addAvistamientoById, id)
-	var i AddAvistamientoByIdRow
-	err := row.Scan(&i.ID, &i.Avistamientos)
-	return i, err
+// Une al usuario al reporte y suma un avistamiento solo si no estaba unido: el
+// UNIQUE (user_id, reporte_id) hace que cada persona cuente una vez, aunque
+// repita la petición o mande dos a la vez. Quien creó el reporte ya está unido,
+// así que no se suma a sí mismo. Devuelve 0 filas si ya estaba unido.
+func (q *Queries) ConfirmarReportePorUsuario(ctx context.Context, arg ConfirmarReportePorUsuarioParams) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmarReportePorUsuario, arg.UserID, arg.ReporteID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const countTagsByIncidenteId = `-- name: CountTagsByIncidenteId :one

@@ -279,7 +279,11 @@ func (h *Handler) ExportarReportes(ctx context.Context, request httpapi.Exportar
 }
 
 func (h *Handler) AgregarAvistamiento(ctx context.Context, request httpapi.AgregarAvistamientoRequestObject) (httpapi.AgregarAvistamientoResponseObject, error) {
-	r, err := h.svc.AgregarAvistamiento(ctx, request.ReporteId)
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	r, err := h.svc.AgregarAvistamiento(ctx, userID, request.ReporteId)
 	if err != nil {
 		return nil, err
 	}

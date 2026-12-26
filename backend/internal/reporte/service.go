@@ -29,8 +29,7 @@ type store interface {
 	ListLocationsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]sqlc.Location, error)
 	ListReportesResumen(ctx context.Context, arg sqlc.ListReportesResumenParams) ([]sqlc.ListReportesResumenRow, error)
 	ListTagsByReporteId(ctx context.Context, reporteID uuid.UUID) ([]sqlc.ListTagsByReporteIdRow, error)
-	AddAvistamientoById(ctx context.Context, id uuid.UUID) (sqlc.AddAvistamientoByIdRow, error)
-	CreateUserReporte(ctx context.Context, arg sqlc.CreateUserReporteParams) (sqlc.UsersReport, error)
+	ConfirmarReportePorUsuario(ctx context.Context, arg sqlc.ConfirmarReportePorUsuarioParams) (int64, error)
 	ListReportesPorUbicacion(ctx context.Context, arg sqlc.ListReportesPorUbicacionParams) ([]sqlc.ListReportesPorUbicacionRow, error)
 	ListReportesByUserId(ctx context.Context, arg sqlc.ListReportesByUserIdParams) ([]sqlc.ListReportesByUserIdRow, error)
 	ListReportesEnArea(ctx context.Context, poligono string) ([]sqlc.ListReportesEnAreaRow, error)
@@ -305,15 +304,21 @@ func (s *Service) ListarPorUsuario(ctx context.Context, userID uuid.UUID, limite
 	return out, nil
 }
 
-// AgregarAvistamiento suma un avistamiento al reporte y lo devuelve ya
-// actualizado.
-func (s *Service) AgregarAvistamiento(ctx context.Context, id uuid.UUID) (Detalle, error) {
-	_, err := s.store.AddAvistamientoById(ctx, id)
-	if db.IsNotFound(err) {
-		return Detalle{}, ErrNotFound
+// confirmar une a userID al reporte y suma un avistamiento si es la primera vez
+// que lo hace; cada persona cuenta una sola vez. Devuelve si sumó.
+func (s *Service) confirmar(ctx context.Context, userID, id uuid.UUID) (bool, error) {
+	sumados, err := s.store.ConfirmarReportePorUsuario(ctx, sqlc.ConfirmarReportePorUsuarioParams{
+		UserID:    userID,
+		ReporteID: id,
+	})
+	if db.IsForeignKeyViolation(err, "users_reports_reporte_id_fkey") {
+		return false, ErrNotFound
 	}
 	if err != nil {
-		return Detalle{}, err
+		return false, err
+	}
+	if sumados == 0 {
+		return false, nil
 	}
 
 	s.publicar(realtime.Evento{
@@ -321,28 +326,29 @@ func (s *Service) AgregarAvistamiento(ctx context.Context, id uuid.UUID) (Detall
 		ReporteID: id.String(),
 		Fecha:     realtime.AhoraMicro(),
 	})
+	return true, nil
+}
 
+// AgregarAvistamiento confirma el reporte a nombre de userID y lo devuelve ya
+// actualizado. Si userID lo creó o ya lo había confirmado, lo devuelve igual.
+func (s *Service) AgregarAvistamiento(ctx context.Context, userID, id uuid.UUID) (Detalle, error) {
+	if _, err := s.confirmar(ctx, userID, id); err != nil {
+		return Detalle{}, err
+	}
 	return s.Obtener(ctx, id)
 }
 
-// Confirma un reporte duplicado y lo añadre a users_report
-func (s *Service) ConfirmarReporteDuplicado(ctx context.Context, user_id uuid.UUID, reporte_id uuid.UUID) error {
-	_, err := s.store.CreateUserReporte(ctx,
-		sqlc.CreateUserReporteParams{
-			UserID:    user_id,
-			ReporteID: reporte_id,
-		},
-	)
-
-	if db.IsUniqueViolationOn(err, "users_reports_user_id_reporte_id_key") {
+// ConfirmarReporteDuplicado confirma el reporte a nombre de userID. Devuelve
+// ErrReporteYaConfirmado si lo creó o ya lo había confirmado.
+func (s *Service) ConfirmarReporteDuplicado(ctx context.Context, userID, id uuid.UUID) error {
+	sumado, err := s.confirmar(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if !sumado {
 		return ErrReporteYaConfirmado
 	}
-
-	if db.IsForeignKeyViolation(err, "users_reports_reporte_id_fkey") {
-		return ErrNotFound
-	}
-
-	return err
+	return nil
 }
 
 // CambiarEstado cambia el estado del reporte y lo registra en el historial a

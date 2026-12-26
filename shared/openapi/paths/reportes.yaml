@@ -252,7 +252,10 @@ avistamientosReporte:
   patch:
     operationId: agregarAvistamiento
     summary: Agregar un avistamiento
-    description: Registra un avistamiento adicional para el reporte y devuelve el reporte actualizado.
+    description: >-
+      Confirma el reporte a nombre del usuario autenticado y lo devuelve
+      actualizado. Cada persona suma un solo avistamiento por reporte: si lo
+      creó o ya lo había confirmado, se devuelve sin cambios.
     tags: [Reportes]
     parameters:
       - $ref: '#/components/parameters/ReporteId'
@@ -618,7 +621,7 @@ listarMisReportes:
   get:
     operationId: listarMisReportes
     summary: Listar mis reportes
-    description: Lista los reportes creados por el usuario autenticado, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
+    description: Lista los reportes que el usuario autenticado creó o confirmó, de cualquier estado, limitados por el parámetro limite (200 por defecto y hasta 500), del más reciente al más antiguo.
     tags: [Reportes]
     parameters:
       - { name: limite, in: query, required: false, description: Máximo de reportes a devolver (200 por defecto)., schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
@@ -733,7 +736,9 @@ confirmarDuplicado:
     summary: Confirmar un reporte duplicado
     description: >-
       Registra al usuario autenticado como participante de un reporte existente
-      que confirmó como el mismo incidente. La operación evita relaciones duplicadas.
+      que confirmó como el mismo incidente y suma un avistamiento. Cada persona
+      cuenta una sola vez por reporte: si lo creó o ya lo había confirmado, no
+      vuelve a sumar.
     tags: [Reportes]
     parameters:
       - $ref: '#/components/parameters/ReporteId'

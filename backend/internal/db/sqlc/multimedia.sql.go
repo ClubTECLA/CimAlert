@@ -70,7 +70,8 @@ type EsCreadorDeReporteParams struct {
 	ReporteID uuid.UUID `json:"reporte_id"`
 }
 
-// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
+// users_reports une al reporte a quien lo creó y a quien lo confirmó: los dos
+// pueden subir un archivo. Quien confirma un duplicado adjunta así su foto.
 func (q *Queries) EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error) {
 	row := q.db.QueryRow(ctx, esCreadorDeReporte, arg.UserID, arg.ReporteID)
 	var exists bool
