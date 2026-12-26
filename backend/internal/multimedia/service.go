@@ -62,10 +62,11 @@ func NewService(store store, multimedia Cliente, foto OpcionesFoto, video Opcion
 	return &Service{store: store, multimedia: multimedia, foto: foto, video: video}
 }
 
-// Subir valida la foto o el video, le quita los metadatos y lo guarda en multimedia a nombre del
-// creador de un reporte. Si el reporte no existe o el usuario no es su creador
-// devuelve ErrReporteNotFound, y si el usuario ya subió un archivo,
-// ErrMultimediaYaExiste.
+// Subir valida la foto o el video, le quita los metadatos y lo guarda en
+// multimedia a nombre de userID. Puede subirlo quien creó o confirmó el reporte,
+// o un rol que gestiona reportes; si no, devuelve ErrSinPermiso. Devuelve
+// ErrReporteNotFound si el reporte no existe y ErrYaExiste si el usuario ya
+// subió un archivo.
 func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol string, archivo io.Reader) (sqlc.Multimedia, error) {
 	esCreador, err := s.store.EsCreadorDeReporte(ctx, sqlc.EsCreadorDeReporteParams{
 		UserID:    userID,

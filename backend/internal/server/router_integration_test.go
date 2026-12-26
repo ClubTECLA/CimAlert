@@ -864,6 +864,39 @@ func TestConfirmarReporteCuentaUnaVezPorPersona(t *testing.T) {
 	avistar("tercera persona repite", 2)
 }
 
+// Quien confirma un reporte ajeno puede adjuntarle una foto, como hace la app
+// al responder "Sí, es el mismo"; sin confirmarlo, no.
+func TestConfirmarReportePermiteSubirFoto(t *testing.T) {
+	c := newTestClient(t)
+	c.login()
+	id := c.crearReporte().Id.String()
+
+	for _, confirmar := range []struct {
+		metodo, ruta string
+		status       int
+	}{
+		{http.MethodPost, "/confirmar-duplicado", http.StatusCreated},
+		{http.MethodPatch, "/avistamientos", http.StatusOK},
+	} {
+		c.login()
+		for _, paso := range []struct {
+			cuando string
+			want   int
+		}{
+			{"antes de confirmar", http.StatusForbidden},
+			{"después de confirmar", http.StatusCreated},
+			{"segunda foto", http.StatusConflict},
+		} {
+			if paso.want == http.StatusCreated {
+				c.expect(confirmar.status, confirmar.metodo, "/v1/reportes/"+id+confirmar.ruta, nil)
+			}
+			if rec := c.subir(id, "file", jpegRuidoso(t, 64, 64)); rec.Code != paso.want {
+				t.Fatalf("%s, %s: status = %d, quería %d; body: %s", confirmar.ruta, paso.cuando, rec.Code, paso.want, rec.Body)
+			}
+		}
+	}
+}
+
 // Dos toques a la vez de la misma persona no suman dos: lo decide el UNIQUE de
 // la base y no una lectura previa.
 func TestConfirmarReporteALaVez(t *testing.T) {
@@ -879,9 +912,12 @@ func TestConfirmarReporteALaVez(t *testing.T) {
 		personas = append(personas, me.Id)
 	}
 
+	// Todas esperan a salida para que se crucen de verdad.
+	salida := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range 30 {
 		wg.Go(func() {
+			<-salida
 			if _, err := sqlc.New(pool).ConfirmarReportePorUsuario(t.Context(), sqlc.ConfirmarReportePorUsuarioParams{
 				UserID: personas[i%len(personas)], ReporteID: id,
 			}); err != nil {
@@ -889,6 +925,7 @@ func TestConfirmarReporteALaVez(t *testing.T) {
 			}
 		})
 	}
+	close(salida)
 	wg.Wait()
 
 	rec := c.expect(http.StatusOK, http.MethodGet, "/v1/reportes/"+id.String(), nil)

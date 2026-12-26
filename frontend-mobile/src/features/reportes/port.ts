@@ -22,8 +22,8 @@ export interface ReportesApi {
    * filtra por distancia en el cliente. */
   cercanos(lat: number, lng: number, radioM: number): Promise<ZonaPeligro[]>;
   crear(req: CrearReporteRequest): Promise<Reporte>;
-  /** Sube la foto (JPEG ya reducido) a un reporte y devuelve su URL pública. Solo el creador del
-   * reporte puede subirla, una por usuario: por eso va aparte de `crear` y no existe en `confirmarAvistamiento`. */
+  /** Sube la foto (JPEG ya reducido) a un reporte y devuelve su URL pública. Solo puede subirla
+   * quien creó o confirmó el reporte, una por usuario: por eso va aparte de `crear`. */
   subirFoto(reporteId: string, uri: string): Promise<string>;
   //Reemplaza las etiquetas que confirma el usuario en el reporte (PUT /reportes/{id}/tags) y devuelve el reporte con sus etiquetas
   actualizarTags(id: string, tagIds: number[]): Promise<Reporte>;
@@ -34,8 +34,7 @@ export interface ReportesApi {
    * Se utiliza antes de subir una foto al confirmar que es un duplicado.*/
   confirmarDuplicado(id: string): Promise<Reporte>;
   /** Confirma que un reporte existente sigue ocurriendo (flujo "¿Es el mismo incidente?"):
-   * suma una confirmación. No lleva foto: el reporte es de otra persona y el backend solo deja
-   * subirla a su creador. */
+   * suma una confirmación por persona. La foto se sube aparte, con `subirFoto`. */
   confirmarAvistamiento(id: string): Promise<Reporte>;
   /** Hilo de comentarios de un reporte, del más antiguo al más reciente. */
   comentarios(id: string): Promise<ComentarioConAutor[]>;

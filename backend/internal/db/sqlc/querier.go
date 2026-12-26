@@ -129,7 +129,8 @@ type Querier interface {
 	DesasignarReportesAbiertosPorDependencia(ctx context.Context, dependenciaID *uuid.UUID) error
 	// Se llama antes de borrar las filas de multimedia del usuario.
 	EnqueueArchivosPorBorrarByUserID(ctx context.Context, userID uuid.UUID) ([]string, error)
-	// users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
+	// users_reports une al reporte a quien lo creó y a quien lo confirmó: los dos
+	// pueden subir un archivo. Quien confirma un duplicado adjunta así su foto.
 	EsCreadorDeReporte(ctx context.Context, arg EsCreadorDeReporteParams) (bool, error)
 	ExisteDataset(ctx context.Context, sha256 string) (bool, error)
 	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
