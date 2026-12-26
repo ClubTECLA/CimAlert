@@ -110,10 +110,10 @@ func (s *Store) BorrarMotivo(ctx context.Context, actorID uuid.UUID, id int) err
 	})
 }
 
-// validarAutoridadGestion revalida dentro de la transacción que el actor aún
-// puede gestionar el catálogo de motivos. Bloquea su fila (FOR SHARE) hasta el
-// final: si lo degradan a la vez, o el cambio de rol espera a que esto termine
-// o esto ve el rol nuevo.
+// validarAutoridadGestion revalida dentro de la transacción que el actor sigue
+// siendo admin, el único que gestiona el catálogo de motivos. Bloquea su fila
+// (FOR SHARE) hasta el final: si lo degradan a la vez, o el cambio de rol espera
+// a que esto termine o esto ve el rol nuevo.
 func validarAutoridadGestion(ctx context.Context, actorID uuid.UUID, q *sqlc.Queries) error {
 	actor, err := q.GetUserRolNameForShare(ctx, actorID)
 	if db.IsNotFound(err) {
@@ -122,7 +122,7 @@ func validarAutoridadGestion(ctx context.Context, actorID uuid.UUID, q *sqlc.Que
 	if err != nil {
 		return err
 	}
-	if actor.Suspendido || !PuedeGestionar(actor.RolName) {
+	if actor.Suspendido || actor.RolName != rolAdmin {
 		return ErrNoGestionaMotivos
 	}
 	return nil

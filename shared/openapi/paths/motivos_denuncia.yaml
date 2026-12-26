@@ -42,11 +42,10 @@ coleccionMotivosDenuncia:
     operationId: crearMotivoDenuncia
     summary: Crear un motivo de denuncia
     description: >-
-      Registra un nuevo motivo de denuncia. Solo los roles que pueden gestionar
-      el sistema pueden crearlo.
+      Registra un nuevo motivo de denuncia. Solo un admin puede crearlo.
     tags: [Motivos de denuncia]
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin]
     requestBody:
       required: true
       content:
@@ -73,7 +72,7 @@ coleccionMotivosDenuncia:
             schema:
               $ref: '../schemas/error_response.yaml'
       '403':
-        description: El usuario no puede gestionar motivos de denuncia
+        description: El usuario no tiene rol de administrador
         content:
           application/json:
             schema:
@@ -132,10 +131,10 @@ motivoDenunciaPorId:
     summary: Actualizar un motivo de denuncia
     description: >-
       Actualiza el nombre, la descripción y/o el estado activo de un motivo de
-      denuncia. Solo los roles que pueden gestionar el sistema pueden editarlo.
+      denuncia. Solo un admin puede editarlo.
     tags: [Motivos de denuncia]
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin]
     parameters:
       - $ref: '#/components/parameters/MotivoId'
     requestBody:
@@ -164,7 +163,7 @@ motivoDenunciaPorId:
             schema:
               $ref: '../schemas/error_response.yaml'
       '403':
-        description: El usuario no puede gestionar motivos de denuncia
+        description: El usuario no tiene rol de administrador
         content:
           application/json:
             schema:
@@ -192,12 +191,11 @@ motivoDenunciaPorId:
     operationId: borrarMotivoDenuncia
     summary: Borrar un motivo de denuncia
     description: >-
-      Borra un motivo de denuncia. Solo los roles que pueden gestionar el
-      sistema pueden hacerlo. No se puede borrar si existen denuncias que lo
-      referencian.
+      Borra un motivo de denuncia. Solo un admin puede hacerlo. No se puede
+      borrar si existen denuncias que lo referencian.
     tags: [Motivos de denuncia]
     security:
-      - bearerAuth: []
+      - bearerAuth: [admin]
     parameters:
       - $ref: '#/components/parameters/MotivoId'
     responses:
@@ -216,7 +214,7 @@ motivoDenunciaPorId:
             schema:
               $ref: '../schemas/error_response.yaml'
       '403':
-        description: El usuario no puede gestionar motivos de denuncia
+        description: El usuario no tiene rol de administrador
         content:
           application/json:
             schema:

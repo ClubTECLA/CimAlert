@@ -78,15 +78,12 @@ func (h *Handler) ListarMotivosDenuncia(ctx context.Context, request httpapi.Lis
 	return out, nil
 }
 
-// CrearMotivoDenuncia registra un nuevo motivo. Solo roles de gestión.
+// CrearMotivoDenuncia registra un nuevo motivo. Solo llega aquí un admin: lo
+// garantiza middleware.RequireRole con los scopes de la ruta.
 func (h *Handler) CrearMotivoDenuncia(ctx context.Context, request httpapi.CrearMotivoDenunciaRequestObject) (httpapi.CrearMotivoDenunciaResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
-	}
-	rol, _ := middleware.RolFromContext(ctx)
-	if !PuedeGestionar(rol) {
-		return nil, ErrNoGestionaMotivos
 	}
 
 	b := request.Body
@@ -113,15 +110,12 @@ func (h *Handler) ObtenerMotivoDenuncia(ctx context.Context, request httpapi.Obt
 	return httpapi.ObtenerMotivoDenuncia200JSONResponse(toMotivoDenunciaHTTP(m)), nil
 }
 
-// ActualizarMotivoDenuncia edita un motivo. Solo roles de gestión.
+// ActualizarMotivoDenuncia edita un motivo. Solo admins, igual que
+// CrearMotivoDenuncia.
 func (h *Handler) ActualizarMotivoDenuncia(ctx context.Context, request httpapi.ActualizarMotivoDenunciaRequestObject) (httpapi.ActualizarMotivoDenunciaResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
-	}
-	rol, _ := middleware.RolFromContext(ctx)
-	if !PuedeGestionar(rol) {
-		return nil, ErrNoGestionaMotivos
 	}
 
 	m, err := h.svc.ActualizarMotivo(ctx, userID, int(request.MotivoId), ActualizarMotivoParams{
@@ -135,15 +129,12 @@ func (h *Handler) ActualizarMotivoDenuncia(ctx context.Context, request httpapi.
 	return httpapi.ActualizarMotivoDenuncia200JSONResponse(toMotivoDenunciaHTTP(m)), nil
 }
 
-// BorrarMotivoDenuncia borra un motivo. Solo roles de gestión.
+// BorrarMotivoDenuncia borra un motivo. Solo admins, igual que
+// CrearMotivoDenuncia.
 func (h *Handler) BorrarMotivoDenuncia(ctx context.Context, request httpapi.BorrarMotivoDenunciaRequestObject) (httpapi.BorrarMotivoDenunciaResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		return nil, httperr.ErrNoAutenticado
-	}
-	rol, _ := middleware.RolFromContext(ctx)
-	if !PuedeGestionar(rol) {
-		return nil, ErrNoGestionaMotivos
 	}
 
 	if err := h.svc.BorrarMotivo(ctx, userID, int(request.MotivoId)); err != nil {

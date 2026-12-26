@@ -976,7 +976,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un motivo de denuncia
-         * @description Registra un nuevo motivo de denuncia. Solo los roles que pueden gestionar el sistema pueden crearlo.
+         * @description Registra un nuevo motivo de denuncia. Solo un admin puede crearlo.
          */
         post: operations["crearMotivoDenuncia"];
         delete?: never;
@@ -1001,14 +1001,14 @@ export interface paths {
         post?: never;
         /**
          * Borrar un motivo de denuncia
-         * @description Borra un motivo de denuncia. Solo los roles que pueden gestionar el sistema pueden hacerlo. No se puede borrar si existen denuncias que lo referencian.
+         * @description Borra un motivo de denuncia. Solo un admin puede hacerlo. No se puede borrar si existen denuncias que lo referencian.
          */
         delete: operations["borrarMotivoDenuncia"];
         options?: never;
         head?: never;
         /**
          * Actualizar un motivo de denuncia
-         * @description Actualiza el nombre, la descripción y/o el estado activo de un motivo de denuncia. Solo los roles que pueden gestionar el sistema pueden editarlo.
+         * @description Actualiza el nombre, la descripción y/o el estado activo de un motivo de denuncia. Solo un admin puede editarlo.
          */
         patch: operations["actualizarMotivoDenuncia"];
         trace?: never;
@@ -6225,7 +6225,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario no puede gestionar motivos de denuncia */
+            /** @description El usuario no tiene rol de administrador */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6341,7 +6341,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario no puede gestionar motivos de denuncia */
+            /** @description El usuario no tiene rol de administrador */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6413,7 +6413,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario no puede gestionar motivos de denuncia */
+            /** @description El usuario no tiene rol de administrador */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -314,6 +314,19 @@ func TestMotivosDenuncia(t *testing.T) {
 		}
 	})
 
+	t.Run("solo un admin los gestiona", func(t *testing.T) {
+		id := admin.nuevosMotivos(1)[0]
+		for _, rol := range []string{"ciudadano", "moderador", "analista", "proteccion_civil", "rescatista"} {
+			c := newTestClient(t)
+			c.loginComo(rol)
+			c.expect(http.StatusForbidden, http.MethodPost, rutaMotivos, map[string]any{"nombre": "Motivo " + uuid.NewString()})
+			c.expect(http.StatusForbidden, http.MethodPatch, rutaMotivo(id), map[string]any{"esta_activo": false})
+			c.expect(http.StatusForbidden, http.MethodDelete, rutaMotivo(id), nil)
+			c.expect(http.StatusOK, http.MethodGet, rutaMotivos, nil)
+			c.expect(http.StatusOK, http.MethodGet, rutaMotivo(id), nil)
+		}
+	})
+
 	// El rol se vuelve a leer al escribir: si lo degradan o lo suspenden con la
 	// petición en curso, no pasa.
 	t.Run("pierde el permiso con la petición en curso", func(t *testing.T) {
@@ -322,7 +335,7 @@ func TestMotivosDenuncia(t *testing.T) {
 			`UPDATE users SET state = 'Suspendido' WHERE id = $1`,
 		} {
 			c := newTestClient(t)
-			c.loginComo("moderador")
+			c.loginComo("admin")
 			id := admin.nuevosMotivos(1)[0]
 			status := mientras(t, cambio, []any{c.usuarioActual()},
 				func() *httptest.ResponseRecorder {

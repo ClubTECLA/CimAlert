@@ -51,11 +51,5 @@ type MotivoItem struct {
 const (
 	maxMotivoNombre = 100
 	maxDetalle      = 500
-	rolCiudadano    = "ciudadano"
+	rolAdmin        = "admin"
 )
-
-// PuedeGestionar reporta si el rol puede administrar el catálogo de motivos:
-// cualquier rol distinto de ciudadano. Un rol vacío cuenta como ciudadano.
-func PuedeGestionar(rol string) bool {
-	return rol != "" && rol != rolCiudadano
-}
