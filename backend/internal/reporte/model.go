@@ -157,12 +157,14 @@ const MaxTagsPorPeticion = 20
 
 // ActualizarTagsTxParams es lo que necesita reemplazar los tags que un
 // usuario confirmó en un reporte: el reporte, el usuario, el rol y el
-// conjunto nuevo de tags, ya sin repetidos.
+// conjunto nuevo de tags, ya sin repetidos. Con Sumar solo se agregan: los que
+// el usuario ya había confirmado se conservan.
 type ActualizarTagsTxParams struct {
 	ReporteID uuid.UUID
 	UserID    uuid.UUID
 	Rol       string
 	TagIDs    []int
+	Sumar     bool
 }
 
 // AsignarDependenciaTxParams es lo que necesita asignar (o desasignar) la

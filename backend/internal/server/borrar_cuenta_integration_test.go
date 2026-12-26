@@ -21,7 +21,7 @@ import (
 )
 
 // tablasDeUsuario son todas las tablas que referencian a users y la columna
-// con la que lo hacen. Las cinco primeras se limpian por cascade; las demás,
+// con la que lo hacen. Las siete primeras se limpian por cascade; las demás,
 // con las consultas de DeleteUserTx (o, en historial, se anonimizan).
 var tablasDeUsuario = []struct{ tabla, columna string }{
 	{"auth_providers", "user_id"},
@@ -29,6 +29,8 @@ var tablasDeUsuario = []struct{ tabla, columna string }{
 	{"recovery_pins", "user_id"},
 	{"notificaciones", "user_id"},
 	{"notificaciones_counts", "user_id"},
+	{"comentario_denuncias", "user_id"},
+	{"multimedia_denuncias", "user_id"},
 	{"comentarios", "user_id"},
 	{"multimedia", "user_id"},
 	{"incidente_tags", "added_by"},
@@ -81,6 +83,12 @@ func TestBorrarCuenta(t *testing.T) {
 
 	ana.expect(http.StatusCreated, http.MethodPost, ajenoPath+"/comentarios", map[string]any{"comentario": "yo también lo vi"})
 
+	// También denuncia contenido ajeno, que se conserva sin su denuncia.
+	rutasDenuncia := dueno.contenidoDenunciable(ajenoPath)
+	for _, ruta := range rutasDenuncia {
+		ana.expect(http.StatusCreated, http.MethodPost, ruta, map[string]any{"motivo_ids": []int{1}})
+	}
+
 	propio := ana.crearReporte()
 	propioID := propio.Id.String()
 	if rec := ana.subir(propioID, "file", jpegRuidoso(t, 64, 64)); rec.Code != http.StatusCreated {
@@ -91,7 +99,7 @@ func TestBorrarCuenta(t *testing.T) {
 	// Antes de borrar, el escenario debe tener filas en todo lo que se va a
 	// limpiar; si no, el test pasaría sin probar nada.
 	antes := filasDeUsuario(t, anaID)
-	for _, tabla := range []string{"users", "auth_providers", "comentarios", "multimedia", "location", "users_reports", "historial"} {
+	for _, tabla := range []string{"users", "auth_providers", "comentarios", "multimedia", "location", "users_reports", "historial", "comentario_denuncias", "multimedia_denuncias"} {
 		if antes[tabla] == 0 {
 			t.Fatalf("antes de borrar, %s no tiene filas del usuario (%v); el escenario no prueba esa tabla", tabla, antes)
 		}
@@ -131,8 +139,8 @@ func TestBorrarCuenta(t *testing.T) {
 		tc := *dueno
 		tc.t = t
 		r := decode[httpapi.Reporte](t, tc.expect(http.StatusOK, http.MethodGet, ajenoPath, nil))
-		if len(r.Comentarios) != 0 {
-			t.Errorf("comentarios = %d, quería 0 (el único era del usuario borrado)", len(r.Comentarios))
+		if len(r.Comentarios) != 1 {
+			t.Errorf("comentarios = %d, quería 1 (el del dueño, sin el del usuario borrado)", len(r.Comentarios))
 		}
 	})
 

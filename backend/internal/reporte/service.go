@@ -460,6 +460,18 @@ func (s *Service) AsignarDependencia(ctx context.Context, rol string, userID, id
 // valida el body contra el contrato, así que el límite de
 // MaxTagsPorPeticion se aplica aquí.
 func (s *Service) ActualizarTags(ctx context.Context, rol string, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
+	return s.guardarTags(ctx, rol, userID, id, tagIDs, false)
+}
+
+// SumarTags agrega tagIDs a los que userID ya confirmó en el reporte, sin
+// quitar ninguno. Lo usa quien confirma que su reporte es el mismo incidente:
+// no sabe qué tags había confirmado antes, y reemplazarlos los borraría.
+// Valida igual que ActualizarTags; repetir la petición no suma dos veces.
+func (s *Service) SumarTags(ctx context.Context, rol string, userID, id uuid.UUID, tagIDs []int) (Detalle, error) {
+	return s.guardarTags(ctx, rol, userID, id, tagIDs, true)
+}
+
+func (s *Service) guardarTags(ctx context.Context, rol string, userID, id uuid.UUID, tagIDs []int, sumar bool) (Detalle, error) {
 	unicos := make([]int, 0, len(tagIDs))
 	for _, t := range tagIDs {
 		// tags.id es integer (int4): un id fuera de rango no puede existir, y
@@ -476,7 +488,7 @@ func (s *Service) ActualizarTags(ctx context.Context, rol string, userID, id uui
 	}
 
 	err := s.store.ActualizarTags(ctx, ActualizarTagsTxParams{
-		ReporteID: id, UserID: userID, Rol: rol, TagIDs: unicos,
+		ReporteID: id, UserID: userID, Rol: rol, TagIDs: unicos, Sumar: sumar,
 	})
 	if db.IsNotFound(err) {
 		return Detalle{}, ErrNotFound

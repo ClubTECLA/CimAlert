@@ -31,3 +31,18 @@ describe('reportesMock.actualizarTags', () => {
     await expect(reportesMock.actualizarTags('no-existe', [601])).rejects.toThrow();
   });
 });
+
+describe('reportesMock.sumarTags', () => {
+  it('agrega etiquetas sin quitar ni repetir las que ya tenia', async () => {
+    const reporte = await nuevoReporte();
+    await reportesMock.actualizarTags(reporte.id, [601, 602]);
+
+    const actualizado = await reportesMock.sumarTags(reporte.id, [601, 603]);
+
+    expect(actualizado.tags).toEqual(['Auto varado', 'Calle intransitable', 'Agua entra a casas']);
+  });
+
+  it('falla si el reporte no existe', async () => {
+    await expect(reportesMock.sumarTags('no-existe', [601])).rejects.toThrow();
+  });
+});

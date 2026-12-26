@@ -245,7 +245,11 @@ export interface paths {
          * @description Actualiza las etiquetas confirmadas por el usuario autenticado en el reporte. La lista enviada reemplaza las etiquetas anteriores; una lista vacía las elimina. Los conteos y el puntaje se recalculan automáticamente. La operación es idempotente y cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400.
          */
         put: operations["actualizarTagsReporte"];
-        post?: never;
+        /**
+         * Sumar etiquetas a un reporte
+         * @description Agrega etiquetas a las que el usuario autenticado ya confirmó en el reporte, sin quitar ninguna. Es lo que se usa al confirmar que un reporte nuevo es el mismo incidente. Cada usuario cuenta una sola vez por etiqueta, así que repetir la petición no suma de nuevo. Los conteos y el puntaje se recalculan automáticamente. Cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400.
+         */
+        post: operations["sumarTagsReporte"];
         delete?: never;
         options?: never;
         head?: never;
@@ -961,6 +965,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/motivos-denuncia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar motivos de denuncia
+         * @description Lista los motivos de denuncia disponibles para denunciar comentarios y multimedia. Por defecto devuelve solo los activos; use ?incluir_inactivos=true para incluir también los inactivos.
+         */
+        get: operations["listarMotivosDenuncia"];
+        put?: never;
+        /**
+         * Crear un motivo de denuncia
+         * @description Registra un nuevo motivo de denuncia. Solo un admin puede crearlo.
+         */
+        post: operations["crearMotivoDenuncia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/motivos-denuncia/{motivoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un motivo de denuncia
+         * @description Devuelve un motivo de denuncia por su ID.
+         */
+        get: operations["obtenerMotivoDenuncia"];
+        put?: never;
+        post?: never;
+        /**
+         * Borrar un motivo de denuncia
+         * @description Borra un motivo de denuncia. Solo un admin puede hacerlo. No se puede borrar si existen denuncias que lo referencian.
+         */
+        delete: operations["borrarMotivoDenuncia"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar un motivo de denuncia
+         * @description Actualiza el nombre, la descripción y/o el estado activo de un motivo de denuncia. Solo un admin puede editarlo.
+         */
+        patch: operations["actualizarMotivoDenuncia"];
+        trace?: never;
+    };
+    "/reportes/{reporteId}/comentarios/{comentarioId}/denuncias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Denunciar un comentario
+         * @description Registra una denuncia para un comentario de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el usuario ya había denunciado este contenido, se agregan a su denuncia los motivos que falten y, si envía un detalle, reemplaza al anterior; si no hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle opcional tiene máximo 500 caracteres.
+         */
+        post: operations["denunciarComentario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reportes/{reporteId}/multimedia/{multimediaId}/denuncias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Denunciar un archivo multimedia
+         * @description Registra una denuncia para una foto o video de un reporte. Cualquier usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el usuario ya había denunciado este contenido, se agregan a su denuncia los motivos que falten y, si envía un detalle, reemplaza al anterior; si no hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle opcional tiene máximo 500 caracteres.
+         */
+        post: operations["denunciarMultimedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -972,6 +1068,7 @@ export interface components {
         ReporteCercano: components["schemas"]["reporte_cercano"];
         CambiarEstadoReporteRequest: components["schemas"]["cambiar_estado_reporte_request"];
         ActualizarTagsReporteRequest: components["schemas"]["actualizar_tags_reporte_request"];
+        SumarTagsReporteRequest: components["schemas"]["sumar_tags_reporte_request"];
         EstadoReporte: components["schemas"]["estado_reporte"];
         TituloReporte: components["schemas"]["titulo_reporte"];
         Multimedia: components["schemas"]["multimedia"];
@@ -1029,6 +1126,13 @@ export interface components {
         ErrorFilaImportacion: components["schemas"]["error_fila_importacion"];
         ErrorImportacion: components["schemas"]["error_importacion"];
         CambiarRolRequest: components["schemas"]["cambiar_rol_request"];
+        MotivoDenuncia: components["schemas"]["motivo_denuncia"];
+        CrearMotivoDenunciaRequest: components["schemas"]["crear_motivo_denuncia_request"];
+        ActualizarMotivoDenunciaRequest: components["schemas"]["actualizar_motivo_denuncia_request"];
+        CrearDenunciaContenidoRequest: components["schemas"]["crear_denuncia_contenido_request"];
+        DenunciaComentario: components["schemas"]["denuncia_comentario"];
+        DenunciaMultimedia: components["schemas"]["denuncia_multimedia"];
+        MotivoDenunciaItem: components["schemas"]["motivo_denuncia_item"];
         /**
          * @description Derivado, no almacenado: etiqueta del incidente + " en " + direccion (p. ej. "Socavón en Calle Flores Magón 8267 · Zona Centro"). Sin dirección, solo la etiqueta.
          * @example Socavón en Calle Flores Magón 8267 · Zona Centro
@@ -1312,6 +1416,17 @@ export interface components {
         actualizar_tags_reporte_request: {
             /**
              * @description IDs de los tags confirmados, sin repetir.
+             * @example [
+             *       1,
+             *       2
+             *     ]
+             */
+            tag_ids: number[];
+        };
+        /** @description Tags que el usuario autenticado suma en el reporte. Los que ya había confirmado se conservan. Los tags deben ser del catálogo del tipo de incidente del reporte. */
+        sumar_tags_reporte_request: {
+            /**
+             * @description IDs de los tags que se suman, sin repetir.
              * @example [
              *       1,
              *       2
@@ -2050,6 +2165,119 @@ export interface components {
             /** @description Los primeros 100 errores, por fila. */
             errores: components["schemas"]["error_fila_importacion"][];
         };
+        /** @description Motivo de denuncia de contenido (comentario o multimedia). */
+        motivo_denuncia: {
+            /** @description ID del motivo. */
+            id: number;
+            /** @description Nombre del motivo (ej. "Spam", "Ofensivo"). */
+            nombre: string;
+            /** @description Descripción opcional del motivo. */
+            descripcion?: string;
+            /** @description Si el motivo está disponible para denunciar. */
+            esta_activo: boolean;
+            /**
+             * Format: date-time
+             * @description Fecha de creación.
+             */
+            created_at: string;
+        };
+        /** @description Datos para crear un motivo de denuncia. */
+        crear_motivo_denuncia_request: {
+            /**
+             * @description Nombre del motivo (debe ser único, sin distinguir mayúsculas).
+             * @example Spam
+             */
+            nombre: string;
+            /**
+             * @description Descripción opcional del motivo.
+             * @example Contenido repetitivo o publicidad no solicitada.
+             */
+            descripcion?: string;
+        };
+        /** @description Datos para actualizar un motivo de denuncia. */
+        actualizar_motivo_denuncia_request: {
+            /**
+             * @description Nuevo nombre del motivo (debe ser único, sin distinguir mayúsculas).
+             * @example Spam
+             */
+            nombre?: string;
+            /**
+             * @description Nueva descripción opcional del motivo.
+             * @example Contenido repetitivo o publicidad no solicitada.
+             */
+            descripcion?: string;
+            /** @description Si el motivo está disponible para denunciar. */
+            esta_activo?: boolean;
+        };
+        /** @description Datos para denunciar un comentario o un archivo multimedia. */
+        crear_denuncia_contenido_request: {
+            /** @description Motivos de la denuncia. Se aceptan uno o más; los que la denuncia ya tenga se ignoran. */
+            motivo_ids: number[];
+            /**
+             * @description Detalle opcional de la denuncia (máximo 500 caracteres). Si ya había uno, lo reemplaza, o lo borra si llega vacío; si no se envía, se conserva.
+             * @example El comentario contiene lenguaje ofensivo y spam repetido.
+             */
+            detalle?: string;
+        };
+        /** @description Motivo de denuncia devuelto en el detalle de una denuncia. */
+        motivo_denuncia_item: {
+            /** @description ID del motivo. */
+            id: number;
+            /** @description Nombre del motivo. */
+            nombre: string;
+        };
+        /** @description Denuncia de un comentario creada. */
+        denuncia_comentario: {
+            /** @description ID de la denuncia. */
+            id: number;
+            /** @description ID del comentario denunciado. */
+            comentario_id: number;
+            /**
+             * Format: uuid
+             * @description UUID del reporte al que pertenece el comentario.
+             */
+            reporte_id: string;
+            /**
+             * Format: uuid
+             * @description UUID del usuario que denuncia.
+             */
+            user_id: string;
+            /** @description Detalle opcional de la denuncia. */
+            detalle?: string | null;
+            /**
+             * Format: date-time
+             * @description Fecha de la denuncia.
+             */
+            created_at: string;
+            /** @description Motivos registrados en esta denuncia. */
+            motivos: components["schemas"]["motivo_denuncia_item"][];
+        };
+        /** @description Denuncia de un archivo multimedia (foto o video) creada. */
+        denuncia_multimedia: {
+            /** @description ID de la denuncia. */
+            id: number;
+            /** @description ID del archivo multimedia denunciado. */
+            multimedia_id: number;
+            /**
+             * Format: uuid
+             * @description UUID del reporte al que pertenece el archivo multimedia.
+             */
+            reporte_id: string;
+            /**
+             * Format: uuid
+             * @description UUID del usuario que denuncia.
+             */
+            user_id: string;
+            /** @description Detalle opcional de la denuncia. */
+            detalle?: string | null;
+            /**
+             * Format: date-time
+             * @description Fecha de la denuncia.
+             */
+            created_at: string;
+            /** @description Motivos registrados en esta denuncia. */
+            motivos: components["schemas"]["motivo_denuncia_item"][];
+        };
     };
     responses: never;
     parameters: {
@@ -2061,6 +2289,10 @@ export interface components {
         IncidenteId: number;
         /** @description ID del archivo (foto o video). */
         MultimediaId: number;
+        /** @description ID del comentario. */
+        ComentarioId: number;
+        /** @description ID del motivo de denuncia. */
+        MotivoId: number;
         /** @description Formato del archivo (csv por defecto). */
         FormatoArchivo: components["schemas"]["formato_exportacion"];
         /** @description Tipos de incidente que se toman en cuenta. Se repite para pedir varios (`incidente_id=1&incidente_id=6`); sin él entran todos. */
@@ -3001,6 +3233,69 @@ export interface operations {
         };
         responses: {
             /** @description Tags actualizados; devuelve el reporte con los conteos nuevos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["reporte"];
+                };
+            };
+            /** @description Datos inválidos (p. ej. un tag que no es del incidente del reporte) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    sumarTagsReporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["sumar_tags_reporte_request"];
+            };
+        };
+        responses: {
+            /** @description Tags sumados; devuelve el reporte con los conteos nuevos */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5910,6 +6205,479 @@ export interface operations {
             };
             /** @description El rol del usuario no tiene acceso a riesgo */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    listarMotivosDenuncia: {
+        parameters: {
+            query?: {
+                /** @description Si es true, incluye también los motivos inactivos. */
+                incluir_inactivos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de motivos de denuncia */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["motivo_denuncia"][];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    crearMotivoDenuncia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_motivo_denuncia_request"];
+            };
+        };
+        responses: {
+            /** @description Motivo de denuncia creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["motivo_denuncia"];
+                };
+            };
+            /** @description Datos inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Ya existe un motivo con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    obtenerMotivoDenuncia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del motivo de denuncia. */
+                motivoId: components["parameters"]["MotivoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Motivo de denuncia encontrado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["motivo_denuncia"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Motivo de denuncia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    borrarMotivoDenuncia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del motivo de denuncia. */
+                motivoId: components["parameters"]["MotivoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Motivo de denuncia borrado con éxito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No se puede borrar porque hay denuncias que lo referencian */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Motivo de denuncia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    actualizarMotivoDenuncia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID del motivo de denuncia. */
+                motivoId: components["parameters"]["MotivoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["actualizar_motivo_denuncia_request"];
+            };
+        };
+        responses: {
+            /** @description Motivo de denuncia actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["motivo_denuncia"];
+                };
+            };
+            /** @description Datos inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Motivo de denuncia no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Ya existe un motivo con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    denunciarComentario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+                /** @description ID del comentario. */
+                comentarioId: components["parameters"]["ComentarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_denuncia_contenido_request"];
+            };
+        };
+        responses: {
+            /** @description Denuncia de comentario registrada, con todos sus motivos */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["denuncia_comentario"];
+                };
+            };
+            /** @description Datos inválidos o motivo inexistente o inactivo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario suspendido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte o comentario no encontrado, o el comentario no pertenece al reporte */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La denuncia de este usuario ya tiene todos esos motivos para este comentario */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    denunciarMultimedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+                /** @description ID del archivo (foto o video). */
+                multimediaId: components["parameters"]["MultimediaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["crear_denuncia_contenido_request"];
+            };
+        };
+        responses: {
+            /** @description Denuncia de multimedia registrada, con todos sus motivos */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["denuncia_multimedia"];
+                };
+            };
+            /** @description Datos inválidos o motivo inexistente o inactivo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario suspendido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte o multimedia no encontrada, o la multimedia no pertenece al reporte */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description La denuncia de este usuario ya tiene todos esos motivos para este archivo */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

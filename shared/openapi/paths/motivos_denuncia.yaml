@@ -1,0 +1,247 @@
+coleccionMotivosDenuncia:
+  get:
+    operationId: listarMotivosDenuncia
+    summary: Listar motivos de denuncia
+    description: >-
+      Lista los motivos de denuncia disponibles para denunciar comentarios y
+      multimedia. Por defecto devuelve solo los activos; use
+      ?incluir_inactivos=true para incluir también los inactivos.
+    tags: [Motivos de denuncia]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: incluir_inactivos
+        in: query
+        description: Si es true, incluye también los motivos inactivos.
+        schema:
+          type: boolean
+          default: false
+    responses:
+      '200':
+        description: Lista de motivos de denuncia
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/denuncias/motivo_denuncia.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+  post:
+    operationId: crearMotivoDenuncia
+    summary: Crear un motivo de denuncia
+    description: >-
+      Registra un nuevo motivo de denuncia. Solo un admin puede crearlo.
+    tags: [Motivos de denuncia]
+    security:
+      - bearerAuth: [admin]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/denuncias/crear_motivo_denuncia_request.yaml'
+    responses:
+      '201':
+        description: Motivo de denuncia creado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/denuncias/motivo_denuncia.yaml'
+      '400':
+        description: Datos inválidos
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '409':
+        description: Ya existe un motivo con ese nombre
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+motivoDenunciaPorId:
+  get:
+    operationId: obtenerMotivoDenuncia
+    summary: Obtener un motivo de denuncia
+    description: Devuelve un motivo de denuncia por su ID.
+    tags: [Motivos de denuncia]
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/MotivoId'
+    responses:
+      '200':
+        description: Motivo de denuncia encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/denuncias/motivo_denuncia.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '404':
+        description: Motivo de denuncia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+  patch:
+    operationId: actualizarMotivoDenuncia
+    summary: Actualizar un motivo de denuncia
+    description: >-
+      Actualiza el nombre, la descripción y/o el estado activo de un motivo de
+      denuncia. Solo un admin puede editarlo.
+    tags: [Motivos de denuncia]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - $ref: '#/components/parameters/MotivoId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/denuncias/actualizar_motivo_denuncia_request.yaml'
+    responses:
+      '200':
+        description: Motivo de denuncia actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/denuncias/motivo_denuncia.yaml'
+      '400':
+        description: Datos inválidos
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '404':
+        description: Motivo de denuncia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '409':
+        description: Ya existe un motivo con ese nombre
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+  delete:
+    operationId: borrarMotivoDenuncia
+    summary: Borrar un motivo de denuncia
+    description: >-
+      Borra un motivo de denuncia. Solo un admin puede hacerlo. No se puede
+      borrar si existen denuncias que lo referencian.
+    tags: [Motivos de denuncia]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - $ref: '#/components/parameters/MotivoId'
+    responses:
+      '204':
+        description: Motivo de denuncia borrado con éxito
+      '400':
+        description: No se puede borrar porque hay denuncias que lo referencian
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '404':
+        description: Motivo de denuncia no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+components:
+  parameters:
+    MotivoId:
+      $ref: '../openapi.yaml#/components/parameters/MotivoId'
+  schemas:
+    MotivoDenuncia:
+      $ref: '../schemas/denuncias/motivo_denuncia.yaml'
+    CrearMotivoDenunciaRequest:
+      $ref: '../schemas/denuncias/crear_motivo_denuncia_request.yaml'
+    ActualizarMotivoDenunciaRequest:
+      $ref: '../schemas/denuncias/actualizar_motivo_denuncia_request.yaml'
+    ErrorResponse:
+      $ref: '../schemas/error_response.yaml'
