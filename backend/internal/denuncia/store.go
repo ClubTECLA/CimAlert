@@ -135,11 +135,15 @@ func validarAutoridadGestion(ctx context.Context, actorID uuid.UUID, q *sqlc.Que
 // siempre en ese orden, el mismo del borrado de cuentas y de reportes; al revés
 // se esperarían entre sí y una petición acabaría en 500.
 func prepararDenuncia(ctx context.Context, q *sqlc.Queries, arg CrearDenunciaParams, bloquearContenido func() error, noExiste error) error {
-	if _, err := q.GetUserRolNameForShare(ctx, arg.UserID); err != nil {
-		if db.IsNotFound(err) {
-			return httperr.ErrNoAutenticado // borró su cuenta mientras tanto
-		}
+	actor, err := q.GetUserRolNameForShare(ctx, arg.UserID)
+	if db.IsNotFound(err) {
+		return httperr.ErrNoAutenticado // borró su cuenta mientras tanto
+	}
+	if err != nil {
 		return err
+	}
+	if actor.Suspendido {
+		return ErrUsuarioSuspendido
 	}
 
 	if _, err := q.LockReporteParaDenuncia(ctx, arg.ReporteID); err != nil {

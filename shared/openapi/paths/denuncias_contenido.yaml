@@ -40,6 +40,12 @@ denunciarComentario:
           application/json:
             schema:
               $ref: '../schemas/error_response.yaml'
+      '403':
+        description: Usuario suspendido
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
       '404':
         description: Reporte o comentario no encontrado, o el comentario no pertenece al reporte
         content:
@@ -97,6 +103,12 @@ denunciarMultimedia:
               $ref: '../schemas/error_response.yaml'
       '401':
         description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: Usuario suspendido
         content:
           application/json:
             schema:

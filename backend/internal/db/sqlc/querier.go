@@ -282,6 +282,10 @@ type Querier interface {
 	// (proyección métrica de a_metros) para que eps_m y radio_m sean metros reales. Los argumentos van
 	// por posición porque sqlc no entiende la notación eps := ...
 	ListZonasRiesgo(ctx context.Context, arg ListZonasRiesgoParams) ([]ListZonasRiesgoRow, error)
+	// Pone en fila los borrados de cuentas: dos usuarios que se denunciaron entre
+	// sí borran por cascade la denuncia del otro y acabarían esperándose. Se suelta
+	// solo al terminar la transacción.
+	LockBorradoCuenta(ctx context.Context) error
 	// Serializa los cambios de rol: sin esto, dos admins que se degradan entre
 	// sí a la vez pueden dejar el sistema sin administradores. Se suelta solo
 	// al terminar la transacción.

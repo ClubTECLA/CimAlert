@@ -16,6 +16,7 @@ var (
 	ErrMultimediaNotFound = errors.New("multimedia no encontrada")
 	ErrDenunciaDuplicada  = errors.New("ya existe una denuncia con los mismos motivos para este usuario y contenido")
 	ErrMotivosVacios      = errors.New("debe indicar al menos un motivo de denuncia")
+	ErrUsuarioSuspendido  = errors.New("usuario suspendido")
 	ErrDetalleMuyLargo    = errors.New("el detalle no puede exceder los 500 caracteres")
 	ErrMotivoReferenciado = errors.New("no se puede borrar porque hay denuncias que lo referencian")
 )
@@ -30,6 +31,7 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrMultimediaNotFound, Status: http.StatusNotFound, Message: "multimedia no encontrada"},
 	{Err: ErrDenunciaDuplicada, Status: http.StatusConflict, Message: "ya existe una denuncia con los mismos motivos para este usuario y contenido"},
 	{Err: ErrMotivosVacios, Status: http.StatusBadRequest, Message: "debe indicar al menos un motivo de denuncia"},
+	{Err: ErrUsuarioSuspendido, Status: http.StatusForbidden, Message: "usuario suspendido"},
 	{Err: ErrDetalleMuyLargo, Status: http.StatusBadRequest, Message: "el detalle no puede exceder los 500 caracteres"},
 	{Err: ErrMotivoReferenciado, Status: http.StatusBadRequest, Message: "no se puede borrar porque hay denuncias que lo referencian"},
 }

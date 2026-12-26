@@ -6496,6 +6496,15 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
+            /** @description Usuario suspendido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
             /** @description Reporte o comentario no encontrado, o el comentario no pertenece al reporte */
             404: {
                 headers: {
@@ -6563,6 +6572,15 @@ export interface operations {
             };
             /** @description No autenticado */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario suspendido */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

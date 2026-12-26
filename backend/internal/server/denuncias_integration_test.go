@@ -133,6 +133,10 @@ func TestDenunciarContenido(t *testing.T) {
 				if err := testPool(t).QueryRow(t.Context(), `SELECT detalle FROM `+tipo+`_denuncias WHERE id = $1`, d.Id).Scan(&guardado); err != nil || !reflect.DeepEqual(guardado, quiero) {
 					t.Errorf("detalle guardado = %v (%v), quería %q", guardado, err, detalle)
 				}
+				var ids []int
+				if err := testPool(t).QueryRow(t.Context(), `SELECT array_agg(motivo_id ORDER BY motivo_id) FROM `+tipo+`_denuncia_motivos WHERE denuncia_id = $1`, d.Id).Scan(&ids); err != nil || !slices.Equal(ids, motivos) {
+					t.Errorf("motivos guardados = %v (%v), quería %v", ids, err, motivos)
+				}
 			}
 
 			d := denunciar(map[string]any{"motivo_ids": m[:1], "detalle": "primero"})
@@ -182,6 +186,12 @@ func TestDenunciarContenido(t *testing.T) {
 				}
 			}
 			newTestClient(t).expect(http.StatusUnauthorized, http.MethodPost, ruta, map[string]any{"motivo_ids": m})
+
+			// Suspendido, aunque su token siga vigente.
+			if _, err := testPool(t).Exec(t.Context(), `UPDATE users SET state = 'Suspendido' WHERE id = $1`, c.usuarioActual()); err != nil {
+				t.Fatal(err)
+			}
+			c.expect(http.StatusForbidden, http.MethodPost, ruta, map[string]any{"motivo_ids": m})
 		})
 	}
 }
@@ -247,6 +257,27 @@ func TestDenunciarContenidoALaVez(t *testing.T) {
 			if status[1] != http.StatusNoContent || (status[0] != http.StatusCreated && status[0] != http.StatusUnauthorized) {
 				t.Fatalf("status = %v, quería [201 o 401, 204]", status)
 			}
+		})
+		t.Run(tipo+"/dos que se denunciaron entre sí borran su cuenta", func(t *testing.T) {
+			var cuentas [2]*testClient
+			var rutas [2]string
+			for i := range cuentas {
+				c := newTestClient(t)
+				c.login()
+				cuentas[i], rutas[i] = c, c.contenidoDenunciable("/v1/reportes/" + c.crearReporte().Id.String())[tipo]
+			}
+			borrar := func(c *testClient) func() *httptest.ResponseRecorder {
+				return func() *httptest.ResponseRecorder { return c.do(http.MethodDelete, "/v1/auth/me", nil) }
+			}
+			for i, c := range cuentas {
+				c.expect(http.StatusCreated, http.MethodPost, rutas[1-i], map[string]any{"motivo_ids": []int{1}})
+			}
+			// location se borra después del contenido y antes del usuario: sin
+			// orden entre los dos borrados, ahí cada uno ya retiene la denuncia
+			// que el otro necesita.
+			revisar(t, mientras(t, `SELECT 1 FROM location WHERE user_id IN ($1, $2) FOR UPDATE`,
+				[]any{cuentas[0].usuarioActual(), cuentas[1].usuarioActual()},
+				borrar(cuentas[0]), borrar(cuentas[1])), http.StatusNoContent, http.StatusNoContent)
 		})
 	}
 }
