@@ -93,6 +93,13 @@ export const reportesHttp: ReportesApi = {
     });
     return mapearDetalle(reporte, await catalogoParaLeer(), env.apiUrl);
   },
+  sumarTags: async (id, tagIds) => {
+    const reporte = await http<ReporteApi>(`/reportes/${id}/tags`, {
+      method: 'POST',
+      body: JSON.stringify({ tag_ids: tagIds }),
+    });
+    return mapearDetalle(reporte, await catalogoParaLeer(), env.apiUrl);
+  },
   // TODO(1b): apoyar y confirmar apuntan a rutas que no existen; el backend usa PATCH /reportes/{id}/avistamientos.
   apoyar: (id) => http<void>(`/reportes/${id}/apoyar`, { method: 'POST' }),
   confirmarDuplicado: async (id) => {

@@ -27,6 +27,8 @@ export interface ReportesApi {
   subirFoto(reporteId: string, uri: string): Promise<string>;
   //Reemplaza las etiquetas que confirma el usuario en el reporte (PUT /reportes/{id}/tags) y devuelve el reporte con sus etiquetas
   actualizarTags(id: string, tagIds: number[]): Promise<Reporte>;
+  //Suma etiquetas a las que el usuario ya habia confirmado en el reporte, sin quitar ninguna (POST /reportes/{id}/tags)
+  sumarTags(id: string, tagIds: number[]): Promise<Reporte>;
   apoyar(id: string): Promise<void>;
   /** Registra al usuario autenticado como participante del reporte existente.
    * Se utiliza antes de subir una foto al confirmar que es un duplicado.*/

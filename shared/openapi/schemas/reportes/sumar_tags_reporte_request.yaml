@@ -1,0 +1,15 @@
+description: >-
+  Tags que el usuario autenticado suma en el reporte. Los que ya había
+  confirmado se conservan. Los tags deben ser del catálogo del tipo de
+  incidente del reporte.
+type: object
+required: [tag_ids]
+properties:
+  tag_ids:
+    type: array
+    maxItems: 20
+    uniqueItems: true
+    description: IDs de los tags que se suman, sin repetir.
+    items:
+      type: integer
+    example: [1, 2]

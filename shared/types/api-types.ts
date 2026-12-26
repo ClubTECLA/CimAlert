@@ -245,7 +245,11 @@ export interface paths {
          * @description Actualiza las etiquetas confirmadas por el usuario autenticado en el reporte. La lista enviada reemplaza las etiquetas anteriores; una lista vacía las elimina. Los conteos y el puntaje se recalculan automáticamente. La operación es idempotente y cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400.
          */
         put: operations["actualizarTagsReporte"];
-        post?: never;
+        /**
+         * Sumar etiquetas a un reporte
+         * @description Agrega etiquetas a las que el usuario autenticado ya confirmó en el reporte, sin quitar ninguna. Es lo que se usa al confirmar que un reporte nuevo es el mismo incidente. Cada usuario cuenta una sola vez por etiqueta, así que repetir la petición no suma de nuevo. Los conteos y el puntaje se recalculan automáticamente. Cada etiqueta debe pertenecer al tipo de incidente del reporte; si no, responde 400.
+         */
+        post: operations["sumarTagsReporte"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1064,6 +1068,7 @@ export interface components {
         ReporteCercano: components["schemas"]["reporte_cercano"];
         CambiarEstadoReporteRequest: components["schemas"]["cambiar_estado_reporte_request"];
         ActualizarTagsReporteRequest: components["schemas"]["actualizar_tags_reporte_request"];
+        SumarTagsReporteRequest: components["schemas"]["sumar_tags_reporte_request"];
         EstadoReporte: components["schemas"]["estado_reporte"];
         TituloReporte: components["schemas"]["titulo_reporte"];
         Multimedia: components["schemas"]["multimedia"];
@@ -1411,6 +1416,17 @@ export interface components {
         actualizar_tags_reporte_request: {
             /**
              * @description IDs de los tags confirmados, sin repetir.
+             * @example [
+             *       1,
+             *       2
+             *     ]
+             */
+            tag_ids: number[];
+        };
+        /** @description Tags que el usuario autenticado suma en el reporte. Los que ya había confirmado se conservan. Los tags deben ser del catálogo del tipo de incidente del reporte. */
+        sumar_tags_reporte_request: {
+            /**
+             * @description IDs de los tags que se suman, sin repetir.
              * @example [
              *       1,
              *       2
@@ -3217,6 +3233,69 @@ export interface operations {
         };
         responses: {
             /** @description Tags actualizados; devuelve el reporte con los conteos nuevos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["reporte"];
+                };
+            };
+            /** @description Datos inválidos (p. ej. un tag que no es del incidente del reporte) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    sumarTagsReporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["sumar_tags_reporte_request"];
+            };
+        };
+        responses: {
+            /** @description Tags sumados; devuelve el reporte con los conteos nuevos */
             200: {
                 headers: {
                     [name: string]: unknown;

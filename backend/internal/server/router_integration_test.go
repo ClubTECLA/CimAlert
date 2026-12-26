@@ -1414,6 +1414,91 @@ func TestActualizarTagsReporte(t *testing.T) {
 	})
 }
 
+// Sumar tags agrega los del usuario sin quitar los que ya había confirmado,
+// que es la diferencia con el PUT.
+func TestSumarTagsReporte(t *testing.T) {
+	admin := newTestClient(t)
+	admin.loginComo("admin")
+	inc := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{
+		{"nombre": "a", "peso": 1}, {"nombre": "b", "peso": 10}, {"nombre": "c", "peso": 100},
+	}})
+	otro := admin.crearIncidente(map[string]any{"nombre": nombreIncidente(), "tags": []map[string]any{{"nombre": "x"}}})
+	ids := map[string]int{}
+	for _, tg := range append(inc.Tags, otro.Tags...) {
+		ids[tg.Nombre] = tg.Id
+	}
+
+	creador := newTestClient(t)
+	creador.login()
+	reporteID := decode[httpapi.Reporte](t, creador.expect(http.StatusCreated, http.MethodPost, "/v1/reportes", map[string]any{
+		"incidente_id": inc.Id, "latitude": 32.5149, "longitude": -117.0382,
+	})).Id
+	path := "/v1/reportes/" + reporteID.String() + "/tags"
+	creador.expect(http.StatusOK, http.MethodPut, path, map[string]any{"tag_ids": []int{ids["a"], ids["b"]}})
+
+	vecino := newTestClient(t)
+	vecino.login()
+
+	sumar := func(c *testClient, nombres []string, want map[string]int, wantScore int64) {
+		t.Helper()
+		tagIDs := []int{}
+		for _, n := range nombres {
+			tagIDs = append(tagIDs, ids[n])
+		}
+		rec := c.expect(http.StatusOK, http.MethodPost, path, map[string]any{"tag_ids": tagIDs})
+		if got := conteosDeTags(decode[httpapi.Reporte](t, rec).Tags); !maps.Equal(got, want) {
+			t.Fatalf("POST %v: conteos = %v, quería %v", nombres, got, want)
+		}
+		var score int64
+		if err := testPool(t).QueryRow(t.Context(),
+			`SELECT total_score FROM reportes_scores WHERE reporte_id = $1`, reporteID).Scan(&score); err != nil {
+			t.Fatalf("leyendo el puntaje: %v", err)
+		}
+		if score != wantScore {
+			t.Fatalf("POST %v: puntaje = %d, quería %d", nombres, score, wantScore)
+		}
+	}
+
+	// Otro usuario confirma: suben los que coinciden y aparece el nuevo.
+	sumar(vecino, []string{"b", "c"}, map[string]int{"a": 1, "b": 2, "c": 1}, 121)
+	// Repetir no cuenta dos veces al mismo usuario.
+	sumar(vecino, []string{"b", "c"}, map[string]int{"a": 1, "b": 2, "c": 1}, 121)
+	// Quien ya tenía a y b confirma otra vez marcando solo c: conserva los suyos.
+	sumar(creador, []string{"c"}, map[string]int{"a": 1, "b": 2, "c": 2}, 221)
+	// A diferencia del PUT, una lista vacía no quita nada.
+	sumar(creador, []string{}, map[string]int{"a": 1, "b": 2, "c": 2}, 221)
+
+	// Solo quedan en el historial las tres peticiones que cambiaron algo.
+	if n := contarHistorial(t, "reporte.actualizar_tags", "reporte", reporteID.String()); n != 3 {
+		t.Errorf("eventos reporte.actualizar_tags = %d, quería 3", n)
+	}
+
+	errores := []struct {
+		name string
+		path string
+		body any
+		want int
+	}{
+		{name: "tag de otro incidente", path: path, body: map[string]any{"tag_ids": []int{ids["a"], ids["x"]}}, want: http.StatusBadRequest},
+		{name: "sin tag_ids", path: path, body: map[string]any{}, want: http.StatusBadRequest},
+		{name: "reporte inexistente", path: "/v1/reportes/" + uuid.NewString() + "/tags", body: map[string]any{"tag_ids": []int{ids["a"]}}, want: http.StatusNotFound},
+	}
+	for _, tt := range errores {
+		t.Run(tt.name, func(t *testing.T) {
+			tc := *vecino
+			tc.t = t
+			tc.expect(tt.want, http.MethodPost, tt.path, tt.body)
+		})
+	}
+	// El 400 no dejó a medias el tag que sí era válido.
+	sumar(vecino, []string{}, map[string]int{"a": 1, "b": 2, "c": 2}, 221)
+
+	t.Run("sin token", func(t *testing.T) {
+		anonimo := newTestClient(t)
+		anonimo.expect(http.StatusUnauthorized, http.MethodPost, path, map[string]any{"tag_ids": []int{ids["a"]}})
+	})
+}
+
 func TestEliminarReporte(t *testing.T) {
 	creador := newTestClient(t)
 	creador.login()

@@ -408,6 +408,56 @@ tagsReporte:
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+  post:
+    operationId: sumarTagsReporte
+    summary: Sumar etiquetas a un reporte
+    description: >-
+      Agrega etiquetas a las que el usuario autenticado ya confirmó en el
+      reporte, sin quitar ninguna. Es lo que se usa al confirmar que un reporte
+      nuevo es el mismo incidente. Cada usuario cuenta una sola vez por
+      etiqueta, así que repetir la petición no suma de nuevo. Los conteos y el
+      puntaje se recalculan automáticamente. Cada etiqueta debe pertenecer al
+      tipo de incidente del reporte; si no, responde 400.
+    tags: [Reportes]
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SumarTagsReporteRequest'
+    responses:
+      '200':
+        description: Tags sumados; devuelve el reporte con los conteos nuevos
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reporte'
+      '400':
+        description: Datos inválidos (p. ej. un tag que no es del incidente del reporte)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Reporte no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 historicoReporte:
   put:
@@ -730,6 +780,8 @@ components:
       $ref: '../schemas/reportes/cambiar_estado_reporte_request.yaml'
     ActualizarTagsReporteRequest:
       $ref: '../schemas/reportes/actualizar_tags_reporte_request.yaml'
+    SumarTagsReporteRequest:
+      $ref: '../schemas/reportes/sumar_tags_reporte_request.yaml'
     ReporteResumen:
       $ref: '../schemas/reportes/reporte_resumen.yaml'
     CrearReporteRequest:
