@@ -289,9 +289,10 @@ func (s *Store) CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxPar
 
 // ActualizarTags reemplaza los tags que arg.UserID confirmó en el reporte por
 // arg.TagIDs (o, con arg.Sumar, los agrega sin quitar ninguno) y registra lo
-// agregado y lo quitado en el historial, en la misma transacción. Devuelve pgx.ErrNoRows si el reporte no existe y ErrTagInvalido
-// si algún tag no es del catálogo del incidente del reporte. Los conteos y el
-// score los recalcula el trigger trg_update_tag_counts.
+// agregado y lo quitado en el historial, en la misma transacción. Devuelve
+// pgx.ErrNoRows si el reporte no existe y ErrTagInvalido si algún tag no es del
+// catálogo del incidente del reporte. Los conteos y el score los recalcula el
+// trigger trg_update_tag_counts.
 func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error {
 	// pgx manda un slice nil como NULL, y con NULL el DELETE no borraría nada.
 	tagIDs := arg.TagIDs
