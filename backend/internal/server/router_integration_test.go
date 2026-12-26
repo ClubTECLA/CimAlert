@@ -36,6 +36,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/comentario"
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
+	"github.com/ClubTECLA/cimalert/backend/internal/denuncia"
 	"github.com/ClubTECLA/cimalert/backend/internal/dependencia"
 	"github.com/ClubTECLA/cimalert/backend/internal/geo"
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
@@ -172,6 +173,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 			MaxDuracion: 6 * time.Second,
 		})),
 		Centros:      centro.NewHandler(centros),
+		Denuncias:    denuncia.NewHandler(denuncia.NewService(denuncia.NewStore(testPool(t)))),
 		Areas:        area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:       riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
 		Dependencias: dependencia.NewHandler(dependencia.NewService(dependencia.NewStore(testPool(t)))),

@@ -1,0 +1,11 @@
+description: Motivo de denuncia devuelto en el detalle de una denuncia.
+type: object
+required: [id, nombre]
+properties:
+  id:
+    type: integer
+    description: ID del motivo.
+    minimum: 1
+  nombre:
+    type: string
+    description: Nombre del motivo.
