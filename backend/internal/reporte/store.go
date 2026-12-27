@@ -288,10 +288,11 @@ func (s *Store) CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxPar
 }
 
 // ActualizarTags reemplaza los tags que arg.UserID confirmó en el reporte por
-// arg.TagIDs y registra lo agregado y lo quitado en el historial, en la misma
-// transacción. Devuelve pgx.ErrNoRows si el reporte no existe y ErrTagInvalido
-// si algún tag no es del catálogo del incidente del reporte. Los conteos y el
-// score los recalcula el trigger trg_update_tag_counts.
+// arg.TagIDs (o, con arg.Sumar, los agrega sin quitar ninguno) y registra lo
+// agregado y lo quitado en el historial, en la misma transacción. Devuelve
+// pgx.ErrNoRows si el reporte no existe y ErrTagInvalido si algún tag no es del
+// catálogo del incidente del reporte. Los conteos y el score los recalcula el
+// trigger trg_update_tag_counts.
 func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error {
 	// pgx manda un slice nil como NULL, y con NULL el DELETE no borraría nada.
 	tagIDs := arg.TagIDs
@@ -340,13 +341,16 @@ func (s *Store) ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) 
 			return ErrTagInvalido
 		}
 
-		quitados, err := q.DeleteTagsUsuarioNotIn(ctx, sqlc.DeleteTagsUsuarioNotInParams{
-			ReporteID: arg.ReporteID,
-			AddedBy:   arg.UserID,
-			TagIds:    tagIDs,
-		})
-		if err != nil {
-			return err
+		var quitados []int
+		if !arg.Sumar {
+			quitados, err = q.DeleteTagsUsuarioNotIn(ctx, sqlc.DeleteTagsUsuarioNotInParams{
+				ReporteID: arg.ReporteID,
+				AddedBy:   arg.UserID,
+				TagIds:    tagIDs,
+			})
+			if err != nil {
+				return err
+			}
 		}
 
 		agregados, err := q.CreateTagsUsuario(ctx, sqlc.CreateTagsUsuarioParams{

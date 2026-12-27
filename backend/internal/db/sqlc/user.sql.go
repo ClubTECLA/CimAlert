@@ -803,6 +803,18 @@ func (q *Queries) ListArchivosPorBorrar(ctx context.Context, limit int32) ([]str
 	return items, nil
 }
 
+const lockBorradoCuenta = `-- name: LockBorradoCuenta :exec
+SELECT pg_advisory_xact_lock(hashtextextended('usuario.borrar_cuenta', 0))
+`
+
+// Pone en fila los borrados de cuentas: dos usuarios que se denunciaron entre
+// sí borran por cascade la denuncia del otro y acabarían esperándose. Se suelta
+// solo al terminar la transacción.
+func (q *Queries) LockBorradoCuenta(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockBorradoCuenta)
+	return err
+}
+
 const lockCambioRol = `-- name: LockCambioRol :exec
 SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0))
 `

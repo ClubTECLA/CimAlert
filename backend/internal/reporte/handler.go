@@ -366,6 +366,25 @@ func (h *Handler) ActualizarTagsReporte(ctx context.Context, request httpapi.Act
 	return httpapi.ActualizarTagsReporte200JSONResponse(toReporte(r)), nil
 }
 
+// SumarTagsReporte agrega tags a los que el usuario autenticado ya confirmó en
+// el reporte, sin quitar ninguno.
+func (h *Handler) SumarTagsReporte(ctx context.Context, request httpapi.SumarTagsReporteRequestObject) (httpapi.SumarTagsReporteResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	rol, _ := middleware.RolFromContext(ctx)
+	if request.Body == nil || request.Body.TagIds == nil {
+		return nil, httperr.ErrBodyInvalido
+	}
+
+	r, err := h.svc.SumarTags(ctx, rol, userID, request.ReporteId, request.Body.TagIds)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.SumarTagsReporte200JSONResponse(toReporte(r)), nil
+}
+
 // EliminarReporte borra un reporte. Quién puede lo decide el servicio.
 func (h *Handler) EliminarReporte(ctx context.Context, request httpapi.EliminarReporteRequestObject) (httpapi.EliminarReporteResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)

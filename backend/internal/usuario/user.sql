@@ -300,6 +300,12 @@ FOR SHARE;
 -- al terminar la transacción.
 SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0));
 
+-- name: LockBorradoCuenta :exec
+-- Pone en fila los borrados de cuentas: dos usuarios que se denunciaron entre
+-- sí borran por cascade la denuncia del otro y acabarían esperándose. Se suelta
+-- solo al terminar la transacción.
+SELECT pg_advisory_xact_lock(hashtextextended('usuario.borrar_cuenta', 0));
+
 -- name: UpdateUserRol :one
 UPDATE users
 SET rol_id = sqlc.arg(rol_id), updated_at = now()
