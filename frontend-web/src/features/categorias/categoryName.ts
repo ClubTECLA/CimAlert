@@ -6,11 +6,11 @@ const MAX_LENGTH = 100;
  * Vacío si el texto no tiene ninguna letra ni número.
  */
 export function categorySlug(etiqueta: string): string {
-    return etiqueta
+    const slug = etiqueta
         .normalize("NFD")
         .replace(/\p{Mn}/gu, "")
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, "_")
-        .slice(0, MAX_LENGTH)
-        .replace(/^_|_$/g, "");
+        .replace(/[^\p{L}\p{N}]+/gu, "_");
+    // Por caracteres y no con slice, que puede partir en dos una letra fuera del plano básico.
+    return [...slug].slice(0, MAX_LENGTH).join("").replace(/^_|_$/g, "");
 }

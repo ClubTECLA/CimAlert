@@ -16,6 +16,8 @@ interface IconPickerProps {
     onSelect: (icono: string) => void
     /** Se eligió un archivo: el formulario lo sube al guardar, para no dejar iconos sueltos si se cancela. */
     onUpload: (nuevo: PreparedIcon) => void
+    /** Avisa mientras se prepara el archivo elegido, para que no se guarde sin él. */
+    onPreparing: (preparing: boolean) => void
 }
 
 interface IconOptionProps {
@@ -45,8 +47,10 @@ function IconOption({ nombre, selected, onClick, children }: IconOptionProps) {
 }
 
 /** Lista de iconos guardados en el sistema, con un botón al final para subir otro. */
-export default function IconPicker({ icono, nuevo, disabled = false, onSelect, onUpload }: IconPickerProps) {
+export default function IconPicker({ icono, nuevo, disabled = false, onSelect, onUpload, onPreparing }: IconPickerProps) {
     const inputRef = useRef<HTMLInputElement>(null);
+    // Número de la última elección: el resultado de un archivo solo vale si después no se eligió otra cosa.
+    const choice = useRef(0);
     const [iconos, setIconos] = useState<ApiIcono[] | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -66,13 +70,24 @@ export default function IconPicker({ icono, nuevo, disabled = false, onSelect, o
         // Se limpia para que elegir otra vez el mismo archivo vuelva a disparar el evento.
         e.target.value = "";
         if (!file) return;
+        const current = ++choice.current;
+        setError(null);
+        onPreparing(true);
         try {
             const preparado = await prepararIcono(file);
-            setError(null);
-            onUpload(preparado);
+            if (current === choice.current) onUpload(preparado);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "No se pudo usar la imagen.");
+            if (current === choice.current) setError(err instanceof Error ? err.message : "No se pudo usar la imagen.");
+        } finally {
+            if (current === choice.current) onPreparing(false);
         }
+    };
+
+    const handleSelect = (clave: string) => {
+        choice.current++;
+        setError(null);
+        onPreparing(false);
+        onSelect(clave);
     };
 
     return (
@@ -81,7 +96,7 @@ export default function IconPicker({ icono, nuevo, disabled = false, onSelect, o
             <div className="mt-2 grid max-h-40 grid-cols-[repeat(auto-fill,2.5rem)] gap-2 overflow-y-auto p-1">
                 {/* Mientras carga la lista (o si falla) se ve al menos el icono actual. */}
                 {(iconos ?? [{ clave: icono, nombre: icono === DEFAULT_ICON ? "Alerta" : "Icono actual", subido: false }]).map((i) =>
-                    <IconOption key={i.clave} nombre={i.nombre} selected={!nuevo && i.clave === icono} onClick={() => onSelect(i.clave)}>
+                    <IconOption key={i.clave} nombre={i.nombre} selected={!nuevo && i.clave === icono} onClick={() => handleSelect(i.clave)}>
                         <CategoryIcon icono={i.clave} className="size-6" />
                     </IconOption>
                 )}

@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import { esIconoDelSistema, type CategoriaUI } from '@/features/categorias/categorias';
+import { catalogoConIconos, type CategoriaUI } from '@/features/categorias/categorias';
 import { urlImagenIcono } from '@/features/categorias/imagenIcono';
+import { useIconosDescargados } from '@/features/categorias/useIconosDescargados';
 import { colors } from '@/theme/colors';
 import type { Reporte } from '@/types/api';
 import { clusterDeFeature, featuresDeReportes, idDeFeature } from './featuresReportes';
@@ -48,18 +49,20 @@ interface CapaReportesProps {
 }
 
 export function CapaReportes({ reportes, catalogo, seleccionadoId, onSeleccionar, onAcercar }: CapaReportesProps) {
+  // Un icono subido se pinta cuando ya se descargó; mientras tanto su pin lleva el genérico.
+  const descargados = useIconosDescargados(catalogo);
   const datos = useMemo(
-    () => featuresDeReportes(reportes, catalogo, seleccionadoId),
-    [reportes, catalogo, seleccionadoId],
+    () => featuresDeReportes(reportes, catalogoConIconos(catalogo, descargados), seleccionadoId),
+    [reportes, catalogo, descargados, seleccionadoId],
   );
-  // Los iconos subidos del catálogo se suman a los de la app; miden lo mismo (104 px, scale 1), así que usan la misma escala.
-  const imagenes = useMemo(() => {
-    const subidos = catalogo.flatMap(({ icono }) => (icono && !esIconoDelSistema(icono) ? [icono] : []));
-    return {
+  // Los subidos se suman a los de la app; miden lo mismo (104 px, scale 1), así que usan la misma escala.
+  const imagenes = useMemo(
+    () => ({
       ...IMAGENES,
-      ...Object.fromEntries(subidos.map((icono) => [icono, { source: { uri: urlImagenIcono(icono), scale: 1 } }])),
-    };
-  }, [catalogo]);
+      ...Object.fromEntries(descargados.map((icono) => [icono, { source: { uri: urlImagenIcono(icono), scale: 1 } }])),
+    }),
+    [descargados],
+  );
   const fuente = useRef<MapLibreGL.GeoJSONSourceRef>(null);
   const alPresionar = useCallback(
     (e: NativeSyntheticEvent<{ features: GeoJSON.Feature[] }>) => {

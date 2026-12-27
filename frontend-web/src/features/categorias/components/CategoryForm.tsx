@@ -55,6 +55,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
 
     // Icono elegido del equipo; se sube al guardar.
     const [newIcon, setNewIcon] = useState<PreparedIcon | null>(null);
+    const [preparingIcon, setPreparingIcon] = useState(false);
     const [baseline, setBaseline] = useState(category);
     const [latest, setLatest] = useState<ApiIncidente | null>(null);
     const [drafts, setDrafts] = useState(() => tagDrafts(category?.tags ?? []));
@@ -138,7 +139,8 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                     radio: categoryForEdit.radio,
                     color: categoryForEdit.color,
                     esta_activo: categoryForEdit.esta_activo,
-                    icono,
+                    // Solo si se cambió: sin él se conserva el actual, que otro administrador pudo cambiar mientras tanto.
+                    ...(icono !== baseline?.icono && { icono }),
                     ...result.update,
                 };
                 await actualizarIncidente(categoryForEdit.id, updateRequest);
@@ -251,9 +253,10 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             <IconPicker
                 icono={categoryForEdit.icono}
                 nuevo={newIcon}
-                disabled={submitting}
+                disabled={submitting || !!latest}
                 onSelect={(icono) => { setNewIcon(null); setCategoryForEdit(prev => ({ ...prev, icono })) }}
                 onUpload={setNewIcon}
+                onPreparing={setPreparingIcon}
             />
             <Input
                 type='text'
@@ -335,7 +338,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                     variant="primary"
                     icon={isEdit ? null : <FiPlus/>}
                     title={isEdit ? "Aceptar" : "Crear Categoria"}
-                    disabled={submitting || !!latest}
+                    disabled={submitting || preparingIcon || !!latest}
                     onClick={handleSubmitForm}
                 />
             </SubSection>

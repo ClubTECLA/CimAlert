@@ -5,7 +5,9 @@ import {
   CATEGORIAS_RESPALDO,
   categoriasDeCatalogo,
   categoriasORespaldo,
+  catalogoConIconos,
   iconoDeCategoria,
+  iconosSubidos,
   resolverCategoria,
   type CategoriaUI,
 } from './categorias';
@@ -101,6 +103,12 @@ describe('icono del backend', () => {
     expect(iconoDeCategoria('socavon', lista)).toBe('socavon');
     expect(iconoDeCategoria('marciano', lista)).toBe('generico');
     expect(iconoDeCategoria(undefined, lista)).toBe('generico');
+  });
+
+  it('un icono subido sin descargar se cambia por el genérico', () => {
+    expect(iconosSubidos([...lista, lista[1]])).toEqual([SUBIDO]);
+    expect(catalogoConIconos(lista, []).map((c) => c.icono)).toEqual(['incendio', 'generico', 'generico']);
+    expect(catalogoConIconos(lista, [SUBIDO])).toEqual(lista);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prepararIcono, toSilhouette } from "./prepararIcono";
+import { boostOpacity, prepararIcono, toSilhouette } from "./prepararIcono";
 
 /** Imagen de 4 × 4 con un cuadro de 2 × 2 (columnas 1-2, filas 1-2) sobre un fondo. */
 function square(background: number[], drawing: number[]) {
@@ -37,6 +37,14 @@ describe("toSilhouette", () => {
     it("una imagen lisa o vacía no tiene dibujo", () => {
         expect(toSilhouette(square([200, 0, 0, 255], [205, 0, 0, 255]), 4, 4)).toBeNull();
         expect(toSilhouette(square([0, 0, 0, 0], [0, 0, 0, 0]), 4, 4)).toBeNull();
+    });
+});
+
+describe("boostOpacity", () => {
+    it("un dibujo tenue queda opaco y conserva sus bordes suaves", () => {
+        const pixels = new Uint8ClampedArray([255, 255, 255, 0, 255, 255, 255, 32, 255, 255, 255, 64]);
+        boostOpacity(pixels);
+        expect([pixels[3], pixels[7], pixels[11]]).toEqual([0, 128, 255]);
     });
 });
 

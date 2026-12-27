@@ -52,6 +52,16 @@ export const categoriasORespaldo = (incidentes: IncidenteApi[] | undefined): Cat
 export const esIconoDelSistema = (icono: string): icono is IconoCategoria =>
   icono === 'generico' || (ICONOS_LOCALES as readonly string[]).includes(icono);
 
+/** Claves de los iconos subidos que usa el catálogo, sin repetir. */
+export const iconosSubidos = (catalogo: readonly CategoriaUI[]): string[] =>
+  [...new Set(catalogo.flatMap(({ icono }) => (icono && !esIconoDelSistema(icono) ? [icono] : [])))];
+
+/** El catálogo con el icono genérico en las categorías cuyo icono subido no está en `descargados`. */
+export const catalogoConIconos = (catalogo: readonly CategoriaUI[], descargados: readonly string[]): CategoriaUI[] =>
+  catalogo.map((c) =>
+    c.icono && !esIconoDelSistema(c.icono) && !descargados.includes(c.icono) ? { ...c, icono: 'generico' } : c,
+  );
+
 // Sin la clave del backend (respaldo local o backend anterior) el icono es el del slug, si la app lo tiene.
 const iconoDelSlug = (slug: string | undefined): string =>
   slug !== undefined && esIconoDelSistema(slug) ? slug : 'generico';

@@ -15,4 +15,8 @@ describe("categorySlug", () => {
     it("no pasa de 100 caracteres", () => {
         expect(categorySlug("a".repeat(120))).toHaveLength(100);
     });
+
+    it("al recortar no parte una letra de dos unidades UTF-16", () => {
+        expect(categorySlug("a".repeat(99) + "𠀀𠀀")).toBe("a".repeat(99) + "𠀀");
+    });
 });

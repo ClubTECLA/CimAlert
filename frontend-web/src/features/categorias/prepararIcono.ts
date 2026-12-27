@@ -58,6 +58,14 @@ export function toSilhouette(pixels: Uint8ClampedArray, width: number, height: n
     return solid === 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
+/** Sube la opacidad del dibujo, en el mismo arreglo, hasta que su punto más opaco lo sea del todo: el servidor rechaza un dibujo tenue. */
+export function boostOpacity(pixels: Uint8ClampedArray) {
+    let max = 0;
+    for (let i = 3; i < pixels.length; i += 4) max = Math.max(max, pixels[i]);
+    if (max === 0) return;
+    for (let i = 3; i < pixels.length; i += 4) pixels[i] = pixels[i] * 255 / max;
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
         const image = new Image();
@@ -107,6 +115,10 @@ export async function prepararIcono(file: File): Promise<PreparedIcon> {
     const scale = (SIDE - 2 * MARGIN) / Math.max(box.width, box.height);
     const w = box.width * scale, h = box.height * scale;
     output.drawImage(work.canvas, box.x, box.y, box.width, box.height, (SIDE - w) / 2, (SIDE - h) / 2, w, h);
+    // Al final, porque reducir la imagen también aclara los trazos finos.
+    const icon = output.getImageData(0, 0, SIDE, SIDE);
+    boostOpacity(icon.data);
+    output.putImageData(icon, 0, 0);
 
     const blob = await new Promise<Blob | null>(resolve => output.canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("El navegador no pudo procesar la imagen.");
