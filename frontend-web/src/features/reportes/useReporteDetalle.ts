@@ -52,18 +52,18 @@ export function useReporteDetalle(reporteId: string) {
     }), [enCola, reporteId, refresh]);
 
     /**
-     * Asigna el reporte a una dependencia, o le quita la que tiene con null (solo roles oficiales). `esperada` es la que
-     * mostraba la vista; si falla, lanza el error para que la vista lo muestre.
+     * Asigna el reporte a una dependencia, o le quita la que tiene con null (solo roles oficiales). `visto` es el
+     * reporte que mostraba la vista; si falla, lanza el error para que la vista lo muestre.
      */
-    const asignarDependencia = useCallback((dependenciaId: string | null, esperada: string | null) => enCola(async () => {
+    const asignarDependencia = useCallback((dependenciaId: string | null, visto: ApiReporte) => enCola(async () => {
         try {
-            setReporte(await asignarDependenciaReporte(reporteId, dependenciaId, esperada));
+            setReporte(await asignarDependenciaReporte(reporteId, dependenciaId, visto));
         } catch (err) {
             if ((err as { status?: number } | null)?.status !== 409) throw err;
-            // 409: otra persona cambió la dependencia. Se recarga para mostrar la que tiene ahora.
+            // 409: otra persona cambió el reporte (p. ej. lo resolvió). Se recarga para mostrar cómo está ahora.
             setReporte(await obtenerReporte(reporteId));
             void refresh();
-            throw new Error("La dependencia de este incidente cambió mientras tanto. Ya se muestra la actual.", { cause: err });
+            throw new Error("Este incidente cambió mientras tanto. Ya se muestra como está ahora.", { cause: err });
         }
         void refresh();
     }), [enCola, reporteId, refresh]);

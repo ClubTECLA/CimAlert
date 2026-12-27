@@ -15,10 +15,10 @@ describe('pasosDeSeguimiento', () => {
     ]);
   });
 
-  it('asignado: ya pasó por recibido y falta resolverlo', () => {
+  it('asignado: ya pasó por recibido y falta resolverlo; sin hora, porque no se sabe cuándo se asignó', () => {
     expect(pasos('asignado', true)).toEqual([
       ['Recibido', 'completado', 'hora(c)'],
-      ['Asignado', 'activo', 'hora(a)'],
+      ['Asignado', 'activo', '–'],
       ['Resuelto', 'pendiente', '–'],
     ]);
   });

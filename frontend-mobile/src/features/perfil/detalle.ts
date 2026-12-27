@@ -3,6 +3,7 @@ import type { EstadoVisible } from '@/features/reportes/estadoVisible';
 
 /**
  * Seguimiento derivado del estado actual: un paso por estado. El backend no guarda un historial de pasos.
+ * Tampoco dice cuándo se asignó (`actualizado` cambia también al pasarlo a histórico), así que ese paso va sin hora.
  * `conDependencia` dice si un reporte ya resuelto pasó por una dependencia: si no, ese paso no se muestra.
  * `hora` convierte una fecha ISO en texto ("hace 2 h"); se recibe para mantener esto puro.
  */
@@ -34,7 +35,7 @@ export function pasosDeSeguimiento(
   return [
     recibido,
     estado === 'asignado'
-      ? { id: 'asignado', titulo: 'Asignado', subtitulo: 'Una dependencia lo está atendiendo', hora: hora(actualizado), estado: 'activo' }
+      ? { id: 'asignado', titulo: 'Asignado', subtitulo: 'Una dependencia lo está atendiendo', hora: '–', estado: 'activo' }
       : { id: 'asignado', titulo: 'Asignado', subtitulo: 'Falta asignarlo a una dependencia', hora: '–', estado: 'pendiente' },
     { id: 'resuelto', titulo: 'Resuelto', subtitulo: 'Te avisaremos cuando termine', hora: '–', estado: 'pendiente' },
   ];

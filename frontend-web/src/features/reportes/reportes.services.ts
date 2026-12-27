@@ -69,15 +69,20 @@ export async function cambiarEstadoReporte(
 }
 
 // PATCH /reportes/{reporteId}/dependencia (cualquier rol menos ciudadano): asigna una dependencia, o la quita con null.
-// `esperada` es la que tenía al pedirlo: si otra persona la cambió mientras tanto, el backend responde 409.
+// `visto` es el reporte que se mostraba al pedirlo: si otra persona lo cambió mientras tanto (la dependencia, el estado o
+// el histórico), el backend responde 409.
 export async function asignarDependenciaReporte(
     reporteId: string,
     dependenciaId: string | null,
-    esperada: string | null,
+    visto: Pick<ApiReporte, 'dependencia_id' | 'updated_at'>,
 ): Promise<ApiReporte> {
     return apiRequest(`${reportePath(reporteId)}/dependencia`, {
         method: 'PATCH',
-        json: { dependencia_id: dependenciaId, dependencia_id_esperada: esperada },
+        json: {
+            dependencia_id: dependenciaId,
+            dependencia_id_esperada: visto.dependencia_id,
+            updated_at_esperado: visto.updated_at,
+        },
     })
 }
 

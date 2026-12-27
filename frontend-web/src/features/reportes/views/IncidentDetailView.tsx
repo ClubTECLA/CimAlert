@@ -161,7 +161,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
     // Con dependencia el reporte es Asignado; sin ella (null) vuelve a Recibido.
     const handleDependencia = (dependenciaId: string | null) => {
         if (!reporte || dependenciaId === reporte.dependencia_id) return;
-        void changeState(() => asignarDependencia(dependenciaId, reporte.dependencia_id));
+        void changeState(() => asignarDependencia(dependenciaId, reporte));
     };
 
     const handleSendComment = async (e: SubmitEvent<HTMLFormElement>) => {

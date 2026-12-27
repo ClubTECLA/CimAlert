@@ -107,8 +107,9 @@ export function ReporteCreado({
                 <CategoriaBadge categoria={categoriaPrincipal} color={colorPrincipal} size={32} />
                 <View style={styles.titulos}>
                   <Text style={styles.codigo}>{codigoReporte(reporte.id)}</Text>
+                  {/* Al confirmar uno existente no se sabe: puede estar ya verificado y verse como recibido. */}
                   <Text style={styles.recibido}>
-                    Recibido hoy {hora(recibido)}{reporte.status === 'recibido' ? ' · pendiente de revisión' : ''}
+                    Recibido hoy {hora(recibido)}{!viaDuplicado && reporte.status === 'recibido' ? ' · pendiente de revisión' : ''}
                   </Text>
                 </View>
               </View>
