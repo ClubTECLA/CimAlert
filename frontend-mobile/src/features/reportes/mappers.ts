@@ -1,4 +1,5 @@
-import type { CategoriaReporte, ComentarioConAutor, Reporte, StatusReporte } from '@/types/api';
+import type { CategoriaReporte, ComentarioConAutor, Reporte } from '@/types/api';
+import { estadoVisible } from './estadoVisible';
 import type { ZonaPeligro } from './port';
 
 // Forma de las respuestas del backend (shared/openapi). Solo lo que mobile lee.
@@ -24,6 +25,8 @@ export interface ReporteResumenApi {
   titulo: string;
   direccion?: string;
   estado_actual: string;
+  /** Dependencia asignada; null si no tiene. */
+  dependencia_id: string | null;
   avistamientos: number;
   es_oficial: boolean;
   latitude: number;
@@ -53,22 +56,6 @@ export interface ReporteApi extends ReporteResumenApi {
   multimedia: Array<{ id: number; path: string; user_id: string; created_at: string }>;
   tags: Array<{ id: number; nombre: string; count: number }>;
   locations: unknown[];
-}
-
-// Estado del backend -> el del mapa; Verificado es "en proceso". Descartado no se muestra: devuelve null.
-export function mapearEstado(estado: string): StatusReporte | null {
-  switch (estado) {
-    case 'Pendiente':
-      return 'pendiente';
-    case 'Probable':
-      return 'probable';
-    case 'Verificado':
-      return 'en_proceso';
-    case 'Resuelto':
-      return 'resuelto';
-    default:
-      return null;
-  }
 }
 
 // La categoría es el `incidentes.nombre` (slug) del backend, sea cual sea. Solo un incidente
@@ -126,7 +113,7 @@ function baseReporte(r: ReporteResumenApi, catalogo: IncidenteApi[]) {
  * está Descartado. No trae fecha ni foto: `created_at` es `ahora` de respaldo (el período ya lo filtró
  * el servidor con `desde`, así que el filtro de período del cliente no los oculta) y sin `image_url`. */
 export function mapearResumen(r: ReporteResumenApi, catalogo: IncidenteApi[], ahora: Date): Reporte | null {
-  const status = mapearEstado(r.estado_actual);
+  const status = estadoVisible(r);
   if (status === null) return null;
   return { ...baseReporte(r, catalogo), tags: [], image_url: undefined, status, created_at: ahora.toISOString() };
 }
@@ -144,7 +131,7 @@ export function mapearComentario(c: ComentarioApi): ComentarioConAutor {
 }
 
 /** Detalle -> `Reporte` con fecha real, tags y la primera foto. Un Descartado solo llega
- * por aquí (por id o al confirmar un duplicado): la lista lo excluye. Un estado desconocido cuenta como pendiente. */
+ * por aquí (por id o al confirmar un duplicado): la lista lo excluye. */
 export function mapearDetalle(r: ReporteApi, catalogo: IncidenteApi[], apiUrl: string): Reporte {
   const fotos = r.multimedia.map((m) => ({ url: urlMultimedia(m.path, apiUrl), user_id: m.user_id }));
   return {
@@ -152,7 +139,7 @@ export function mapearDetalle(r: ReporteApi, catalogo: IncidenteApi[], apiUrl: s
     tags: r.tags.map((t) => t.nombre),
     fotos,
     image_url: fotos[0]?.url,
-    status: r.estado_actual === 'Descartado' ? 'descartado' : (mapearEstado(r.estado_actual) ?? 'pendiente'),
+    status: estadoVisible(r) ?? 'descartado',
     created_at: r.created_at,
   };
 }

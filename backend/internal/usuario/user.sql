@@ -57,6 +57,8 @@ WHERE
     u.id = $1;
 
 -- name: ListAllUsers :many
+-- reportes_count cuenta los reportes que creó y los que confirmó: users_reports
+-- no distingue entre los dos.
 SELECT
     u.id,
     u.username,

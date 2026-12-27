@@ -1,5 +1,5 @@
-import { useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
-import { LuArchive, LuArchiveRestore, LuBell, LuCheck, LuClock, LuDownload, LuImage, LuImagePlus, LuInfo, LuMapPin, LuPencil, LuSend, LuShare, LuTrash2, LuUser, LuUsers } from "react-icons/lu";
+import { useEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { LuArchive, LuArchiveRestore, LuBell, LuBuilding2, LuCheck, LuClock, LuDownload, LuImage, LuImagePlus, LuInfo, LuMapPin, LuPencil, LuSend, LuShare, LuTrash2, LuUser, LuUsers } from "react-icons/lu";
 import DetailHero from "@/features/reportes/components/DetailHero";
 import MediaViewer from "@/features/reportes/components/MediaViewer";
 import IncidentAction from "@/features/reportes/components/IncidentAction";
@@ -13,11 +13,12 @@ import { useAuth } from "@/features/sesion/useAuth";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useReporteDetalle } from "@/features/reportes/useReporteDetalle";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
-import type { ApiComentario, ApiEstadoReporte } from "@/types/api-types";
+import type { ApiComentario, ApiDependencia } from "@/types/api-types";
 import CategoryIcon from "@/features/categorias/components/CategoryIcon";
-import { estadoLabel, esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
+import { esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst, sinAtender } from "@/features/reportes/reportFormat";
 import { isOfficialRole, rolLabel } from "@/features/sesion/users";
-import { esEstadoFinal, estadosSiguientes } from "@/features/reportes/estadoTransiciones";
+import { estaCerrado, estaDescartado, estadoVisible } from "@/features/reportes/estadoVisible";
+import { listarDependencias } from "@/features/dependencias/dependencias.services";
 import { prepararFoto } from "@/features/reportes/prepararFoto";
 
 // Mismo límite que el backend para un comentario (crear_comentario_request.yaml).
@@ -27,7 +28,9 @@ const noteStyle = "py-6 text-center text-sm text-ink-muted";
 // Acciones del Figma que aún no tienen endpoint: se muestran deshabilitadas.
 const SOON = "Próximamente";
 const STATE_FORBIDDEN = "Solo los roles oficiales pueden cambiar el estado";
-const stateFinal = (estado: ApiEstadoReporte) => `${estadoLabel(estado)} es un estado final: ya no se puede cambiar`;
+const STATE_FINAL = "Este incidente ya está cerrado: su estado no se puede cambiar";
+const stateOptionStyle = "rounded-full border px-3 py-1.5 text-sm font-semibold transition disabled:cursor-default";
+const stateOptionTone = (selected: boolean) => selected ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:bg-brand-subtle disabled:opacity-60";
 
 interface IncidentDetailViewProps {
     reporteId: string
@@ -40,7 +43,7 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.hei
 export default function IncidentDetailView({ reporteId }: IncidentDetailViewProps) {
     const { user } = useAuth();
     const { reportes, categories } = useReportes();
-    const { reporte, error, comentar, cambiarEstado, cambiarHistorico, agregarFoto, retirarFoto } = useReporteDetalle(reporteId);
+    const { reporte, error, comentar, cambiarEstado, asignarDependencia, cambiarHistorico, agregarFoto, retirarFoto } = useReporteDetalle(reporteId);
     const { showMessage } = useSysMessage();
 
     const [tab, setTab] = useState(0);
@@ -53,34 +56,52 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
     const photoInputRef = useRef<HTMLInputElement>(null);
     // Un cambio a la vez: el de estado y el de histórico se bloquean entre sí (useReporteDetalle además los encola).
     const busy = changingState || changingHistorico;
-    // Estado final (Resuelto o Descartado) pendiente de confirmar: después ya no se puede cambiar.
-    const [confirming, setConfirming] = useState<ApiEstadoReporte | null>(null);
+    // Cierre (resolver o descartar) pendiente de confirmar: después ya no se puede cambiar.
+    const [confirming, setConfirming] = useState<"Resuelto" | "Descartado" | null>(null);
+    // "Asignado" elegido en el menú de estado: falta decir a qué dependencia.
+    const [choosingDependencia, setChoosingDependencia] = useState(false);
+    // null mientras cargan; con error, el menú lo dice y al abrirlo otra vez se vuelven a pedir.
+    const [dependencias, setDependencias] = useState<ApiDependencia[] | null>(null);
+    const [dependenciasError, setDependenciasError] = useState(false);
+
+    const cargarDependencias = () => listarDependencias().then(
+        (lista) => { setDependencias(lista); setDependenciasError(false) },
+        () => setDependenciasError(true),
+    );
+    useEffect(() => { void cargarDependencias() }, []);
 
     const base = reporte ?? reportes?.find((item) => item.id === reporteId);
     const category = base ? categories.get(base.incidente_id) : undefined;
-    const color = base ? incidentColor(base.estado_actual, category?.color) : "var(--color-ink-muted)";
+    const estado = base ? estadoVisible(base) : null;
+    const color = base ? incidentColor(estado, category?.color) : "var(--color-ink-muted)";
     const photo = reporte?.multimedia[0];
     // Archivo abierto en el visor (null: cerrado). Se comprueba contra la lista por si cambió al recargar el detalle.
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const viewerOpen = viewerIndex !== null && !!reporte?.multimedia[viewerIndex];
     // Misma regla que el backend (PATCH /reportes/{id}/estado): cualquier rol menos ciudadano.
     const canChangeState = isOfficialRole(user?.rol_name);
-    // Mismas transiciones que el backend: solo se ofrecen los cambios que va a aceptar.
-    const nextStates = reporte ? estadosSiguientes(reporte.estado_actual) : [];
-    const isFinal = !!reporte && esEstadoFinal(reporte.estado_actual);
+    // Resuelto y descartado no tienen vuelta atrás en el backend.
+    const isFinal = !!reporte && estaCerrado(reporte);
+    const dependencia = dependencias?.find((item) => item.id === base?.dependencia_id);
     // Las mismas reglas para la fila de acciones y para "Más acciones" (teléfono).
     const stateDisabled = !reporte || !canChangeState || isFinal;
-    const stateTooltip = !canChangeState ? STATE_FORBIDDEN : isFinal ? stateFinal(reporte.estado_actual) : undefined;
-    const discardDisabled = !reporte || !canChangeState || busy || !nextStates.includes("Descartado");
-    const discardTooltip = !canChangeState ? STATE_FORBIDDEN : isFinal ? stateFinal(reporte.estado_actual) : "Marcar como descartado (no se puede deshacer)";
-    const toggleStateMenu = () => { setConfirming(null); setStateMenuOpen((open) => !open) };
+    const stateTooltip = !canChangeState ? STATE_FORBIDDEN : isFinal ? STATE_FINAL : undefined;
+    const discardDisabled = !reporte || !canChangeState || busy || isFinal;
+    const discardTooltip = !canChangeState ? STATE_FORBIDDEN : isFinal ? STATE_FINAL : "Quitar de la web y de la app (no se puede deshacer)";
+    const toggleStateMenu = () => {
+        setConfirming(null);
+        setChoosingDependencia(false);
+        setStateMenuOpen((open) => !open);
+        if (dependenciasError) void cargarDependencias();
+    };
 
-    const handleChangeState = async (estado: ApiEstadoReporte) => {
+    const changeState = async (cambio: () => Promise<void>) => {
         if (busy) return;
         setChangingState(true);
         try {
-            await cambiarEstado(estado);
+            await cambio();
             setStateMenuOpen(false);
+            setChoosingDependencia(false);
         } catch (err) {
             showMessage(err instanceof Error ? err.message : "No se pudo cambiar el estado.", { color: "red", type: "float", title: "Estado" });
         } finally {
@@ -136,10 +157,10 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
         }
     };
 
-    // Resuelto y Descartado no tienen vuelta atrás: se piden confirmar antes de enviarlos.
-    const requestState = (estado: ApiEstadoReporte) => {
-        if (esEstadoFinal(estado)) setConfirming(estado);
-        else void handleChangeState(estado);
+    // Con dependencia el reporte es Asignado; sin ella (null) vuelve a Recibido.
+    const handleDependencia = (dependenciaId: string | null) => {
+        if (!reporte || dependenciaId === reporte.dependencia_id) return;
+        void changeState(() => asignarDependencia(dependenciaId, reporte));
     };
 
     const handleSendComment = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -219,11 +240,11 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
             <div className="flex flex-col gap-2.5 pt-2">
                 <div className="flex items-center gap-3">
                     <span
-                        className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white ${base?.estado_actual === "Pendiente" ? PENDING_ICON_STYLE : ""}`}
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white ${base && sinAtender(base) ? PENDING_ICON_STYLE : ""}`}
                         style={{
                             backgroundColor: color,
-                            borderColor: base && incidentBorderColor(base.estado_actual),
-                            color: base && incidentIconColor(base.estado_actual, category?.color),
+                            borderColor: incidentBorderColor(estado),
+                            color: base && incidentIconColor(estado, category?.color),
                         }}
                     >
                         <CategoryIcon icono={category?.icono} className="size-5.5" />
@@ -244,7 +265,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         <div className="flex shrink-0 flex-col items-end gap-1 sm:hidden">
                             <span className="flex items-center gap-1">
                                 {reporte?.es_historico && <Badge tone="info">Histórico</Badge>}
-                                <StatusBadge estado={base.estado_actual} />
+                                <StatusBadge reporte={base} />
                             </span>
                             <span className="font-mono text-xs font-medium text-ink-muted">{folio(base.id)}</span>
                         </div>
@@ -272,13 +293,13 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                                 onClick: () => { void handleHistorico() },
                                 disabled: busy,
                             }] : []),
-                            { id: "descartar", title: "Descartar incidente", icon: <LuTrash2 />, variant: "danger", onClick: () => requestState("Descartado"), disabled: discardDisabled, tooltip: discardTooltip },
+                            { id: "descartar", title: "Descartar incidente", icon: <LuTrash2 />, variant: "danger", onClick: () => setConfirming("Descartado"), disabled: discardDisabled, tooltip: discardTooltip },
                         ]}
                     />
                 </div>
                 {base &&
                     <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
-                        <StatusBadge estado={base.estado_actual} />
+                        <StatusBadge reporte={base} />
                         {reporte?.es_historico && <Badge tone="info">Histórico</Badge>}
                         <span className="font-mono text-xs font-medium text-ink-muted">{folio(base.id)}</span>
                         {/* Misma regla que el backend (PUT/DELETE /reportes/{id}/historico): cualquier rol menos ciudadano. */}
@@ -323,41 +344,89 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         icon={<LuTrash2 />}
                         label="Descartar"
                         tone="danger"
-                        onClick={() => requestState("Descartado")}
+                        onClick={() => setConfirming("Descartado")}
                         disabled={discardDisabled}
                         tooltip={discardTooltip}
                     />
                 </div>
+                {base && estaDescartado(base) &&
+                    <p className="rounded-2xl bg-subtle p-3 text-caption text-ink-secondary">Este incidente se descartó: ya no aparece en la web ni en la app.</p>
+                }
                 {confirming
                     ? <div role="group" aria-label="Confirmar cambio de estado" className="flex flex-col gap-2.5 rounded-2xl bg-subtle p-3">
                         <p className="text-caption text-ink-secondary">
-                            ¿Marcar este incidente como <span className="font-semibold text-ink">{estadoLabel(confirming)}</span>? Es un estado final: después ya no se podrá cambiar.
+                            {confirming === "Descartado"
+                                ? "¿Descartar este incidente? Dejará de aparecer en la web y en la app, y no se puede deshacer."
+                                : <>¿Marcar este incidente como <span className="font-semibold text-ink">Resuelto</span>? Después ya no se podrá cambiar.</>}
                         </p>
                         <div className="flex justify-end gap-2">
                             <Button size="sm" variant="secondary" title="Cancelar" onClick={() => setConfirming(null)} disabled={busy} />
                             <Button
                                 size="sm"
                                 variant={confirming === "Descartado" ? "danger" : "primary"}
-                                title={`Marcar como ${estadoLabel(confirming)}`}
-                                onClick={() => { void handleChangeState(confirming) }}
+                                title={confirming === "Descartado" ? "Descartar" : "Marcar como Resuelto"}
+                                onClick={() => { void changeState(() => cambiarEstado(confirming)) }}
                                 disabled={busy}
                             />
                         </div>
                     </div>
                     : stateMenuOpen && reporte && !isFinal &&
-                    <div role="group" aria-label="Cambiar estado" className="flex flex-wrap gap-2 rounded-2xl bg-subtle p-2.5">
-                        {/* Descartado tiene su propio botón. */}
-                        {nextStates.filter((estado) => estado !== "Descartado").map((estado) =>
+                    <div className="flex flex-col gap-2.5 rounded-2xl bg-subtle p-2.5">
+                        <div role="group" aria-label="Cambiar estado" className="flex flex-wrap gap-2">
                             <button
-                                key={estado}
+                                type="button"
+                                aria-pressed={estado === "Recibido"}
+                                disabled={busy || estado === "Recibido"}
+                                onClick={() => handleDependencia(null)}
+                                className={`${stateOptionStyle} ${stateOptionTone(estado === "Recibido")}`}
+                            >
+                                Recibido
+                            </button>
+                            {/* Ya asignado también se puede pulsar, para pasarlo a otra dependencia. */}
+                            <button
+                                type="button"
+                                aria-pressed={estado === "Asignado"}
+                                aria-expanded={choosingDependencia}
+                                disabled={busy}
+                                onClick={() => setChoosingDependencia((open) => !open)}
+                                className={`${stateOptionStyle} ${stateOptionTone(estado === "Asignado")}`}
+                            >
+                                Asignado
+                            </button>
+                            <button
                                 type="button"
                                 disabled={busy}
-                                onClick={() => requestState(estado)}
-                                className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink transition hover:bg-brand-subtle disabled:cursor-wait disabled:opacity-60"
+                                onClick={() => setConfirming("Resuelto")}
+                                className={`${stateOptionStyle} ${stateOptionTone(false)}`}
                             >
-                                {estadoLabel(estado)}
+                                Resuelto
                             </button>
-                        )}
+                        </div>
+                        {choosingDependencia &&
+                            <div role="group" aria-label="Asignar a una dependencia" className="flex flex-col gap-2 border-t border-line pt-2.5">
+                                <span className="text-xs font-semibold text-ink-muted">¿A qué dependencia?</span>
+                                {!dependencias &&
+                                    <span className="text-caption text-ink-muted">{dependenciasError ? "No se pudieron cargar las dependencias." : "Cargando dependencias…"}</span>
+                                }
+                                <div className="flex flex-wrap gap-2">
+                                    {dependencias?.filter((item) => item.esta_activa).map((item) => {
+                                        const selected = item.id === reporte.dependencia_id;
+                                        return (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                aria-pressed={selected}
+                                                disabled={busy || selected}
+                                                onClick={() => handleDependencia(item.id)}
+                                                className={`${stateOptionStyle} ${stateOptionTone(selected)}`}
+                                            >
+                                                {item.nombre}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        }
                     </div>
                 }
             </div>
@@ -395,6 +464,9 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
 
                     <section className="flex flex-col divide-y divide-line rounded-2xl border border-line">
                         <DetailRow icon={<LuUser />} label="Primer reporte" value={formatDateTime(reporte.created_at)} />
+                        {!!reporte.dependencia_id &&
+                            <DetailRow icon={<LuBuilding2 />} label="Dependencia" value={dependencia?.nombre ?? (dependenciasError ? "No se pudo cargar" : "Cargando…")} />
+                        }
                         {reporte.updated_at !== reporte.created_at &&
                             <DetailRow icon={<LuClock />} label="Última actualización" value={formatDateTime(reporte.updated_at)} />
                         }
@@ -415,7 +487,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
                         {[
                             { title: "Reporte enviado", detail: formatDateTime(reporte.created_at) },
                             {
-                                title: `Estado actual: ${estadoLabel(reporte.estado_actual)}`,
+                                title: `${estado ? `Estado actual: ${estado}` : "Incidente descartado"}`,
                                 detail: reporte.updated_at !== reporte.created_at ? `Actualizado ${formatDateTime(reporte.updated_at)}` : "Sin cambios desde que se envió",
                             },
                         ].map((step, index, steps) =>

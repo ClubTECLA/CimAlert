@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
-import { estadoDeStatus } from '@/theme/perfilTokens';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { FileTextIcon } from '@/components/icons/FileTextIcon';
@@ -108,12 +107,13 @@ export function ReporteCreado({
                 <CategoriaBadge categoria={categoriaPrincipal} color={colorPrincipal} size={32} />
                 <View style={styles.titulos}>
                   <Text style={styles.codigo}>{codigoReporte(reporte.id)}</Text>
+                  {/* Al confirmar uno existente no se sabe: puede estar ya verificado y verse como recibido. */}
                   <Text style={styles.recibido}>
-                    Recibido hoy {hora(recibido)}{reporte.status === 'pendiente' ? ' · pendiente de revisión' : ''}
+                    Recibido hoy {hora(recibido)}{!viaDuplicado && reporte.status === 'recibido' ? ' · pendiente de revisión' : ''}
                   </Text>
                 </View>
               </View>
-              <StatusBadge estado={estadoDeStatus[reporte.status]} />
+              {reporte.status !== 'descartado' && <StatusBadge estado={reporte.status} />}
               {reporte.tags.length > 0 && (
                 <View style={styles.etiquetas}>
                   {reporte.tags.map((tag) => (

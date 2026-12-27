@@ -12,6 +12,8 @@ const delay = async (ms: number) => {
   if (!onlineManager.isOnline()) throw new ErrorRed();
 };
 
+const USUARIO_MOCK = 'mock-user-123';
+
 const seed: Reporte[] = [
   {
     id: 'b75f858a-36fb-4c12-8789-58bfa98d248b',
@@ -22,7 +24,7 @@ const seed: Reporte[] = [
     lng: -117.0094,
     direccion: 'Blvd. Agua Caliente, 22000 Tijuana, B.C.',
     image_url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80',
-    status: 'en_proceso',
+    status: 'asignado',
     upvotes: 45,
     user_id: '123e4567-e89b-12d3-a456-426614174000',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // hace 2 horas
@@ -36,7 +38,7 @@ const seed: Reporte[] = [
     lng: -117.0210,
     direccion: 'Paseo de los Héroes, Zona Río, 22010',
     image_url: 'https://images.unsplash.com/photo-1596489370605-7f938d821360?auto=format&fit=crop&q=80',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 12,
     user_id: '123e4567-e89b-12d3-a456-426614174001',
     created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // hace 30 mins
@@ -50,7 +52,7 @@ const seed: Reporte[] = [
     lng: -116.9934,
     direccion: 'Vía Rápida Poniente, 3ra Etapa del Río',
     image_url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&q=80',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 108,
     user_id: '123e4567-e89b-12d3-a456-426614174002',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // hace 1 día
@@ -78,7 +80,7 @@ const seed: Reporte[] = [
     lat: 32.5345,
     lng: -117.005,
     direccion: 'Col. Libertad, 22300 Tijuana, B.C.',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 9,
     user_id: '123e4567-e89b-12d3-a456-426614174004',
     created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(), // hace 45 min (Ahora)
@@ -91,7 +93,7 @@ const seed: Reporte[] = [
     lat: 32.4905,
     lng: -116.982,
     direccion: 'Camino Verde, 22205 Tijuana, B.C.',
-    status: 'en_proceso',
+    status: 'asignado',
     upvotes: 31,
     user_id: '123e4567-e89b-12d3-a456-426614174005',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(), // hace 5 horas (24 h)
@@ -104,7 +106,7 @@ const seed: Reporte[] = [
     lat: 32.5231,
     lng: -117.009,
     direccion: 'Zona Río, 22010 Tijuana, B.C.',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 17,
     user_id: '123e4567-e89b-12d3-a456-426614174006',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(), // hace 3 días (7 días)
@@ -130,7 +132,7 @@ const seed: Reporte[] = [
     lat: 32.5322,
     lng: -117.0378,
     direccion: 'Av. Revolución, Zona Centro, 22000',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 24,
     user_id: '123e4567-e89b-12d3-a456-426614174008',
     created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(), // hace 1 hora (Ahora)
@@ -143,7 +145,7 @@ const seed: Reporte[] = [
     lat: 32.5442,
     lng: -116.9618,
     direccion: 'Otay Centenario, 22430 Tijuana, B.C.',
-    status: 'en_proceso',
+    status: 'asignado',
     upvotes: 52,
     user_id: '123e4567-e89b-12d3-a456-426614174009',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10).toISOString(), // hace 10 días (fuera de todo)
@@ -156,7 +158,7 @@ const seed: Reporte[] = [
     lat: 32.5071,
     lng: -117.0148,
     direccion: 'Blvd. Díaz Ordaz, 22044 Tijuana, B.C.',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 14,
     user_id: '123e4567-e89b-12d3-a456-426614174010',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 20).toISOString(), // hace 20 horas (24 h)
@@ -169,7 +171,7 @@ const seed: Reporte[] = [
     lat: 32.546,
     lng: -116.942,
     direccion: 'Mesa de Otay, 22457 Tijuana, B.C.',
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 3,
     user_id: '123e4567-e89b-12d3-a456-426614174011',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(), // hace 12 horas (24 h)
@@ -270,6 +272,21 @@ const incidentes: IncidenteApi[] = [
 const nombresDeTags = (ids: number[]): string[] =>
   incidentes.flatMap((i) => i.tags).filter((t) => ids.includes(t.id)).map((t) => t.nombre);
 
+/** Reportes que ya confirmó el usuario de la sesión. */
+const confirmados = new Set<string>();
+
+/** Como el backend, suma una sola vez por persona, sin importar la ruta, y nunca al reporte propio. */
+function confirmar(id: string): Reporte {
+  const reporte = reportes.find((r) => r.id === id);
+  if (!reporte) throw new Error(`Reporte ${id} no encontrado`);
+  if (reporte.user_id === USUARIO_MOCK || confirmados.has(id)) return reporte;
+
+  confirmados.add(id);
+  const actualizado = { ...reporte, upvotes: reporte.upvotes + 1 };
+  reportes = reportes.map((r) => (r.id === id ? actualizado : r));
+  return actualizado;
+}
+
 export const reportesMock: ReportesApi = {
   async incidentes() {
     await delay(150);
@@ -302,9 +319,9 @@ export const reportesMock: ReportesApi = {
       tags: [],
       lat: req.lat,
       lng: req.lng,
-      status: 'pendiente',
+      status: 'recibido',
       upvotes: 0,
-      user_id: 'mock-user-123',
+      user_id: USUARIO_MOCK,
       created_at: new Date().toISOString(),
       ...(req.direccion !== undefined && { direccion: req.direccion }),
     };
@@ -343,21 +360,16 @@ export const reportesMock: ReportesApi = {
     reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
   },
 
-    /** Simula el registro de participación en un reporte existente. */
+  /** Confirma el reporte y lo devuelve; falla si no existe. */
   async confirmarDuplicado(id) {
     await delay(300);
-    const reporte = reportes.find((r) => r.id === id);
-    if (!reporte) throw new Error(`Reporte ${id} no encontrado`);
-    return reporte;
+    return confirmar(id);
   },
 
-  /** Suma un apoyo y devuelve el reporte; falla si no existe. */
+  /** Confirma el reporte y lo devuelve; falla si no existe. */
   async confirmarAvistamiento(id) {
     await delay(600);
-    reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
-    const actualizado = reportes.find((r) => r.id === id);
-    if (!actualizado) throw new Error(`Reporte ${id} no encontrado`);
-    return actualizado;
+    return confirmar(id);
   },
 
   async detalle(id) {
@@ -379,7 +391,7 @@ export const reportesMock: ReportesApi = {
     const nuevo: ComentarioConAutor = {
       id: siguienteComentarioId++,
       reporte_id: id,
-      user_id: 'mock-user-123',
+      user_id: USUARIO_MOCK,
       autor: 'Tú',
       comentario: texto,
       created_at: new Date().toISOString(),

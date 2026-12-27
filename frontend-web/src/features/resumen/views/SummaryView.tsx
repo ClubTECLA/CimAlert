@@ -3,6 +3,7 @@ import { LuChevronRight } from "react-icons/lu";
 import ColSection from "@/components/layout/ColSection";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import IncidentRow from "@/features/reportes/components/IncidentRow";
+import { estadoVisible } from "@/features/reportes/estadoVisible";
 import { tabFilters } from "@/features/reportes/reportFilters";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useAuth } from "@/features/sesion/useAuth";
@@ -41,7 +42,7 @@ export default function SummaryView() {
 
     const activos = (reportes ?? []).filter(tabFilters.activos);
     const oficiales = activos.filter((reporte) => reporte.es_oficial);
-    const porRevisar = activos.filter((reporte) => reporte.estado_actual === "Pendiente").length;
+    const porRevisar = activos.filter((reporte) => estadoVisible(reporte) === "Recibido").length;
     const shown = masRecientes(tab === 0 ? activos : oficiales, ROWS);
 
     // El enlace promete los activos: se quitan los filtros que hubiera en el panel de Incidentes.

@@ -24,4 +24,4 @@ properties:
     description: Nombre del rol.
   reportes_count:
     type: integer
-    description: Reportes que ha creado.
+    description: Reportes que creó o confirmó.

@@ -1,7 +1,8 @@
 import { LuChevronRight, LuUsers } from "react-icons/lu";
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
 import CategoryIcon from "@/features/categorias/components/CategoryIcon";
-import { confirmaciones, folio, formatDateTime, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE, shortDate } from "@/features/reportes/reportFormat";
+import { confirmaciones, folio, formatDateTime, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE, shortDate, sinAtender } from "@/features/reportes/reportFormat";
+import { estadoVisible } from "@/features/reportes/estadoVisible";
 import { StatusBadge } from "./Badge";
 
 interface IncidentRowProps {
@@ -18,13 +19,15 @@ export default function IncidentRow({ reporte, incidente, onClick }: IncidentRow
     // El título ya incluye la dirección cuando la hay; sin ella se muestran las coordenadas.
     const place = reporte.direccion ? "" : `${reporte.latitude.toFixed(4)}, ${reporte.longitude.toFixed(4)} · `;
 
+    const estado = estadoVisible(reporte);
+
     const content = <>
         <span
-            className={`relative flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white ${reporte.estado_actual === "Pendiente" ? PENDING_ICON_STYLE : ""}`}
+            className={`relative flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white ${sinAtender(reporte) ? PENDING_ICON_STYLE : ""}`}
             style={{
-                backgroundColor: incidentColor(reporte.estado_actual, incidente?.color),
-                borderColor: incidentBorderColor(reporte.estado_actual),
-                color: incidentIconColor(reporte.estado_actual, incidente?.color),
+                backgroundColor: incidentColor(estado, incidente?.color),
+                borderColor: incidentBorderColor(estado),
+                color: incidentIconColor(estado, incidente?.color),
             }}
         >
             <CategoryIcon icono={incidente?.icono} className="size-5.5" />
@@ -49,7 +52,7 @@ export default function IncidentRow({ reporte, incidente, onClick }: IncidentRow
             </span>
             <span className="truncate text-caption text-ink-muted">{place}{folio(reporte.id)}</span>
             <span className="flex items-center gap-2">
-                <StatusBadge estado={reporte.estado_actual} />
+                <StatusBadge reporte={reporte} />
                 <span className="flex items-center gap-1 text-xs font-medium text-ink-secondary">
                     <LuUsers className="size-3.5" aria-hidden="true" />
                     {reporte.es_oficial ? "Aviso oficial" : confirmaciones(reporte.avistamientos)}
