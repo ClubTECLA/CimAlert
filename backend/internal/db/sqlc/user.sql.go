@@ -753,6 +753,8 @@ type ListAllUsersRow struct {
 	ReportesCount int       `json:"reportes_count"`
 }
 
+// reportes_count cuenta los reportes que creó y los que confirmó: users_reports
+// no distingue entre los dos.
 func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 	rows, err := q.db.Query(ctx, listAllUsers)
 	if err != nil {

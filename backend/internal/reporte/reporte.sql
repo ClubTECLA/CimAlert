@@ -47,11 +47,21 @@ AND (sqlc.narg(min_lng)::float8 IS NULL OR p.longitude >= sqlc.narg(min_lng))
 AND (sqlc.narg(max_lng)::float8 IS NULL OR p.longitude <= sqlc.narg(max_lng))
 ORDER BY r.created_at;
 
--- name: AddAvistamientoById :one
+-- name: ConfirmarReportePorUsuario :execrows
+-- Une al usuario al reporte y suma un avistamiento solo si no estaba unido: el
+-- UNIQUE (user_id, reporte_id) hace que cada persona cuente una vez, aunque
+-- repita la petición o mande dos a la vez. Quien creó el reporte ya está unido,
+-- así que no se suma a sí mismo. Devuelve 0 filas si ya estaba unido.
+WITH nueva AS (
+    INSERT INTO users_reports (user_id, reporte_id)
+    VALUES ($1, $2)
+    ON CONFLICT (user_id, reporte_id) DO NOTHING
+    RETURNING reporte_id
+)
 UPDATE reporte
-SET avistamientos = avistamientos + 1 
-WHERE id = $1
-RETURNING id, avistamientos;
+SET avistamientos = avistamientos + 1
+FROM nueva
+WHERE reporte.id = nueva.reporte_id;
 
 -- name: CreateUserReporte :one
 INSERT INTO users_reports (user_id, reporte_id) VALUES ($1, $2) RETURNING *;

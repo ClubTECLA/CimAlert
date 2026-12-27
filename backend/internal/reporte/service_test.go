@@ -49,7 +49,7 @@ type fakeReporteStore struct {
 	multimedia   map[uuid.UUID][]sqlc.Multimedia
 	tags         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow
 	locations    map[uuid.UUID][]sqlc.Location
-	userReportes map[uuid.UUID]sqlc.UsersReport
+	confirmados  map[sqlc.ConfirmarReportePorUsuarioParams]bool
 	resumen      []sqlc.ListReportesResumenRow
 	cercanos     []sqlc.ListReportesPorUbicacionRow
 	delUsuario   []sqlc.ListReportesByUserIdRow
@@ -78,14 +78,10 @@ type fakeReporteStore struct {
 	lastActualizarTagsArg ActualizarTagsTxParams
 	actualizarTagsCalled  bool
 
-	lastCreateUserReporteArg sqlc.CreateUserReporteParams
-	createUserReporteCalled  bool
-
 	eliminarCalled bool
 
-	createErr            error
-	listErr              error
-	createUserReporteErr error
+	createErr error
+	listErr   error
 }
 
 func newFakeReporteStore() *fakeReporteStore {
@@ -96,7 +92,7 @@ func newFakeReporteStore() *fakeReporteStore {
 		multimedia:   map[uuid.UUID][]sqlc.Multimedia{},
 		tags:         map[uuid.UUID][]sqlc.ListTagsByReporteIdRow{},
 		locations:    map[uuid.UUID][]sqlc.Location{},
-		userReportes: map[uuid.UUID]sqlc.UsersReport{},
+		confirmados:  map[sqlc.ConfirmarReportePorUsuarioParams]bool{},
 		dependencias: map[uuid.UUID]sqlc.Dependencia{},
 	}
 }
@@ -191,16 +187,6 @@ func (f *fakeReporteStore) ListReportesByUserId(_ context.Context, arg sqlc.List
 	return f.delUsuario, nil
 }
 
-func (f *fakeReporteStore) AddAvistamientoById(_ context.Context, id uuid.UUID) (sqlc.AddAvistamientoByIdRow, error) {
-	r, ok := f.byID[id]
-	if !ok {
-		return sqlc.AddAvistamientoByIdRow{}, pgx.ErrNoRows
-	}
-	r.Avistamientos++
-	f.byID[id] = r
-	return sqlc.AddAvistamientoByIdRow{ID: id, Avistamientos: r.Avistamientos}, nil
-}
-
 func (f *fakeReporteStore) CambiarEstadoReporte(_ context.Context, arg CambiarEstadoTxParams) (sqlc.Reporte, error) {
 	f.cambiarEstadoCalled = true
 	f.lastCambiarEstadoArg = arg
@@ -247,42 +233,20 @@ func (f *fakeReporteStore) ListReportesExportar(_ context.Context, arg sqlc.List
 	return f.exportar[:min(len(f.exportar), arg.Limite)], nil
 }
 
-func (f *fakeReporteStore) CreateUserReporte(
-	_ context.Context,
-	arg sqlc.CreateUserReporteParams,
-) (sqlc.UsersReport, error) {
-	f.createUserReporteCalled = true
-	f.lastCreateUserReporteArg = arg
-
-	if f.createUserReporteErr != nil {
-		return sqlc.UsersReport{}, f.createUserReporteErr
+// ConfirmarReportePorUsuario simula la consulta: la FK hacia reporte y el
+// UNIQUE (user_id, reporte_id), que deja sumar una vez por persona.
+func (f *fakeReporteStore) ConfirmarReportePorUsuario(_ context.Context, arg sqlc.ConfirmarReportePorUsuarioParams) (int64, error) {
+	r, ok := f.byID[arg.ReporteID]
+	if !ok {
+		return 0, &pgconn.PgError{Code: "23503", ConstraintName: "users_reports_reporte_id_fkey"}
 	}
-
-	// Simula la restricción UNIQUE (user_id, reporte_id).
-	for _, ur := range f.userReportes {
-		if ur.UserID == arg.UserID && ur.ReporteID == arg.ReporteID {
-			return sqlc.UsersReport{}, &pgconn.PgError{
-				Code:           "23505",
-				ConstraintName: "users_reports_user_id_reporte_id_key",
-			}
-		}
+	if f.confirmados[arg] {
+		return 0, nil
 	}
-
-	// Simula la FK hacia reportes.
-	if _, ok := f.byID[arg.ReporteID]; !ok {
-		return sqlc.UsersReport{}, &pgconn.PgError{
-			Code:           "23503",
-			ConstraintName: "users_reports_reporte_id_fkey",
-		}
-	}
-
-	ur := sqlc.UsersReport{
-		UserID:    arg.UserID,
-		ReporteID: arg.ReporteID,
-	}
-
-	f.userReportes[arg.ReporteID] = ur
-	return ur, nil
+	f.confirmados[arg] = true
+	r.Avistamientos++
+	f.byID[arg.ReporteID] = r
+	return 1, nil
 }
 
 func TestReporteService_Crear(t *testing.T) {
@@ -629,41 +593,60 @@ func TestReporteService_Listar_ErrorStore(t *testing.T) {
 	}
 }
 
-func TestReporteService_AddAvistamientoById(t *testing.T) {
+func TestReporteService_ConfirmarCuentaUnaVezPorPersona(t *testing.T) {
 	store := newFakeReporteStore()
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
-
-	fakeNuevoReporte := Nuevo{
+	creado, err := svc.Crear(context.Background(), Nuevo{
 		UserID:      uuid.New(),
 		Rol:         RolCiudadano,
 		IncidenteID: 42,
 		Latitude:    32.5027,
 		Longitude:   -117.00371,
-		EsOficial:   false,
-	}
-	creado, err := svc.Crear(context.Background(), fakeNuevoReporte)
+	})
 	if err != nil {
 		t.Fatalf("Crear() error = %v", err)
 	}
 	id := creado.Reporte.ID
+	ana, luis := uuid.New(), uuid.New()
 
-	for want := 1; want <= 2; want++ {
-		a, err := svc.AgregarAvistamiento(context.Background(), id)
+	for _, paso := range []struct {
+		nombre string
+		userID uuid.UUID
+		want   int
+	}{
+		{"primera vez", ana, 1},
+		{"la misma persona repite", ana, 1},
+		{"otra persona", luis, 2},
+		{"la otra persona repite", luis, 2},
+	} {
+		d, err := svc.AgregarAvistamiento(context.Background(), paso.userID, id)
 		if err != nil {
-			t.Fatalf("AgregarAvistamiento() error = %v", err)
+			t.Fatalf("%s: AgregarAvistamiento() error = %v", paso.nombre, err)
 		}
-		if a.Reporte.ID != id || a.Reporte.Avistamientos != want {
-			t.Fatalf("AgregarAvistamiento() = %+v, want id=%v avistamientos=%d", a.Reporte, id, want)
+		if d.Reporte.ID != id || d.Reporte.Avistamientos != paso.want {
+			t.Fatalf("%s: AgregarAvistamiento() = %+v, want avistamientos=%d", paso.nombre, d.Reporte, paso.want)
 		}
+	}
+
+	if err := svc.ConfirmarReporteDuplicado(context.Background(), ana, id); !errors.Is(err, ErrReporteYaConfirmado) {
+		t.Fatalf("ConfirmarReporteDuplicado() repetido error = %v, want %v", err, ErrReporteYaConfirmado)
+	}
+	if err := svc.ConfirmarReporteDuplicado(context.Background(), uuid.New(), id); err != nil {
+		t.Fatalf("ConfirmarReporteDuplicado() error = %v", err)
+	}
+	if got := store.byID[id].Avistamientos; got != 3 {
+		t.Fatalf("avistamientos = %d, want 3", got)
 	}
 }
 
-func TestReporteService_AgregarAvistamiento_NoEncontrado(t *testing.T) {
+func TestReporteService_Confirmar_NoEncontrado(t *testing.T) {
 	svc := NewService(newFakeReporteStore(), &fakeArchivos{}, geo.PoligonoBC, nil)
 
-	_, err := svc.AgregarAvistamiento(context.Background(), uuid.New())
-	if !errors.Is(err, ErrNotFound) {
+	if _, err := svc.AgregarAvistamiento(context.Background(), uuid.New(), uuid.New()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("AgregarAvistamiento() error = %v, want %v", err, ErrNotFound)
+	}
+	if err := svc.ConfirmarReporteDuplicado(context.Background(), uuid.New(), uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ConfirmarReporteDuplicado() error = %v, want %v", err, ErrNotFound)
 	}
 }
 

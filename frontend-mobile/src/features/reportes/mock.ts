@@ -12,6 +12,8 @@ const delay = async (ms: number) => {
   if (!onlineManager.isOnline()) throw new ErrorRed();
 };
 
+const USUARIO_MOCK = 'mock-user-123';
+
 const seed: Reporte[] = [
   {
     id: 'b75f858a-36fb-4c12-8789-58bfa98d248b',
@@ -270,6 +272,21 @@ const incidentes: IncidenteApi[] = [
 const nombresDeTags = (ids: number[]): string[] =>
   incidentes.flatMap((i) => i.tags).filter((t) => ids.includes(t.id)).map((t) => t.nombre);
 
+/** Reportes que ya confirmó el usuario de la sesión. */
+const confirmados = new Set<string>();
+
+/** Como el backend, suma una sola vez por persona, sin importar la ruta, y nunca al reporte propio. */
+function confirmar(id: string): Reporte {
+  const reporte = reportes.find((r) => r.id === id);
+  if (!reporte) throw new Error(`Reporte ${id} no encontrado`);
+  if (reporte.user_id === USUARIO_MOCK || confirmados.has(id)) return reporte;
+
+  confirmados.add(id);
+  const actualizado = { ...reporte, upvotes: reporte.upvotes + 1 };
+  reportes = reportes.map((r) => (r.id === id ? actualizado : r));
+  return actualizado;
+}
+
 export const reportesMock: ReportesApi = {
   async incidentes() {
     await delay(150);
@@ -304,7 +321,7 @@ export const reportesMock: ReportesApi = {
       lng: req.lng,
       status: 'pendiente',
       upvotes: 0,
-      user_id: 'mock-user-123',
+      user_id: USUARIO_MOCK,
       created_at: new Date().toISOString(),
       ...(req.direccion !== undefined && { direccion: req.direccion }),
     };
@@ -343,21 +360,16 @@ export const reportesMock: ReportesApi = {
     reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
   },
 
-    /** Simula el registro de participación en un reporte existente. */
+  /** Confirma el reporte y lo devuelve; falla si no existe. */
   async confirmarDuplicado(id) {
     await delay(300);
-    const reporte = reportes.find((r) => r.id === id);
-    if (!reporte) throw new Error(`Reporte ${id} no encontrado`);
-    return reporte;
+    return confirmar(id);
   },
 
-  /** Suma un apoyo y devuelve el reporte; falla si no existe. */
+  /** Confirma el reporte y lo devuelve; falla si no existe. */
   async confirmarAvistamiento(id) {
     await delay(600);
-    reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
-    const actualizado = reportes.find((r) => r.id === id);
-    if (!actualizado) throw new Error(`Reporte ${id} no encontrado`);
-    return actualizado;
+    return confirmar(id);
   },
 
   async detalle(id) {
@@ -379,7 +391,7 @@ export const reportesMock: ReportesApi = {
     const nuevo: ComentarioConAutor = {
       id: siguienteComentarioId++,
       reporte_id: id,
-      user_id: 'mock-user-123',
+      user_id: USUARIO_MOCK,
       autor: 'Tú',
       comentario: texto,
       created_at: new Date().toISOString(),

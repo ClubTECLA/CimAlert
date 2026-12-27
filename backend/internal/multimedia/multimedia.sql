@@ -4,7 +4,8 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: EsCreadorDeReporte :one
--- users_reports solo se llena al crear el reporte, así que hoy equivale al creador.
+-- users_reports une al reporte a quien lo creó y a quien lo confirmó: los dos
+-- pueden subir un archivo. Quien confirma un duplicado adjunta así su foto.
 SELECT EXISTS (
     SELECT 1 FROM users_reports WHERE user_id = $1 AND reporte_id = $2
 );
