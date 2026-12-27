@@ -1,9 +1,8 @@
-import { createElement } from "react";
 import type { IconType } from "react-icons";
 import { LuCheck, LuX } from "react-icons/lu";
 import { confirmaciones, estadoLabel, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE } from "@/features/reportes/reportFormat";
 import type { ApiEstadoReporte, ApiIncidente, ApiReporteResumen } from "@/types/api-types";
-import { categoryIcon } from "@/features/categorias/categories";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 
 // En un incidente cerrado, la burbuja del contador indica cómo terminó, con el color del pin: el estado no depende solo del color.
 const CLOSED_ICONS: Partial<Record<ApiEstadoReporte, IconType>> = { Resuelto: LuCheck, Descartado: LuX };
@@ -49,7 +48,7 @@ export default function IncidentPin({ reporte, incidente, isNew = false, selecte
                 style={{ backgroundColor: color, borderColor: incidentBorderColor(reporte.estado_actual), color: incidentIconColor(reporte.estado_actual, incidente?.color) }}
                 aria-hidden
             >
-                {createElement(categoryIcon(incidente?.nombre ?? ""), { className: selected ? "size-8" : "size-6" })}
+                <CategoryIcon icono={incidente?.icono} className={selected ? "size-8" : "size-6"} />
             </span>
             <span
                 className={`absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-ink font-mono text-xs font-bold leading-none text-white ${ClosedIcon ? "p-0.5" : "px-1.75 py-0.5"}`}

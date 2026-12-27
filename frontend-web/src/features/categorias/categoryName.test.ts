@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { categorySlug } from "./categoryName";
+
+describe("categorySlug", () => {
+    it.each([
+        ["Socavón", "socavon"],
+        ["  Árbol caído ", "arbol_caido"],
+        ["Fuga de agua / drenaje", "fuga_de_agua_drenaje"],
+        ["Daño en CFE 2", "dano_en_cfe_2"],
+        ["¡¿!?", ""],
+    ])("%s → %s", (etiqueta, slug) => {
+        expect(categorySlug(etiqueta)).toBe(slug);
+    });
+
+    it("no pasa de 100 caracteres", () => {
+        expect(categorySlug("a".repeat(120))).toHaveLength(100);
+    });
+});

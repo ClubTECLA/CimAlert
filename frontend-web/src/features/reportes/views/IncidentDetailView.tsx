@@ -1,4 +1,4 @@
-import { createElement, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { LuArchive, LuArchiveRestore, LuBell, LuCheck, LuClock, LuDownload, LuImage, LuImagePlus, LuInfo, LuMapPin, LuPencil, LuSend, LuShare, LuTrash2, LuUser, LuUsers } from "react-icons/lu";
 import DetailHero from "@/features/reportes/components/DetailHero";
 import MediaViewer from "@/features/reportes/components/MediaViewer";
@@ -14,7 +14,7 @@ import { useReportes } from "@/features/reportes/useReportes";
 import { useReporteDetalle } from "@/features/reportes/useReporteDetalle";
 import { useSysMessage } from "@/components/ui/SysMessageContext";
 import type { ApiComentario, ApiEstadoReporte } from "@/types/api-types";
-import { categoryIcon } from "@/features/categorias/categories";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 import { estadoLabel, esVideoPath, folio, formatDateTime, fotoUrl, incidentBorderColor, incidentColor, incidentIconColor, multimediaLabel, PENDING_ICON_STYLE, pinOfficialFirst } from "@/features/reportes/reportFormat";
 import { isOfficialRole, rolLabel } from "@/features/sesion/users";
 import { esEstadoFinal, estadosSiguientes } from "@/features/reportes/estadoTransiciones";
@@ -59,7 +59,6 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
     const base = reporte ?? reportes?.find((item) => item.id === reporteId);
     const category = base ? categories.get(base.incidente_id) : undefined;
     const color = base ? incidentColor(base.estado_actual, category?.color) : "var(--color-ink-muted)";
-    const icon = createElement(categoryIcon(category?.nombre ?? ""), { "aria-hidden": true });
     const photo = reporte?.multimedia[0];
     // Archivo abierto en el visor (null: cerrado). Se comprueba contra la lista por si cambió al recargar el detalle.
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -184,7 +183,7 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
             <DetailHero
                 compactOnShortScreens
                 color={color}
-                icon={icon}
+                icon={<CategoryIcon icono={category?.icono} className="size-28" />}
                 photo={photo && fotoUrl(photo.path)}
                 video={!!photo && esVideoPath(photo.path)}
                 onOpen={() => setViewerIndex(0)}
@@ -220,14 +219,14 @@ export default function IncidentDetailView({ reporteId }: IncidentDetailViewProp
             <div className="flex flex-col gap-2.5 pt-2">
                 <div className="flex items-center gap-3">
                     <span
-                        className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white [&>svg]:size-5.5 ${base?.estado_actual === "Pendiente" ? PENDING_ICON_STYLE : ""}`}
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-white ${base?.estado_actual === "Pendiente" ? PENDING_ICON_STYLE : ""}`}
                         style={{
                             backgroundColor: color,
                             borderColor: base && incidentBorderColor(base.estado_actual),
                             color: base && incidentIconColor(base.estado_actual, category?.color),
                         }}
                     >
-                        {icon}
+                        <CategoryIcon icono={category?.icono} className="size-5.5" />
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <h2 className="truncate text-title font-bold text-ink max-sm:text-lg">{category?.etiqueta ?? "Incidente"}</h2>

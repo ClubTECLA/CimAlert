@@ -1,7 +1,6 @@
-import { createElement } from "react";
 import { LuChevronRight, LuUsers } from "react-icons/lu";
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
-import { categoryIcon } from "@/features/categorias/categories";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 import { confirmaciones, folio, formatDateTime, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE, shortDate } from "@/features/reportes/reportFormat";
 import { StatusBadge } from "./Badge";
 
@@ -28,7 +27,7 @@ export default function IncidentRow({ reporte, incidente, onClick }: IncidentRow
                 color: incidentIconColor(reporte.estado_actual, incidente?.color),
             }}
         >
-            {createElement(categoryIcon(incidente?.nombre ?? ""), { className: "size-5.5", "aria-hidden": true })}
+            <CategoryIcon icono={incidente?.icono} className="size-5.5" />
             <span className="absolute -top-1.75 left-6.75 rounded-full border-2 border-white bg-ink px-1.5 py-0.5 font-mono text-2xs font-bold leading-none text-white">
                 {reporte.avistamientos}
             </span>

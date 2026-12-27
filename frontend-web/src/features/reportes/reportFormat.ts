@@ -35,9 +35,14 @@ export function incidentBorderColor(estado: ApiEstadoReporte) {
     return STATUS_COLORS[estado]?.border;
 }
 
+/** Color del dibujo sobre el color de una categoría: oscuro si es claro; undefined lo deja blanco. */
+export function iconColorOn(categoryColor: string) {
+    return luminance(categoryColor) > WHITE_ICON_MAX_LUMINANCE ? "var(--color-ink)" : undefined;
+}
+
 /** Color del dibujo del icono: el de su estado o, sobre una categoría clara, oscuro; undefined lo deja blanco. */
 export function incidentIconColor(estado: ApiEstadoReporte, categoryColor = "") {
-    return STATUS_COLORS[estado]?.icon ?? (luminance(categoryColor) > WHITE_ICON_MAX_LUMINANCE ? "var(--color-ink)" : undefined);
+    return STATUS_COLORS[estado]?.icon ?? iconColorOn(categoryColor);
 }
 
 /** Folio corto derivado del id, con la misma fórmula que codigoReporte() de mobile. Solo presentación. */

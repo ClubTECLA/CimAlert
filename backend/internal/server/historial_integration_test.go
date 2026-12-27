@@ -186,21 +186,20 @@ func TestHistorialIncidenteActualizar(t *testing.T) {
 		})
 	})
 
-	t.Run("solo nombre", func(t *testing.T) {
+	t.Run("solo icono", func(t *testing.T) {
 		tc := *admin
 		tc.t = t
 		inc := tc.crearIncidente(map[string]any{
 			"nombre": nombreIncidente(), "color": "#757575", "esta_activo": true,
 		})
 		id := strconv.Itoa(inc.Id)
-		nuevoNombre := nombreIncidente()
 		tc.expect(http.StatusOK, http.MethodPut, "/v1/incidentes/"+id, map[string]any{
-			"nombre": nuevoNombre, "etiqueta": inc.Etiqueta, "color": inc.Color,
+			"nombre": inc.Nombre, "etiqueta": inc.Etiqueta, "color": inc.Color, "icono": "luz",
 			"esta_activo": inc.EstaActivo, "tiempo_limite": inc.TiempoLimite, "radio": inc.Radio,
 		})
 		ev := ultimoHistorial(t, "incidente", id)
 		assertIncidenteDiff(t, ev, map[string][2]any{
-			"nombre": {inc.Nombre, nuevoNombre},
+			"icono": {"generico", "luz"},
 		})
 	})
 

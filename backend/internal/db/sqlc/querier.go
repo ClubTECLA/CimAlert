@@ -43,6 +43,7 @@ type Querier interface {
 	CreateDependencia(ctx context.Context, nombre string) (Dependencia, error)
 	CreateGoogleAuthProvider(ctx context.Context, arg CreateGoogleAuthProviderParams) error
 	CreateHistorialEvento(ctx context.Context, arg CreateHistorialEventoParams) error
+	CreateIcono(ctx context.Context, arg CreateIconoParams) error
 	CreateIncidente(ctx context.Context, arg CreateIncidenteParams) (Incidente, error)
 	// Se inserta junto con el usuario dentro de la misma transacción, para que
 	// nunca quede un usuario sin forma de autenticarse ni un auth_provider
@@ -131,6 +132,7 @@ type Querier interface {
 	GetEstadoReporteForUpdate(ctx context.Context, id uuid.UUID) (Estado, error)
 	// Sin filas: el usuario no está vinculado con Google.
 	GetGoogleProviderIDByUserID(ctx context.Context, userID uuid.UUID) (*string, error)
+	GetImagenIcono(ctx context.Context, clave string) ([]byte, error)
 	GetIncidenteById(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error)
 	GetIncidenteIdByReporteId(ctx context.Context, id uuid.UUID) (int, error)
@@ -212,6 +214,8 @@ type Querier interface {
 	// filtro que el resumen.
 	ListExportarHistorico(ctx context.Context, arg ListExportarHistoricoParams) ([]ListExportarHistoricoRow, error)
 	ListHistorialPorEntidad(ctx context.Context, arg ListHistorialPorEntidadParams) ([]Historial, error)
+	// Sin la imagen: el catálogo se pide completo y cada imagen va en su propia ruta.
+	ListIconos(ctx context.Context) ([]ListIconosRow, error)
 	// Los inactivos solo se incluyen si se piden (p. ej. para una pantalla de
 	// administración).
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]Incidente, error)

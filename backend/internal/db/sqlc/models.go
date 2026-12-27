@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Estado string
@@ -163,6 +164,13 @@ type Historial struct {
 	CreadoEn  time.Time  `json:"creado_en"`
 }
 
+type Icono struct {
+	Clave     string             `json:"clave"`
+	Nombre    string             `json:"nombre"`
+	Imagen    []byte             `json:"imagen"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Incidente struct {
 	ID           int      `json:"id"`
 	Nombre       string   `json:"nombre"`
@@ -172,6 +180,7 @@ type Incidente struct {
 	EstaActivo   bool     `json:"esta_activo"`
 	Color        string   `json:"color"`
 	VersionTags  int      `json:"version_tags"`
+	Icono        string   `json:"icono"`
 }
 
 type IncidenteTag struct {

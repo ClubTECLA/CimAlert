@@ -1034,7 +1034,7 @@ func TestCreateIncidenteConTagsRollback(t *testing.T) {
 	nombre := nombreIncidente()
 
 	_, err := incidentes.CreateIncidenteConTags(t.Context(), incidente.CreateTxParams{
-		Incidente: sqlc.CreateIncidenteParams{Nombre: nombre, Color: "#757575", EstaActivo: true},
+		Incidente: sqlc.CreateIncidenteParams{Icono: "generico", Nombre: nombre, Color: "#757575", EstaActivo: true},
 		Tags:      []sqlc.CreateTagParams{{Nombre: "luz", Peso: 1}, {Nombre: "luz", Peso: 1}},
 		ActorID:   crearActor(t, store),
 	})
@@ -1260,7 +1260,7 @@ func TestCreateTags(t *testing.T) {
 
 	t.Run("rollback si uno falla", func(t *testing.T) {
 		d, err := incidentes.CreateIncidenteConTags(t.Context(), incidente.CreateTxParams{
-			Incidente: sqlc.CreateIncidenteParams{Nombre: nombreIncidente(), Color: "#757575", EstaActivo: true},
+			Incidente: sqlc.CreateIncidenteParams{Icono: "generico", Nombre: nombreIncidente(), Color: "#757575", EstaActivo: true},
 			ActorID:   actorID,
 		})
 		if err != nil {
@@ -1306,7 +1306,7 @@ func TestCreateTags(t *testing.T) {
 	// importar mayúsculas: el UNIQUE de la base sí las distingue.
 	t.Run("nombre repetido con otras mayúsculas", func(t *testing.T) {
 		d, err := incidentes.CreateIncidenteConTags(t.Context(), incidente.CreateTxParams{
-			Incidente: sqlc.CreateIncidenteParams{Nombre: nombreIncidente(), Color: "#757575", EstaActivo: true},
+			Incidente: sqlc.CreateIncidenteParams{Icono: "generico", Nombre: nombreIncidente(), Color: "#757575", EstaActivo: true},
 			Tags:      []sqlc.CreateTagParams{{Nombre: "Profundo", Peso: 1}},
 			ActorID:   actorID,
 		})
