@@ -195,6 +195,8 @@ type Querier interface {
 	// Sube la versión del catálogo de tags del incidente. Va en la misma
 	// transacción que el cambio, con el incidente bloqueado.
 	IncrementarVersionTags(ctx context.Context, id int) (int, error)
+	// reportes_count cuenta los reportes que creó y los que confirmó: users_reports
+	// no distingue entre los dos.
 	ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error)
 	ListArchivosPorBorrar(ctx context.Context, limit int32) ([]string, error)
 	// Catálogo para reconocer la categoría de cada fila al importar un dataset.

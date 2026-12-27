@@ -1761,7 +1761,7 @@ export interface components {
             email: string | null;
             /** @description Nombre del rol. */
             rol_name: string;
-            /** @description Reportes que ha creado. */
+            /** @description Reportes que creó o confirmó. */
             reportes_count: number;
         };
         /** @description Usuario encontrado por su correo. */
