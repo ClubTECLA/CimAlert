@@ -745,8 +745,6 @@ confirmarDuplicado:
     responses:
       '201':
         description: Relación creada
-      '200':
-        description: El usuario ya estaba relacionado con el reporte
       '400':
         description: ID de reporte inválido
         content:
@@ -761,6 +759,12 @@ confirmarDuplicado:
               $ref: '#/components/schemas/ErrorResponse'
       '404':
         description: Reporte no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '409':
+        description: El usuario creó el reporte o ya lo había confirmado
         content:
           application/json:
             schema:

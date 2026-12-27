@@ -3499,13 +3499,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description El usuario ya estaba relacionado con el reporte */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Relación creada */
             201: {
                 headers: {
@@ -3533,6 +3526,15 @@ export interface operations {
             };
             /** @description Reporte no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario creó el reporte o ya lo había confirmado */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
