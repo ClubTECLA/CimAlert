@@ -181,10 +181,12 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           {reporte.direccion ?? `${reporte.lat.toFixed(4)}, ${reporte.lng.toFixed(4)}`}
         </Text>
       </View>
+      
       <View style={styles.zona}>
         <EscudoIcon size={23} color={colors.slate} />
         <Text style={styles.zonaTexto}>{dependencia}</Text>
       </View>
+
       {reporte.tags.length > 0 && (
         <View style={styles.etiquetas}>
           {reporte.tags.map((tag) => (

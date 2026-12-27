@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ID_PROTECCION_CIVIL } from '@/features/dependencias/mock'; 
+import { ID_PROTECCION_CIVIL } from '@/features/dependencias/mock';
 import { env } from '@/lib/env';
 import { useEsInvitado, useSessionStore } from '@/lib/session';
 import { perfilApi, type ReporteDetalleMioApi, type ReporteMioApi, type UsuarioMeApi } from './api';

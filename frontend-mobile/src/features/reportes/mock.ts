@@ -55,7 +55,7 @@ const seed: Reporte[] = [
     direccion: 'Vía Rápida Poniente, 3ra Etapa del Río',
     dependencia_id: ID_PROTECCION_CIVIL,
     image_url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&q=80',
-    status: 'recibido',
+    status: 'asignado',
     upvotes: 108,
     user_id: '123e4567-e89b-12d3-a456-426614174002',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // hace 1 día
