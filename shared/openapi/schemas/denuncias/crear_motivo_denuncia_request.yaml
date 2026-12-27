@@ -1,0 +1,14 @@
+description: Datos para crear un motivo de denuncia.
+type: object
+required: [nombre]
+properties:
+  nombre:
+    type: string
+    description: Nombre del motivo (debe ser único, sin distinguir mayúsculas).
+    minLength: 1
+    maxLength: 100
+    example: Spam
+  descripcion:
+    type: string
+    description: Descripción opcional del motivo.
+    example: Contenido repetitivo o publicidad no solicitada.

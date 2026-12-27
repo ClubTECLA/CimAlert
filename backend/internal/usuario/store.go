@@ -377,6 +377,9 @@ func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.
 func (s *Store) DeleteUserTx(ctx context.Context, arg DeleteUserTxParams) ([]string, error) {
 	var paths []string
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := q.LockBorradoCuenta(ctx); err != nil {
+			return err
+		}
 		u, err := q.GetUserRolForUpdate(ctx, arg.UserID)
 		if err != nil {
 			return err // pgx.ErrNoRows: el servicio lo traduce a ErrUserNotFound

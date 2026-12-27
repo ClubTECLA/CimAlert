@@ -1,0 +1,153 @@
+denunciarComentario:
+  post:
+    operationId: denunciarComentario
+    summary: Denunciar un comentario
+    description: >-
+      Registra una denuncia para un comentario de un reporte. Cualquier usuario
+      autenticado puede denunciar. Se aceptan uno o más motivos. Si el
+      usuario ya había denunciado este contenido, se agregan a su denuncia los
+      motivos que falten y, si envía un detalle, reemplaza al anterior; si no
+      hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle
+      opcional tiene máximo 500 caracteres.
+    tags: [Denuncias]
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+      - $ref: '#/components/parameters/ComentarioId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/denuncias/crear_denuncia_contenido_request.yaml'
+    responses:
+      '201':
+        description: Denuncia de comentario registrada, con todos sus motivos
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/denuncias/denuncia_comentario.yaml'
+      '400':
+        description: Datos inválidos o motivo inexistente o inactivo
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: Usuario suspendido
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '404':
+        description: Reporte o comentario no encontrado, o el comentario no pertenece al reporte
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '409':
+        description: La denuncia de este usuario ya tiene todos esos motivos para este comentario
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+denunciarMultimedia:
+  post:
+    operationId: denunciarMultimedia
+    summary: Denunciar un archivo multimedia
+    description: >-
+      Registra una denuncia para una foto o video de un reporte. Cualquier
+      usuario autenticado puede denunciar. Se aceptan uno o más motivos. Si el
+      usuario ya había denunciado este contenido, se agregan a su denuncia los
+      motivos que falten y, si envía un detalle, reemplaza al anterior; si no
+      hay ningún motivo nuevo, responde 409 y no cambia nada. El detalle
+      opcional tiene máximo 500 caracteres.
+    tags: [Denuncias]
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+      - $ref: '#/components/parameters/MultimediaId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/denuncias/crear_denuncia_contenido_request.yaml'
+    responses:
+      '201':
+        description: Denuncia de multimedia registrada, con todos sus motivos
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/denuncias/denuncia_multimedia.yaml'
+      '400':
+        description: Datos inválidos o motivo inexistente o inactivo
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '403':
+        description: Usuario suspendido
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '404':
+        description: Reporte o multimedia no encontrada, o la multimedia no pertenece al reporte
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '409':
+        description: La denuncia de este usuario ya tiene todos esos motivos para este archivo
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/error_response.yaml'
+
+components:
+  parameters:
+    ReporteId:
+      $ref: '../openapi.yaml#/components/parameters/ReporteId'
+    MultimediaId:
+      $ref: '../openapi.yaml#/components/parameters/MultimediaId'
+    ComentarioId:
+      $ref: '../openapi.yaml#/components/parameters/ComentarioId'
+  schemas:
+    CrearDenunciaContenidoRequest:
+      $ref: '../schemas/denuncias/crear_denuncia_contenido_request.yaml'
+    DenunciaComentario:
+      $ref: '../schemas/denuncias/denuncia_comentario.yaml'
+    DenunciaMultimedia:
+      $ref: '../schemas/denuncias/denuncia_multimedia.yaml'
+    MotivoDenunciaItem:
+      $ref: '../schemas/denuncias/motivo_denuncia_item.yaml'
+    ErrorResponse:
+      $ref: '../schemas/error_response.yaml'

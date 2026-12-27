@@ -27,7 +27,7 @@ interface ReporteDuplicadoProps {
 /**
  * Pantalla "¿Es el mismo incidente?" (Figma 19): aparece en vez de la hoja de
  * reporte cuando ya existe uno parecido cerca. "Sí" registra al usuario, suma
- * un avistamiento y adjunta la foto si eligió una; "No" crea uno nuevo.
+ * un avistamiento, suma sus etiquetas y adjunta la foto si eligió una; "No" crea uno nuevo.
  */
 export function ReporteDuplicado({
   reporte,
@@ -87,7 +87,7 @@ export function ReporteDuplicado({
             <InfoIcon size={18} color={colors.slate} />
             <Text style={styles.infoTexto}>
               Si es el mismo, confirmarlo ayuda a verificarlo más rápido y evita reportes repetidos.
-              Si elegiste una foto, también podrás agregarla al reporte existente.
+              Si elegiste etiquetas o una foto, también se sumarán al reporte existente.
             </Text>
           </View>
         </View>

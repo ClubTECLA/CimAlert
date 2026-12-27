@@ -44,6 +44,8 @@ interface BorradorEtiquetas {
   incidenteId: number | null;
   categoria: CategoriaReporte;
   tagIds: number[];
+  //true si se confirmo un duplicado: se suman al reporte existente en vez de reemplazar las del usuario
+  sumar: boolean;
   idSesion: number;
 }
 
@@ -207,12 +209,13 @@ export function useCrearReporte(): UseCrearReporteReturn {
     }
 
     try {
-      const { incidenteId: idCategoria, categoria, tagIds, idSesion } = borrador;
+      const { incidenteId: idCategoria, categoria, tagIds, sumar, idSesion } = borrador;
       const { reporte: actualizado, descartadas } = await actualizarTags.mutateAsync({
         reporteId,
         incidenteId: idCategoria,
         categoria,
         tagIds,
+        sumar,
         sesionVigente: () => idSesionActual() === idSesion,
       });
       borradorEtiquetas.current = null;
@@ -361,12 +364,17 @@ export function useCrearReporte(): UseCrearReporteReturn {
     return newErrors;
   };
 
+  //Etiquetas marcadas listas para enviarse, null si no hay ninguna. Se filtran otra vez al enviar por si el catalogo
+  //cambio justo antes; si no queda ninguna no se llama al backend
+  const prepararEtiquetas = (sumar: boolean): BorradorEtiquetas | null => {
+    const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
+    return tagIds.length > 0 ? { incidenteId, categoria: form.categorias[0], tagIds, sumar, idSesion: idSesionActual() } : null;
+  };
+
   /** Envía los datos del formulario ya validado y guarda el reporte creado para la pantalla de éxito. */
   const crearNuevo = async (): Promise<Reporte | null> => {
     const categorias = form.categorias;
-    //Se filtra otra vez al enviar por si el catalogo cambio justo antes; si no queda ninguna no se llama al backend
-    const tagIds = etiquetasVigentes(form.tags, catalogoCargado);
-    borradorEtiquetas.current = tagIds.length > 0 ? { incidenteId, categoria: categorias[0], tagIds, idSesion: idSesionActual() } : null;
+    borradorEtiquetas.current = prepararEtiquetas(false);
     setErrorEtiquetas(null);
     const { reporte, errorFoto: falloFoto } = await crear.mutateAsync({
       req: {
@@ -449,8 +457,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
       confirmarDuplicado.reset();
       confirmarAvistamiento.reset();
       setErrorComentario(null);
-      //Al confirmar un duplicado no se envian etiquetas, queda fuera de esta tarea
-      borradorEtiquetas.current = null;
+      borradorEtiquetas.current = prepararEtiquetas(true);
       setErrorEtiquetas(null);
 
       // Se registra la relación usuario-reporte.
@@ -491,6 +498,7 @@ export function useCrearReporte(): UseCrearReporteReturn {
             });
         }
       }
+      await publicarEtiquetas(actualizado.id);
       await publicarComentario(actualizado.id);
     } catch (err) {
       console.error('[useCrearReporte] confirmarEsElMismo error:', err);

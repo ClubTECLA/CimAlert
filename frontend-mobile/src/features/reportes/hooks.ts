@@ -91,16 +91,18 @@ export function useComentar() {
 export function useActualizarTags() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sesionVigente, ...datos }: {
+    mutationFn: ({ sesionVigente, sumar, ...datos }: {
       reporteId: string;
       incidenteId: number | null;
       categoria: string;
       tagIds: number[];
+      //true al confirmar un duplicado: suma las etiquetas en vez de reemplazar las que el usuario ya habia confirmado
+      sumar: boolean;
       sesionVigente: () => boolean;
     }) =>
       guardarEtiquetas(datos, {
         sesionVigente,
-        actualizarTags: reportesApi.actualizarTags,
+        actualizarTags: sumar ? reportesApi.sumarTags : reportesApi.actualizarTags,
         //Directo y no con fetchQuery: sin red React Query pausa la consulta y la pantalla quedaria bloqueada esperandola
         pedirCatalogo: async () => {
           //Con las inactivas: si desactivaron la categoria sus etiquetas siguen valiendo para el reporte ya creado
@@ -158,11 +160,12 @@ export function useReporteDetalle(reporteId: string, habilitado = true) {
 const CATALOGO_STALE_MS = 10 * 60_000;
 
 //Consulta del catalogo (GET /incidentes), una sola peticion compartida por todos los hooks
-function useCatalogo() {
+function useCatalogo({ alAbrir = false } = {}) {
   return useQuery({
     queryKey: ['incidentes'],
     queryFn: () => reportesApi.incidentes(),
     staleTime: CATALOGO_STALE_MS,
+    refetchOnMount: alAbrir ? 'always' : true,
   });
 }
 
@@ -181,7 +184,8 @@ export function useEtiquetasDe(categoria: string | undefined): {
   estado: EstadoCatalogo;
   recargar: () => void;
 } {
-  const catalogo = useCatalogo();
+  //Al abrir el formulario se pide siempre: un admin pudo cambiar las etiquetas hace un momento. Mientras llega se ven las guardadas
+  const catalogo = useCatalogo({ alAbrir: true });
   const { data, refetch } = catalogo;
   const incidente = useMemo(() => data?.find((i) => i.nombre === categoria), [data, categoria]);
   const etiquetas = useMemo(() => incidente?.tags ?? [], [incidente]);

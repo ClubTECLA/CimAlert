@@ -329,6 +329,15 @@ export const reportesMock: ReportesApi = {
     return actualizado;
   },
 
+  //Agrega las etiquetas de esos IDs a las que ya tiene el reporte, sin repetir; falla si el reporte no existe
+  async sumarTags(id, tagIds) {
+    await delay(300);
+    reportes = reportes.map((r) => (r.id === id ? { ...r, tags: [...new Set([...r.tags, ...nombresDeTags(tagIds)])] } : r));
+    const actualizado = reportes.find((r) => r.id === id);
+    if (!actualizado) throw new Error(`Reporte ${id} no encontrado`);
+    return actualizado;
+  },
+
   async apoyar(id) {
     await delay(300);
     reportes = reportes.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r));
