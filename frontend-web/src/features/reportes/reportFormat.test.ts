@@ -1,30 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { confirmaciones, estadoLabel, folio, formatDateTime, fotoUrl, multimediaLabel, incidentBorderColor, incidentColor, incidentIconColor, pinOfficialFirst, shortDate, timeAgo } from "./reportFormat";
-import type { ApiEstadoReporte } from "@/types/api-types";
+import { confirmaciones, folio, formatDateTime, fotoUrl, multimediaLabel, incidentBorderColor, incidentColor, incidentIconColor, pinOfficialFirst, shortDate, sinAtender, timeAgo } from "./reportFormat";
+import type { EstadoVisible } from "./estadoVisible";
 
 const now = Date.parse("2026-10-26T12:00:00Z");
 
 describe("reportFormat", () => {
-    // Los mismos nombres que la app móvil (misReportes.test.ts).
-    it("muestra Pendiente como Recibido; los demás conservan su nombre", () => {
-        const estados: ApiEstadoReporte[] = ["Pendiente", "Probable", "Verificado", "Resuelto", "Descartado"];
-        expect(estados.map(estadoLabel)).toEqual(["Recibido", "Probable", "Verificado", "Resuelto", "Descartado"]);
+    it("solo el icono de un resuelto tiene colores propios; los abiertos, el de su categoría", () => {
+        const colores = (estado: EstadoVisible) => [incidentColor(estado, "#f00"), incidentBorderColor(estado), incidentIconColor(estado)];
+        expect(colores("Recibido")).toEqual(["#f00", undefined, undefined]);
+        expect(colores("Asignado")).toEqual(["#f00", undefined, undefined]);
+        expect(colores("Resuelto")).toEqual(["var(--color-resolved-muted)", "var(--color-resolved)", "var(--color-resolved-icon)"]);
     });
 
-    it("cada estado tiene su distinción en el icono del incidente", () => {
-        const colores = (estado: ApiEstadoReporte) => [incidentColor(estado, "#f00"), incidentBorderColor(estado), incidentIconColor(estado)];
-        expect(colores("Pendiente")).toEqual(["#f00", undefined, undefined]);
-        expect(colores("Probable")).toEqual(["var(--color-probable-muted)", "var(--color-probable)", "var(--color-probable-icon)"]);
-        expect(colores("Verificado")).toEqual(["#f00", undefined, undefined]);
-        expect(colores("Resuelto")).toEqual(["var(--color-resolved-muted)", "var(--color-resolved)", "var(--color-resolved-icon)"]);
-        expect(colores("Descartado")).toEqual(["var(--color-discarded-muted)", "var(--color-discarded)", "var(--color-discarded-icon)"]);
+    it("sin atender es un reporte ciudadano Recibido: ni asignado, ni resuelto, ni oficial", () => {
+        const base = { estado_actual: "Pendiente", dependencia_id: null, es_oficial: false } as const;
+        expect(sinAtender(base)).toBe(true);
+        expect(sinAtender({ ...base, dependencia_id: "cfe" })).toBe(false);
+        expect(sinAtender({ ...base, estado_actual: "Resuelto" })).toBe(false);
+        expect(sinAtender({ ...base, es_oficial: true })).toBe(false);
     });
 
     it("el dibujo pasa a oscuro solo sobre una categoría demasiado clara para el blanco", () => {
-        expect(incidentIconColor("Verificado", "#F5C518")).toBe("var(--color-ink)"); // luz
-        expect(incidentIconColor("Pendiente", "#F5C518")).toBe("var(--color-ink)");
-        expect(incidentIconColor("Verificado", "#1E88E5")).toBeUndefined(); // inundación, el más claro de los demás
-        expect(incidentIconColor("Verificado")).toBeUndefined();
+        expect(incidentIconColor("Recibido", "#F5C518")).toBe("var(--color-ink)"); // luz
+        expect(incidentIconColor("Asignado", "#1E88E5")).toBeUndefined(); // inundación, el más claro de los demás
+        expect(incidentIconColor("Recibido")).toBeUndefined();
         expect(incidentIconColor("Resuelto", "#F5C518")).toBe("var(--color-resolved-icon)");
     });
 

@@ -10,7 +10,7 @@ const REPORTE: Reporte = {
   tags: [],
   lat: 32.5,
   lng: -117,
-  status: 'pendiente',
+  status: 'recibido',
   upvotes: 0,
   user_id: 'u-1',
   created_at: '2026-10-25T00:00:00.000Z',

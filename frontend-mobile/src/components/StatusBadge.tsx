@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { EstadoReporte, estadoStyles, perfilRadius } from '../theme/perfilTokens';
+import type { EstadoVisible } from '../features/reportes/estadoVisible';
+import { estadoStyles, perfilRadius } from '../theme/perfilTokens';
 
-export const StatusBadge = ({ estado }: { estado: EstadoReporte }) => {
+export const StatusBadge = ({ estado }: { estado: EstadoVisible }) => {
   const s = estadoStyles[estado];
   return (
     <View style={[styles.badge, { backgroundColor: s.bg }]}>

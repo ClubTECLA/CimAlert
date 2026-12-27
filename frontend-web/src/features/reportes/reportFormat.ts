@@ -1,20 +1,23 @@
-import type { ApiEstadoReporte } from "@/types/api-types";
+import type { ApiReporteResumen } from "@/types/api-types";
+import { estadoVisible, type EstadoVisible } from "@/features/reportes/estadoVisible";
 
 // Formatos de presentación de un reporte, compartidos por la lista y el detalle.
 
-// Cómo se distingue cada estado en el icono del incidente; Pendiente y Verificado conservan el color de su categoría.
+// Cómo se distingue un incidente cerrado en su icono; los abiertos conservan el color de su categoría.
 // Son colores fijos: sobre un color de categoría cualquiera no se puede garantizar el contraste (ver index.css).
-const STATUS_COLORS: Partial<Record<ApiEstadoReporte, { background: string; border: string; icon: string }>> = {
-    Probable: { background: "var(--color-probable-muted)", border: "var(--color-probable)", icon: "var(--color-probable-icon)" },
+const STATUS_COLORS: Partial<Record<EstadoVisible, { background: string; border: string; icon: string }>> = {
     Resuelto: { background: "var(--color-resolved-muted)", border: "var(--color-resolved)", icon: "var(--color-resolved-icon)" },
-    Descartado: { background: "var(--color-discarded-muted)", border: "var(--color-discarded)", icon: "var(--color-discarded-icon)" },
 };
 
 // Por encima de esta luminancia, un dibujo blanco queda por debajo de un contraste de 3:1.
 const WHITE_ICON_MAX_LUMINANCE = 0.3;
 
-/** Contorno del icono de un incidente pendiente, para que no se confunda con uno verificado. */
+/** Contorno del icono de un incidente sin atender (ver sinAtender). */
 export const PENDING_ICON_STYLE = "outline-2 outline-offset-2 outline-dashed outline-ink-muted";
+
+/** Un reporte ciudadano que nadie ha tomado: Recibido. Un aviso oficial no espera revisión, aunque no tenga dependencia. */
+export const sinAtender = (reporte: Pick<ApiReporteResumen, "estado_actual" | "dependencia_id" | "es_oficial">) =>
+    !reporte.es_oficial && estadoVisible(reporte) === "Recibido";
 
 /** Luminancia relativa (WCAG) de un color #RRGGBB; 0 si tiene otro formato. */
 function luminance(hex: string) {
@@ -26,18 +29,18 @@ function luminance(hex: string) {
 }
 
 /** Fondo del icono de un incidente: el de su estado, o el de su categoría si el estado no tiene uno propio. */
-export function incidentColor(estado: ApiEstadoReporte, categoryColor = "#757575") {
-    return STATUS_COLORS[estado]?.background ?? categoryColor;
+export function incidentColor(estado: EstadoVisible | null, categoryColor = "#757575") {
+    return (estado && STATUS_COLORS[estado])?.background ?? categoryColor;
 }
 
 /** Borde del icono de un incidente según su estado; sin uno propio, undefined deja el borde del componente. */
-export function incidentBorderColor(estado: ApiEstadoReporte) {
-    return STATUS_COLORS[estado]?.border;
+export function incidentBorderColor(estado: EstadoVisible | null) {
+    return (estado && STATUS_COLORS[estado])?.border;
 }
 
 /** Color del dibujo del icono: el de su estado o, sobre una categoría clara, oscuro; undefined lo deja blanco. */
-export function incidentIconColor(estado: ApiEstadoReporte, categoryColor = "") {
-    return STATUS_COLORS[estado]?.icon ?? (luminance(categoryColor) > WHITE_ICON_MAX_LUMINANCE ? "var(--color-ink)" : undefined);
+export function incidentIconColor(estado: EstadoVisible | null, categoryColor = "") {
+    return (estado && STATUS_COLORS[estado])?.icon ?? (luminance(categoryColor) > WHITE_ICON_MAX_LUMINANCE ? "var(--color-ink)" : undefined);
 }
 
 /** Folio corto derivado del id, con la misma fórmula que codigoReporte() de mobile. Solo presentación. */
@@ -140,17 +143,3 @@ export function pinOfficialFirst<T extends { created_at: string }>(items: T[], i
         return officialA ? -order : order;
     });
 }
-
-/**
- * Nombre visible de cada estado. Son los mismos que en la app móvil (`estadoStyles` en perfilTokens.ts): si cambias uno,
- * cambia el otro. "Asignado" no es un estado: un reporte está asignado cuando tiene dependencia.
- */
-const ESTADO_LABELS: Record<ApiEstadoReporte, string> = {
-    Pendiente: "Recibido",
-    Probable: "Probable",
-    Verificado: "Verificado",
-    Resuelto: "Resuelto",
-    Descartado: "Descartado",
-};
-
-export const estadoLabel = (estado: ApiEstadoReporte) => ESTADO_LABELS[estado];

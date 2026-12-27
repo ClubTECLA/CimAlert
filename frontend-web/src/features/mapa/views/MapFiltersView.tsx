@@ -5,9 +5,8 @@ import Button from "@/components/ui/Button";
 import { SegmentedTabs, TabItem } from "@/components/ui/SegmentedTabs";
 import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
-import { estadoLabel } from "@/features/reportes/reportFormat";
 import {
-    ALL_STATUSES, DEFAULT_FILTERS, filterReportes, OFFICIAL_STATUSES, OPEN_STATUSES, toggled, type MapPeriod, type ReportFilters,
+    ALL_STATUSES, DEFAULT_FILTERS, filterReportes, toggled, type MapPeriod, type ReportFilters,
 } from "@/features/reportes/reportFilters";
 import {
     DEFAULT_CENTRO_FILTERS,
@@ -94,7 +93,7 @@ export default function MapFiltersView() {
                         {ALL_STATUSES.map((status) =>
                             <CategoryChip
                                 key={status}
-                                label={estadoLabel(status)}
+                                label={status}
                                 color="var(--color-brand)"
                                 isSelected={draft.statuses.includes(status)}
                                 onPress={() => update({ statuses: toggled(draft.statuses, status) })}
@@ -104,12 +103,11 @@ export default function MapFiltersView() {
 
                     <span className={sectionTitleStyle}>ORIGEN</span>
                     <div className="flex flex-wrap gap-2">
-                        {/* Sin pestañas que decidan, como en la lista (ver toggledOfficial): al quitarlo vuelven los de entrada. */}
                         <CategoryChip
                             label="Solo oficiales"
                             color="var(--color-brand)"
                             isSelected={draft.onlyOfficial}
-                            onPress={() => update({ statuses: draft.onlyOfficial ? OPEN_STATUSES : OFFICIAL_STATUSES, onlyOfficial: !draft.onlyOfficial })}
+                            onPress={() => update({ onlyOfficial: !draft.onlyOfficial })}
                         />
                     </div>
 
