@@ -16,7 +16,8 @@ import { StatusBadge } from '../components/StatusBadge';
 import { TrackingTimeline } from '../components/TrackingTimeline';
 import { EstadoVista } from '../components/estado/EstadoVista';
 import { PasoSeguimiento } from '../types/seguimiento';
-import { EstadoReporte, perfilColors, perfilRadius } from '../theme/perfilTokens';
+import type { EstadoVisible } from '../features/reportes/estadoVisible';
+import { perfilColors, perfilRadius } from '../theme/perfilTokens';
 
 const TOP_INSET = Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 54;
 
@@ -25,7 +26,7 @@ export interface DetalleVista {
   titulo: string;
   direccion?: string;
   dependencia: string;
-  estado: EstadoReporte;
+  estado: EstadoVisible;
   enviado: string;
   confirmaciones: number;
   fotoUrl?: string;

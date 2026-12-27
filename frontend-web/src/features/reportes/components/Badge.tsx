@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { ApiEstadoReporte } from "@/types/api-types";
-import { estadoLabel } from "@/features/reportes/reportFormat";
+import type { ApiReporteResumen } from "@/types/api-types";
+import { estadoVisible, type EstadoVisible } from "@/features/reportes/estadoVisible";
 
 // "Web/Etiqueta" del Figma: píldora con tono y, opcionalmente, un punto del mismo color.
 const tones = {
@@ -28,16 +28,11 @@ export function Badge({ children, tone = "neutral", dot = false }: BadgeProps) {
     );
 }
 
-// Tono de cada estado del reporte: "Web/Insignia de estado" del Figma.
-const statusTones: Record<ApiEstadoReporte, BadgeTone> = {
-    Pendiente: "neutral",
-    Probable: "warning",
-    Verificado: "success",
-    Resuelto: "info",
-    Descartado: "danger",
-};
+// Tono de cada estado del reporte. Mismos nombres y tonos que la app móvil (`estadoStyles` en perfilTokens.ts).
+const statusTones: Record<EstadoVisible, BadgeTone> = { Recibido: "neutral", Asignado: "warning", Resuelto: "info" };
 
-/** Estado del reporte con el tono del Figma. */
-export function StatusBadge({ estado }: { estado: ApiEstadoReporte }) {
-    return <Badge tone={statusTones[estado]} dot>{estadoLabel(estado)}</Badge>;
+/** Estado visible del reporte; nada si está descartado. */
+export function StatusBadge({ reporte }: { reporte: Pick<ApiReporteResumen, "estado_actual" | "dependencia_id"> }) {
+    const estado = estadoVisible(reporte);
+    return estado && <Badge tone={statusTones[estado]} dot>{estado}</Badge>;
 }

@@ -17,7 +17,7 @@ const reporte = (id: string, cambios: Partial<Reporte> = {}): Reporte => ({
   lat: 32.5,
   lng: -117.03,
   upvotes: 3,
-  status: 'pendiente',
+  status: 'recibido',
   created_at: '2026-10-23T00:00:00Z',
   user_id: '',
   ...cambios,

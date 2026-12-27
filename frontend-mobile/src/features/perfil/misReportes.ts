@@ -1,37 +1,18 @@
-import type { EstadoReporte } from '@/theme/perfilTokens';
 import type { Reporte } from '@/types/reporte';
+import { estadoVisible } from '@/features/reportes/estadoVisible';
 import type { ReporteMioApi } from './api';
 
-/** Estados del backend -> los que sabe pintar StatusBadge. Un estado desconocido cuenta como recibido. */
-export function mapearEstadoMio(estado: string): EstadoReporte {
-  switch (estado) {
-    case 'Resuelto':
-      return 'resuelto';
-    case 'Descartado':
-      return 'descartado';
-    case 'Probable':
-      return 'probable';
-    case 'Verificado':
-      return 'verificado';
-    default:
-      return 'recibido';
-  }
+/** null si está descartado: no se muestra. */
+export function mapearMiReporte(r: ReporteMioApi): Reporte | null {
+  const estado = estadoVisible(r);
+  return estado && { id: r.id, titulo: r.titulo, estado, meta: r.direccion ?? 'Sin dirección' };
 }
 
-export function mapearMiReporte(r: ReporteMioApi): Reporte {
-  return {
-    id: r.id,
-    titulo: r.titulo,
-    estado: mapearEstadoMio(r.estado_actual),
-    meta: r.direccion ?? 'Sin dirección',
-  };
-}
-
-/** Resuelto y Descartado son los estados finales del backend: van a "Cerrados". */
+/** Los resueltos van a "Cerrados"; los descartados no aparecen. */
 export function separarMisReportes(lista: ReporteMioApi[]): { activos: Reporte[]; cerrados: Reporte[] } {
-  const reportes = lista.map(mapearMiReporte);
+  const reportes = lista.flatMap((r) => mapearMiReporte(r) ?? []);
   return {
-    activos: reportes.filter((r) => r.estado !== 'resuelto' && r.estado !== 'descartado'),
-    cerrados: reportes.filter((r) => r.estado === 'resuelto' || r.estado === 'descartado'),
+    activos: reportes.filter((r) => r.estado !== 'resuelto'),
+    cerrados: reportes.filter((r) => r.estado === 'resuelto'),
   };
 }

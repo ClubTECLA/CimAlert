@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ID_PROTECCION_CIVIL } from '@/features/dependencias/mock';
+import { ID_PROTECCION_CIVIL } from '@/features/dependencias/mock'; 
 import { env } from '@/lib/env';
 import { useEsInvitado, useSessionStore } from '@/lib/session';
 import { perfilApi, type ReporteDetalleMioApi, type ReporteMioApi, type UsuarioMeApi } from './api';
@@ -21,11 +21,10 @@ const MOCK_ME: UsuarioMeApi = {
 };
 
 const MOCK_MIS_REPORTES: ReporteMioApi[] = [
-  { id: '1', titulo: 'Inundación en 3ra y Constitución (reporte mock)', direccion: 'Se unió a INC-2471', estado_actual: 'Verificado' },
-  { id: '2', titulo: 'Árbol caído en Blvd. Agua Caliente (reporte mock)', direccion: 'Hoy 14:33', estado_actual: 'Probable' },
-  { id: '3', titulo: 'Socavón en Col. Libertad (reporte mock)', direccion: 'Enviando...', estado_actual: 'Pendiente' },
-  { id: '4', titulo: 'Drenaje tapado en Col. Obrera (reporte mock)', direccion: '28 ago', estado_actual: 'Resuelto' },
-  { id: '5', titulo: 'Luz intermitente en Otay (reporte mock)', direccion: 'Duplicado de INC-2464', estado_actual: 'Descartado' },
+  { id: '1', titulo: 'Inundación en 3ra y Constitución (reporte mock)', direccion: 'Se unió a INC-2471', estado_actual: 'Verificado', dependencia_id: 'mock' },
+  { id: '2', titulo: 'Árbol caído en Blvd. Agua Caliente (reporte mock)', direccion: 'Hoy 14:33', estado_actual: 'Probable', dependencia_id: null },
+  { id: '3', titulo: 'Socavón en Col. Libertad (reporte mock)', direccion: 'Enviando...', estado_actual: 'Pendiente', dependencia_id: null },
+  { id: '4', titulo: 'Drenaje tapado en Col. Obrera (reporte mock)', direccion: '28 ago', estado_actual: 'Resuelto', dependencia_id: 'mock' },
 ];
 
 /** Usuario de la sesión. Un invitado no tiene token (daría 401), así que no se pide. */

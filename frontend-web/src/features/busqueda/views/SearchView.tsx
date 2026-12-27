@@ -9,7 +9,7 @@ import { FaRegClock } from "react-icons/fa";
 import { useEffect, useState } from "react";
 import { useLocationPicker } from "@/features/mapa/useLocationPicker";
 import { addRecentSearch, traducirTipoPhoton } from "@/lib/utils";
-import { OPEN_STATUSES } from "@/features/reportes/reportFilters";
+import { ESTADOS_ABIERTOS_API } from "@/features/reportes/estadoVisible";
 import type { ApiListarReportesCercanosResponse } from "@/types/api-types";
 import { listarReportesCercanos } from "@/features/reportes/reportes.services";
 import IncidentRow from "@/features/reportes/components/IncidentRow";
@@ -61,7 +61,7 @@ export default function SearchView () {
                 lat: latitude,
                 lng: longitude,
                 radio: 500,
-                estado: OPEN_STATUSES,
+                estado: ESTADOS_ABIERTOS_API,
             });
         }))
         .then((results) => {

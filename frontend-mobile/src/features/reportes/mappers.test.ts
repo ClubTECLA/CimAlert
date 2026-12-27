@@ -8,7 +8,6 @@ import {
   esRolOficial,
   mapearComentario,
   mapearDetalle,
-  mapearEstado,
   mapearResumen,
   zonasActivas,
   origenDeApi,
@@ -41,31 +40,13 @@ const resumen = (parcial: Partial<ReporteResumenApi> = {}): ReporteResumenApi =>
   incidente_id: 2,
   titulo: 'Socavón en Calle X',
   direccion: 'Calle X',
-  dependencia_id: null,
   estado_actual: 'Pendiente',
+  dependencia_id: null,
   avistamientos: 4,
   es_oficial: false,
   latitude: 32.5,
   longitude: -117.01,
   ...parcial,
-});
-
-// El backend tiene 5 estados y el mapa muestra 4. Comprueba cada equivalencia y que lo que no se
-// debe mostrar (Descartado o un estado nuevo que mobile no conozca) quede fuera del mapa.
-describe('mapearEstado', () => {
-  it.each([
-    ['Pendiente', 'pendiente'],
-    ['Probable', 'probable'],
-    ['Verificado', 'en_proceso'],
-    ['Resuelto', 'resuelto'],
-  ])('%s -> %s', (backend, esperado) => {
-    expect(mapearEstado(backend)).toBe(esperado);
-  });
-
-  it('Descartado y valores desconocidos no tienen estado (se excluyen)', () => {
-    expect(mapearEstado('Descartado')).toBeNull();
-    expect(mapearEstado('Otro')).toBeNull();
-  });
 });
 
 // La categoría (icono y filtro del mapa) sale del slug del incidente. Comprueba que una categoría
@@ -150,7 +131,7 @@ describe('mapearResumen', () => {
       direccion: 'Calle X',
       dependencia_id: null,
       image_url: undefined,
-      status: 'pendiente',
+      status: 'recibido',
       upvotes: 4,
       user_id: '',
       // El resumen no trae fecha: se usa "ahora" (el período se filtra en servidor con `desde`).
@@ -237,11 +218,11 @@ describe('mapearDetalle', () => {
     expect(mapearDetalle(detalle({ multimedia: [] }), catalogo, 'http://10.0.2.2/api/v1').image_url).toBeUndefined();
   });
 
-  it('un detalle Descartado conserva su estado, y uno desconocido cuenta como pendiente', () => {
+  it('un detalle Descartado conserva su estado, y uno desconocido cuenta como recibido', () => {
     const status = (estado_actual: string) =>
       mapearDetalle(detalle({ estado_actual }), catalogo, 'http://10.0.2.2/api/v1').status;
     expect(status('Descartado')).toBe('descartado');
-    expect(status('Otro')).toBe('pendiente');
+    expect(status('Otro')).toBe('recibido');
   });
 });
 
@@ -252,9 +233,9 @@ describe('zonasActivas', () => {
 
   it('descarta los resueltos y deja solo id, título y coordenadas', () => {
     const zonas = zonasActivas([
-      { ...base, id: 'a', status: 'pendiente' },
+      { ...base, id: 'a', status: 'recibido' },
       { ...base, id: 'b', status: 'resuelto' },
-      { ...base, id: 'c', status: 'en_proceso' },
+      { ...base, id: 'c', status: 'asignado' },
     ]);
     expect(zonas).toEqual([
       { id: 'a', titulo: 'X', lat: 32.5, lng: -117 },

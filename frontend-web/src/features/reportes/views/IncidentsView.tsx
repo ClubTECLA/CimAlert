@@ -11,13 +11,13 @@ import { useCommonPanel } from "@/panels/useCommonPanel";
 import { useReportes } from "@/features/reportes/useReportes";
 import { useGuideWelcome } from "@/features/ayuda/useGuideWelcome";
 import {
-    exportQuery, filterReportes, TAB_STATUSES, tabOf, tabStatuses, toggledOfficial, toggledStatus, type ReportFilters, type ReportTab as Tab,
+    exportaAbiertosJuntos, exportQuery, filterReportes, TAB_STATUSES, tabOf, toggled, type ReportFilters, type ReportTab as Tab,
 } from "@/features/reportes/reportFilters";
 import { masRecientes } from "@/features/resumen/resumen";
 import { exportarReportes } from "@/features/reportes/reportes.services";
 import { canPublishIncidents, isOfficialRole } from "@/features/sesion/users";
-import type { ApiEstadoReporte, ApiFormatoExportacion } from "@/types/api-types";
-import { estadoLabel } from "@/features/reportes/reportFormat";
+import type { ApiFormatoExportacion } from "@/types/api-types";
+import type { EstadoVisible } from "@/features/reportes/estadoVisible";
 
 // Filas por tanda de "Cargar N más" (Figma: 7 filas visibles). El backend no pagina: se pagina aquí.
 const PAGE_SIZE = 5;
@@ -35,7 +35,7 @@ export default function IncidentsView() {
 
     const all = reportes ?? [];
     // Los contadores respetan el resto del filtro (categorías, oficiales y periodo), igual que la lista.
-    const countWith = (statuses: ApiEstadoReporte[]) => filterReportes(all, { ...filters, statuses }).length;
+    const countWith = (statuses: EstadoVisible[]) => filterReportes(all, { ...filters, statuses }).length;
     const activeCount = countWith(TAB_STATUSES.activos);
     const resolvedCount = countWith(["Resuelto"]);
     // Se ordena antes de paginar: "Cargar más" añade siempre los siguientes más antiguos.
@@ -44,9 +44,9 @@ export default function IncidentsView() {
 
     // Cambiar el filtro vuelve a la primera tanda.
     const update = (changes: Partial<ReportFilters>) => { setFilters({ ...filters, ...changes }); setVisibleCount(PAGE_SIZE) };
-    const selectTab = (next: Tab) => update({ statuses: tabStatuses(next, filters.onlyOfficial) });
-    const toggleStatus = (status: ApiEstadoReporte) => update(toggledStatus(filters, status));
-    const toggleOfficial = () => update(toggledOfficial(filters));
+    const selectTab = (next: Tab) => update({ statuses: TAB_STATUSES[next] });
+    const toggleStatus = (status: EstadoVisible) => update({ statuses: toggled(filters.statuses, status) });
+    const toggleOfficial = () => update({ onlyOfficial: !filters.onlyOfficial });
     const activeTab = tabOf(filters.statuses);
 
     const tabs: { key: Tab; label: string }[] = [
@@ -69,12 +69,16 @@ export default function IncidentsView() {
     // Sin resultados no hay nada que descargar. Con un área dibujada no se puede saber: la lista puede traer solo lo de
     // dentro y la exportación ignora el área, así que el botón queda activo.
     const sinResultados = !!reportes && !filters.polygon && filterReportes(all, filters).length === 0;
+    const avisos = [
+        filters.polygon && "El área dibujada no se aplica: se exportan también los incidentes de fuera.",
+        exportaAbiertosJuntos(filters) && "Recibido y Asignado se exportan juntos.",
+    ].filter(Boolean);
     const exportButton = isOfficialRole(user?.rol_name) &&
         <ExportarMenu
             exportar={exportar}
             disabled={!reportes || sinResultados || queryExportar() === null}
             tooltip={sinResultados ? "No hay incidentes con estos filtros" : "Exportar los incidentes filtrados"}
-            aviso={filters.polygon ? "El área dibujada no se aplica: se exportan también los incidentes de fuera." : undefined}
+            aviso={avisos.join(" ") || undefined}
         />;
 
     return (
@@ -98,11 +102,11 @@ export default function IncidentsView() {
                 </SegmentedTabs>
 
                 <div className="flex flex-wrap gap-1">
-                    {/* Cada estado cerrado que se ve tiene su chip marcado: al marcar uno, la pestaña pasa a Todos. */}
+                    {/* "Resuelto" solo tiene chip en Todos: al marcarlo, la pestaña es esa (ver tabOf). */}
                     {TAB_STATUSES[activeTab].map((status) =>
                         <CategoryChip
                             key={status}
-                            label={estadoLabel(status)}
+                            label={status}
                             isSelected={filters.statuses.includes(status)}
                             onPress={() => toggleStatus(status)}
                         />

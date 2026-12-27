@@ -1,12 +1,9 @@
 import { createElement } from "react";
-import type { IconType } from "react-icons";
-import { LuCheck, LuX } from "react-icons/lu";
-import { confirmaciones, estadoLabel, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE } from "@/features/reportes/reportFormat";
-import type { ApiEstadoReporte, ApiIncidente, ApiReporteResumen } from "@/types/api-types";
+import { LuCheck } from "react-icons/lu";
+import { confirmaciones, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE, sinAtender } from "@/features/reportes/reportFormat";
+import { estadoVisible } from "@/features/reportes/estadoVisible";
+import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
 import { categoryIcon } from "@/features/categorias/categories";
-
-// En un incidente cerrado, la burbuja del contador indica cómo terminó, con el color del pin: el estado no depende solo del color.
-const CLOSED_ICONS: Partial<Record<ApiEstadoReporte, IconType>> = { Resuelto: LuCheck, Descartado: LuX };
 
 interface IncidentPinProps {
     reporte: ApiReporteResumen
@@ -18,13 +15,15 @@ interface IncidentPinProps {
 }
 
 // "Web/Pin de mapa · Regular" del Figma: color e icono de la categoría y contador de confirmaciones.
-// Los pendientes (aún sin verificar) van translúcidos con borde discontinuo, como en "Mapa en vivo"; los demás estados se distinguen con incidentColor e incidentBorderColor.
+// Los que nadie ha tomado van translúcidos con borde discontinuo, como en "Mapa en vivo"; los asignados, con el color de su categoría.
+// En los resueltos, además del color, la burbuja del contador lleva una palomita: el estado no depende solo del color.
 // Se pinta dentro del <button> del marcador (IncidentsLayer), que abre el detalle.
 export default function IncidentPin({ reporte, incidente, isNew = false, selected = false }: IncidentPinProps) {
-    const color = incidentColor(reporte.estado_actual, incidente?.color);
-    const pending = reporte.estado_actual === "Pendiente" && !selected;
-    const ClosedIcon = CLOSED_ICONS[reporte.estado_actual];
-    const label = `${reporte.titulo}, ${estadoLabel(reporte.estado_actual)}, ${confirmaciones(reporte.avistamientos)}`;
+    const estado = estadoVisible(reporte);
+    const resuelto = estado === "Resuelto";
+    const color = incidentColor(estado, incidente?.color);
+    const pending = sinAtender(reporte) && !selected;
+    const label = `${reporte.titulo}, ${estado}, ${confirmaciones(reporte.avistamientos)}`;
 
     return (
         <span title={label} data-selected={selected || undefined} className={`relative flex items-center justify-center ${selected ? "size-16" : "size-12"}`}>
@@ -46,17 +45,17 @@ export default function IncidentPin({ reporte, incidente, isNew = false, selecte
                     ${pending ? `opacity-55 ${PENDING_ICON_STYLE}` : ""}
                     ${isNew ? "scale-110" : ""}
                 `}
-                style={{ backgroundColor: color, borderColor: incidentBorderColor(reporte.estado_actual), color: incidentIconColor(reporte.estado_actual, incidente?.color) }}
+                style={{ backgroundColor: color, borderColor: incidentBorderColor(estado), color: incidentIconColor(estado, incidente?.color) }}
                 aria-hidden
             >
                 {createElement(categoryIcon(incidente?.nombre ?? ""), { className: selected ? "size-8" : "size-6" })}
             </span>
             <span
-                className={`absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-ink font-mono text-xs font-bold leading-none text-white ${ClosedIcon ? "p-0.5" : "px-1.75 py-0.5"}`}
-                style={ClosedIcon && { backgroundColor: color, borderColor: incidentBorderColor(reporte.estado_actual), color: incidentIconColor(reporte.estado_actual) }}
+                className={`absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-ink font-mono text-xs font-bold leading-none text-white ${resuelto ? "p-0.5" : "px-1.75 py-0.5"}`}
+                style={resuelto ? { backgroundColor: color, borderColor: incidentBorderColor(estado), color: incidentIconColor(estado) } : undefined}
                 aria-hidden
             >
-                {ClosedIcon ? <ClosedIcon className="block size-3" strokeWidth={3} /> : reporte.avistamientos}
+                {resuelto ? <LuCheck className="block size-3" strokeWidth={3} /> : reporte.avistamientos}
             </span>
         </span>
     );

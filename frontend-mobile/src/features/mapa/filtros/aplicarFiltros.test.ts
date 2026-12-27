@@ -14,7 +14,7 @@ function reporte(id: string, categorias: CategoriaReporte[], haceMs = 0): Report
     tags: [],
     lat: 32.5,
     lng: -117,
-    status: 'pendiente',
+    status: 'recibido',
     upvotes: 0,
     user_id: 'u1',
     created_at: new Date(AHORA.getTime() - haceMs).toISOString(),

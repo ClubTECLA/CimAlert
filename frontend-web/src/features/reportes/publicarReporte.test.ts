@@ -91,7 +91,7 @@ describe("publicarReporte", () => {
 
         expect(result.reporte).toBe(creado);
         expect(result.pendientes).toEqual([
-            "la descripción no se pudo guardar", "no se pudo marcar como verificado", "las etiquetas no se pudieron guardar",
+            "la descripción no se pudo guardar", "la confirmación oficial no se pudo guardar", "las etiquetas no se pudieron guardar",
         ]);
         expect(result.falloFoto).toEqual({ motivo: "el almacenamiento de fotos no está disponible", reintentable: true });
     });

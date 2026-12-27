@@ -99,7 +99,7 @@ export async function publicarReporte(nuevo: NuevoReporte, api = publicacionApi)
     const descripcion = nuevo.descripcion.trim()
     const [descripcionGuardada, verificado, etiquetasGuardadas, fallo] = await Promise.all([
         descripcion ? api.crearComentario(reporte.id, descripcion).then(ok, failed) : true,
-        // Los reportes oficiales siempre nacen verificados.
+        // En el backend los reportes oficiales nacen verificados (cuentan más para el riesgo); en pantalla se ven como Recibido.
         api.cambiarEstadoReporte(reporte.id, 'Verificado').then(ok, failed),
         nuevo.tagIds.length ? api.actualizarTagsReporte(reporte.id, nuevo.tagIds).then(ok, failed) : true,
         nuevo.foto ? subirFoto(reporte.id, nuevo.foto, api) : null,
@@ -107,7 +107,7 @@ export async function publicarReporte(nuevo: NuevoReporte, api = publicacionApi)
 
     const pendientes = [
         !descripcionGuardada && 'la descripción no se pudo guardar',
-        !verificado && 'no se pudo marcar como verificado',
+        !verificado && 'la confirmación oficial no se pudo guardar',
         !etiquetasGuardadas && 'las etiquetas no se pudieron guardar',
     ].filter((paso) => paso !== false)
 
