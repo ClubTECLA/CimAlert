@@ -127,7 +127,7 @@ export interface paths {
         head?: never;
         /**
          * Asignar la dependencia de un reporte
-         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. Un gestor solo puede asignar la dependencia de su propia dependencia; si el reporte pertenece a otra dependencia recibe 403. Los administradores están exentos de esta restricción. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
+         * @description Asigna una dependencia específica al reporte (proteccion civil, gobierno, cfe, bomberos, etc). Solo pueden hacerlo los roles distintos de ciudadano. La dependencia no necesita tener usuarios ligados. Si el reporte ya es de otra dependencia, un gestor recibe 403, salvo que esa dependencia no tenga gerentes activos. Los administradores están exentos de esta restricción. Enviar dependencia_id nulo desasigna la dependencia actual. Requiere dependencia_id_esperada con el valor actual para evitar sobrescribir un cambio concurrente (409 si no coincide).
          */
         patch: operations["asignarDependenciaReporte"];
         trace?: never;
@@ -272,7 +272,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar la marca de histórico
-         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial. Si el reporte sigue abierto y su dependencia no tiene gerentes activos, responde 409.
+         * @description Quita la marca de histórico: el reporte vuelve a Incidentes y deja de contar para el riesgo. Solo pueden hacerlo los roles distintos de ciudadano. Es idempotente y queda en el historial.
          */
         delete: operations["desmarcarReporteHistorico"];
         options?: never;
@@ -2790,7 +2790,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte. Los administradores están exentos. */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3460,15 +3460,6 @@ export interface operations {
             };
             /** @description Reporte no encontrado */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["error_response"];
-                };
-            };
-            /** @description La dependencia del reporte no tiene gerentes activos, o el reporte cambió mientras tanto */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

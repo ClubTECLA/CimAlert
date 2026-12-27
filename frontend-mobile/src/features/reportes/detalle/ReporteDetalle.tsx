@@ -20,6 +20,7 @@ import { hace } from '@/lib/time';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { SendIcon } from '@/components/icons/SendIcon';
 import { EstadoVista } from '@/components/estado/EstadoVista';
+import { StatusBadge } from '@/components/StatusBadge';
 import { estadoDeQuery, mensajeDeError } from '@/lib/estados';
 import { useEnLinea } from '@/lib/red';
 import { CategoriaBadge } from '../crear/CategoriaBadge';
@@ -171,6 +172,12 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           {reporte.titulo}
         </Text>
       </View>
+
+      {reporte.status !== 'descartado' && (
+        <View style={styles.estado}>
+          <StatusBadge estado={reporte.status} />
+        </View>
+      )}
 
       <View style={styles.zona}>
         <LocationPinIcon size={23} color={colors.slate} />
@@ -362,6 +369,9 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     letterSpacing: -0.5,
     color: colors.ink,
+  },
+  estado: {
+    paddingHorizontal: 12,
   },
   zona: {
     flexDirection: 'row',
