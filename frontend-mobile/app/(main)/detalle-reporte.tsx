@@ -10,12 +10,14 @@ import { urlMultimedia } from '@/features/reportes/mappers';
 import { mapearEstadoMio } from '@/features/perfil/misReportes';
 import { pasosDeSeguimiento } from '@/features/perfil/detalle';
 import { useDetalleMiReporte } from '@/features/perfil/hooks';
+import { useTextoDependencia } from '@/features/dependencias/hooks';
 
 export default function DetalleReporte() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const esInvitado = useEsInvitado();
   const detalle = useDetalleMiReporte(id);
   const r = detalle.data;
+  const dependencia = useTextoDependencia(r?.dependencia_id);
 
   const sinId = id === undefined;
   const noEncontrado = sinId || (detalle.error instanceof ApiError && detalle.error.status === 404);
@@ -24,6 +26,7 @@ export default function DetalleReporte() {
     ? {
         titulo: r.titulo,
         direccion: r.direccion,
+        dependencia,
         estado: mapearEstadoMio(r.estado_actual),
         enviado: `Enviado ${hace(r.created_at).toLowerCase()}`,
         confirmaciones: r.avistamientos,

@@ -17,6 +17,7 @@ import type { ComentarioConAutor, Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
 import { hace } from '@/lib/time';
+import { EscudoIcon } from '@/components/icons/EscudoIcon';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { SendIcon } from '@/components/icons/SendIcon';
 import { EstadoVista } from '@/components/estado/EstadoVista';
@@ -27,6 +28,7 @@ import { CerrarButton } from '../crear/CerrarButton';
 import { etiquetaLabel } from '../crear/categorias';
 import { resolverCategoria } from '@/features/categorias/categorias';
 import { useCategorias, useComentar, useComentarios, useReporteDetalle } from '../hooks';
+import { useTextoDependencia } from '@/features/dependencias/hooks';
 import { useMiPerfil } from '@/features/perfil/hooks';
 import { comentariosVisibles, fotoPropia } from './soloLoMio';
 
@@ -76,6 +78,7 @@ function Comentario({ comentario }: { comentario: ComentarioConAutor }) {
 export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, onPedirCuenta }: ReporteDetalleProps) {
   // La lista no trae foto ni fecha real: cuando llega el detalle reemplaza al reporte de la lista.
   const reporte = useReporteDetalle(reporteLista.id).data ?? reporteLista;
+  const dependencia = useTextoDependencia(reporte.dependencia_id);
   // Cada quien ve solo su foto y sus comentarios; los oficiales los ve todo el mundo. Un invitado no tiene id.
   const miId = useMiPerfil().data?.id;
   const fotoUrl = fotoPropia(reporte.fotos, miId)?.url;
@@ -178,7 +181,10 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
           {reporte.direccion ?? `${reporte.lat.toFixed(4)}, ${reporte.lng.toFixed(4)}`}
         </Text>
       </View>
-
+      <View style={styles.zona}>
+        <EscudoIcon size={23} color={colors.slate} />
+        <Text style={styles.zonaTexto}>{dependencia}</Text>
+      </View>
       {reporte.tags.length > 0 && (
         <View style={styles.etiquetas}>
           {reporte.tags.map((tag) => (
