@@ -89,9 +89,9 @@ export async function prepararIcono(file: File): Promise<PreparedIcon> {
     if (!ACCEPTED_TYPES.includes(file.type)) throw new Error("Formato no soportado. Usa una imagen PNG, SVG, WebP o JPG.");
     if (file.size > MAX_INPUT_BYTES) throw new Error("La imagen pesa más de 5 MB. Elige una más ligera.");
 
+    const work = createContext(WORK_SIDE);
     // Con <img> y no con createImageBitmap, que no abre SVG. Un SVG dentro de <img> no ejecuta scripts ni pide recursos.
     const url = URL.createObjectURL(file);
-    const work = createContext(WORK_SIDE);
     let width: number, height: number;
     try {
         const image = await loadImage(url);

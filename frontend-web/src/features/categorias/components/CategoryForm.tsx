@@ -4,7 +4,7 @@ import SubSection from "@/components/layout/SubSection";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import Input from "@/components/ui/Input";
 import { ColorSwatchSelector, CustomColorPickerButton, SwatchItem } from "@/components/ui/ColorSwatchSelector";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { categorySlug } from "../categoryName";
 import { prepareTags, tagDrafts } from "../categoryTags";
 import { subirIcono } from "../iconos.services";
@@ -56,6 +56,11 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
     // Icono elegido del equipo; se sube al guardar.
     const [newIcon, setNewIcon] = useState<PreparedIcon | null>(null);
     const [preparingIcon, setPreparingIcon] = useState(false);
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     const [baseline, setBaseline] = useState(category);
     const [latest, setLatest] = useState<ApiIncidente | null>(null);
     const [drafts, setDrafts] = useState(() => tagDrafts(category?.tags ?? []));
@@ -119,12 +124,15 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             try {
                 icono = (await subirIcono(newIcon.nombre, newIcon.blob)).clave;
             } catch (error) {
+                if (!mounted.current) return;
                 showMessage(error instanceof Error ? error.message : "No se pudo subir el icono.", {
                     color: "red", showTime: 5000, type: "inline"
                 });
                 setSubmitting(false);
                 return;
             }
+            // Se cerró el formulario durante la subida: la categoría no se guarda.
+            if (!mounted.current) return;
             // Ya está en el sistema: si guardar la categoría falla, el siguiente intento no lo vuelve a subir.
             setCategoryForEdit(prev => ({ ...prev, icono }));
             setNewIcon(null);
@@ -332,6 +340,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             >
                 <Button
                     title="cancelar"
+                    disabled={submitting}
                     onClick={onClose}
                 />
                 <Button
