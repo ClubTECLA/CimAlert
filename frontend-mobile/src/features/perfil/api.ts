@@ -18,6 +18,7 @@ export interface ReporteMioApi {
 
 /** GET /reportes/{id}: lo que el detalle de "Mis reportes" lee. */
 export interface ReporteDetalleMioApi extends ReporteMioApi {
+  dependencia_id: string | null;
   created_at: string;
   updated_at: string;
   avistamientos: number;

@@ -21,6 +21,7 @@ export interface ReporteResumenApi {
   incidente_id: number;
   titulo: string;
   direccion?: string;
+  dependencia_id: string | null;
   estado_actual: string;
   avistamientos: number;
   es_oficial: boolean;
@@ -115,6 +116,7 @@ function baseReporte(r: ReporteResumenApi, catalogo: IncidenteApi[]) {
     lat: r.latitude,
     lng: r.longitude,
     direccion: r.direccion,
+    dependencia_id: r.dependencia_id,
     upvotes: r.avistamientos,
     user_id: '',
   };

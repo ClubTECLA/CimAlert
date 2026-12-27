@@ -1,4 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
+import { ID_GOBIERNO_MUNICIPAL, ID_PROTECCION_CIVIL } from '@/features/dependencias/mock';
 import { distanciaMetros } from '@/lib/geo';
 import { ErrorRed } from '@/lib/http';
 import type { ComentarioConAutor, Reporte } from '@/types/api';
@@ -23,6 +24,7 @@ const seed: Reporte[] = [
     lat: 32.5149,
     lng: -117.0094,
     direccion: 'Blvd. Agua Caliente, 22000 Tijuana, B.C.',
+    dependencia_id: ID_GOBIERNO_MUNICIPAL,
     image_url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80',
     status: 'en_proceso',
     upvotes: 45,
@@ -51,6 +53,7 @@ const seed: Reporte[] = [
     lat: 32.5312,
     lng: -116.9934,
     direccion: 'Vía Rápida Poniente, 3ra Etapa del Río',
+    dependencia_id: ID_PROTECCION_CIVIL,
     image_url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&q=80',
     status: 'pendiente',
     upvotes: 108,
