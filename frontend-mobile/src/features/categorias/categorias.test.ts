@@ -5,6 +5,9 @@ import {
   CATEGORIAS_RESPALDO,
   categoriasDeCatalogo,
   categoriasORespaldo,
+  catalogoConIconos,
+  iconoDeCategoria,
+  iconosSubidos,
   resolverCategoria,
   type CategoriaUI,
 } from './categorias';
@@ -78,6 +81,34 @@ describe('CATEGORIAS_RESPALDO', () => {
     expect(CATEGORIAS_RESPALDO.find((c) => c.slug === 'incendio')?.color).toBe('#D32F2F');
     expect(CATEGORIAS_RESPALDO.find((c) => c.slug === 'luz')?.color).toBe('#F5C518');
     expect(CATEGORIAS_RESPALDO.find((c) => c.slug === 'arbol')?.etiqueta).toBe('Árbol');
+  });
+});
+
+describe('icono del backend', () => {
+  const SUBIDO = '1b671a64-40d5-491e-99b0-da01ff1f3341';
+  const lista = categoriasDeCatalogo([
+    { ...incidente(1, 'luz', 'Alumbrado', '#F5C518'), icono: 'incendio' },
+    { ...incidente(8, 'ruido', 'Ruido', '#6A1B9A'), icono: SUBIDO },
+    { ...incidente(9, 'arbol', 'Árbol', '#2E7D32'), icono: 'generico' },
+  ]);
+
+  it('manda sobre el del slug, sea del sistema, subido o genérico', () => {
+    expect(resolverCategoria('luz', lista).icono).toBe('incendio');
+    expect(resolverCategoria('ruido', lista).icono).toBe(SUBIDO);
+    expect(resolverCategoria('arbol', lista).icono).toBe('generico');
+  });
+
+  it('iconoDeCategoria usa el del slug si la categoría no está en el catálogo', () => {
+    expect(iconoDeCategoria('ruido', lista)).toBe(SUBIDO);
+    expect(iconoDeCategoria('socavon', lista)).toBe('socavon');
+    expect(iconoDeCategoria('marciano', lista)).toBe('generico');
+    expect(iconoDeCategoria(undefined, lista)).toBe('generico');
+  });
+
+  it('un icono subido sin descargar se cambia por el genérico', () => {
+    expect(iconosSubidos([...lista, lista[1]])).toEqual([SUBIDO]);
+    expect(catalogoConIconos(lista, []).map((c) => c.icono)).toEqual(['incendio', 'generico', 'generico']);
+    expect(catalogoConIconos(lista, [SUBIDO])).toEqual(lista);
   });
 });
 

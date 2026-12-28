@@ -1,11 +1,18 @@
 import type { ApiActualizarIncidenteRequest, ApiCrearIncidenteRequest, ApiIncidente } from "@/types/api-types";
 import type { subsectionProps } from "@/types/utils-types";
 import SubSection from "@/components/layout/SubSection";
-import { FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
+import { FiPlus, FiTrash2 } from "react-icons/fi";
 import Input from "@/components/ui/Input";
 import { ColorSwatchSelector, CustomColorPickerButton, SwatchItem } from "@/components/ui/ColorSwatchSelector";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { categorySlug } from "../categoryName";
 import { prepareTags, tagDrafts } from "../categoryTags";
+import { subirIcono } from "../iconos.services";
+import type { PreparedIcon } from "../prepararIcono";
+import { DEFAULT_ICON } from "../systemIcons";
+import { iconColorOn } from "@/features/reportes/reportFormat";
+import CategoryIcon from "./CategoryIcon";
+import IconPicker from "./IconPicker";
 import Button from "@/components/ui/Button";
 import { useSysMessage, SysMessage } from "@/components/ui/SysMessageContext";
 import { actualizarIncidente, crearIncidente, obtenerIncidente } from "@/features/categorias/incidentes.services";
@@ -26,6 +33,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 nombre: "",
                 etiqueta: "",
                 color: '#066ed6',
+                icono: DEFAULT_ICON,
                 tiempo_limite: 0,
                 radio: 0,
                 tags: [],
@@ -45,6 +53,14 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         }))
     }
 
+    // Icono elegido del equipo; se sube al guardar.
+    const [newIcon, setNewIcon] = useState<PreparedIcon | null>(null);
+    const [preparingIcon, setPreparingIcon] = useState(false);
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     const [baseline, setBaseline] = useState(category);
     const [latest, setLatest] = useState<ApiIncidente | null>(null);
     const [drafts, setDrafts] = useState(() => tagDrafts(category?.tags ?? []));
@@ -55,6 +71,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         if (!latest) return;
         setBaseline(latest);
         setCategoryForEdit(latest);
+        setNewIcon(null);
         setDrafts(tagDrafts(latest.tags));
         setLatest(null);
     };
@@ -64,12 +81,14 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
     };
 
     const handleSubmitForm = async () => {
-        const nombre = categoryForEdit.nombre.trim();
-        if(nombre === ""){
+        // Lo que se escribe es la etiqueta, el texto que ve la gente. El nombre interno sale de ella al crear y ya no cambia.
+        const etiqueta = categoryForEdit.etiqueta.trim();
+        const nombre = isEdit ? categoryForEdit.nombre : categorySlug(etiqueta);
+        if (etiqueta === "" || nombre === "") {
             showMessage("Es necesario que ingreses un nombre para la categoria", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
             return;
         }
-        if (nombre.length > 100) {
+        if ([...etiqueta].length > 100) {
             showMessage("El nombre debe tener máximo 100 caracteres", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
             return;
         }
@@ -89,9 +108,9 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             removed.map(tag => tag.nombre).join(", ") + ". ¿Guardar los cambios?"
         )) return;
 
-        const incidentRequest: ApiCrearIncidenteRequest = {
+        const incidentRequest: Omit<ApiCrearIncidenteRequest, "icono"> = {
             nombre,
-            etiqueta: categoryForEdit.etiqueta.length === 0 ? undefined : (categoryForEdit.etiqueta[0].toUpperCase() + categoryForEdit.etiqueta.slice(1).toLowerCase()),
+            etiqueta,
             tiempo_limite: categoryForEdit.tiempo_limite ?? undefined,
             radio: categoryForEdit.radio ?? undefined,
             esta_activo: isEdit ? categoryForEdit.esta_activo : true,
@@ -100,20 +119,41 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
         };
 
         setSubmitting(true);
+        let { icono } = categoryForEdit;
+        if (newIcon) {
+            try {
+                icono = (await subirIcono(newIcon.nombre, newIcon.blob)).clave;
+            } catch (error) {
+                if (!mounted.current) return;
+                showMessage(error instanceof Error ? error.message : "No se pudo subir el icono.", {
+                    color: "red", showTime: 5000, type: "inline"
+                });
+                setSubmitting(false);
+                return;
+            }
+            // Se cerró el formulario durante la subida: la categoría no se guarda.
+            if (!mounted.current) return;
+            // Ya está en el sistema: si guardar la categoría falla, el siguiente intento no lo vuelve a subir.
+            setCategoryForEdit(prev => ({ ...prev, icono }));
+            setNewIcon(null);
+        }
+
         try {
             if (isEdit) {
                 const updateRequest: ApiActualizarIncidenteRequest = {
                     nombre,
-                    etiqueta: categoryForEdit.etiqueta.trim() || nombre,
+                    etiqueta,
                     tiempo_limite: categoryForEdit.tiempo_limite,
                     radio: categoryForEdit.radio,
                     color: categoryForEdit.color,
                     esta_activo: categoryForEdit.esta_activo,
+                    // Solo si se cambió: sin él se conserva el actual, que otro administrador pudo cambiar mientras tanto.
+                    ...(icono !== baseline?.icono && { icono }),
                     ...result.update,
                 };
                 await actualizarIncidente(categoryForEdit.id, updateRequest);
             } else {
-                await crearIncidente(incidentRequest);
+                await crearIncidente({ ...incidentRequest, icono });
             }
 
             showMessage(
@@ -140,6 +180,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 }
             }
             showMessage(
+                conflict && !isEdit ? "Ya hay una categoría con ese nombre, o que lo tuvo antes. Elige otro." :
                 conflict ? error.message : isEdit ? "Error al editar la categoría." : "Error al crear la categoría.",
                 {'color': 'red', 'showTime': 3000, 'type': 'inline'}
             );
@@ -161,32 +202,13 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             "
         >  
             <div className="flex flex-row gap-2 items-center justify-center">
-                {category ? 
-                    <span
-                        className="w-12 h-12 rounded-full"
-                        style={{background: categoryForEdit.color}}
-                    /> 
-                : 
-                    <>
-                        <input 
-                            id="uploadCategoryImage"
-                            className="hidden"
-                            type='file'
-                        />
-                        <label
-                            htmlFor="uploadCategoryImage"
-                            className="
-                                w-12 h-12 border-2  
-                                border-surface rounded-full flex items-center
-                                justify-center
-                                group
-                            "
-                            style={{background: categoryForEdit.color}}
-                        >
-                            <FiUpload className="text-2xl text-surface group-hover:scale-120 transition-all duration-300"/>
-                        </label>
-                    </>
-                }
+                {/* Así se verá en el mapa. */}
+                <span
+                    className="flex size-12 shrink-0 items-center justify-center rounded-full text-white"
+                    style={{ background: categoryForEdit.color, color: iconColorOn(categoryForEdit.color) }}
+                >
+                    <CategoryIcon icono={categoryForEdit.icono} src={newIcon?.preview} className="size-6" />
+                </span>
                 <div className="flex flex-col">
                     <span
                         className="text-lg font-bold whitespace-nowrap text-ink"
@@ -212,7 +234,7 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             <ColorSwatchSelector
                 key={baseline?.version_tags}
                 format='row'
-                onChangeColor={(color) => setCategoryForEdit({...categoryForEdit, color: color})}
+                onChangeColor={(color) => setCategoryForEdit(prev => ({ ...prev, color }))}
                 title="Color en el mapa"
             >
                 <SwatchItem
@@ -236,12 +258,20 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 <CustomColorPickerButton
                 />
             </ColorSwatchSelector>
+            <IconPicker
+                icono={categoryForEdit.icono}
+                nuevo={newIcon}
+                disabled={submitting || !!latest}
+                onSelect={(icono) => { setNewIcon(null); setCategoryForEdit(prev => ({ ...prev, icono })) }}
+                onUpload={setNewIcon}
+                onPreparing={setPreparingIcon}
+            />
             <Input
                 type='text'
-                name="nombre"
+                name="etiqueta"
                 format='col'
                 label="Nombre"
-                value={categoryForEdit.nombre}
+                value={categoryForEdit.etiqueta}
                 onChange={handleChangeInputs}
             />
             <fieldset className="w-full min-w-0 text-ink" disabled={submitting}>
@@ -310,13 +340,14 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
             >
                 <Button
                     title="cancelar"
+                    disabled={submitting}
                     onClick={onClose}
                 />
                 <Button
                     variant="primary"
                     icon={isEdit ? null : <FiPlus/>}
                     title={isEdit ? "Aceptar" : "Crear Categoria"}
-                    disabled={submitting || !!latest}
+                    disabled={submitting || preparingIcon || !!latest}
                     onClick={handleSubmitForm}
                 />
             </SubSection>

@@ -572,6 +572,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/iconos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar iconos
+         * @description Lista los iconos que puede usar un tipo de incidente. Primero los del sistema y luego los que subieron los administradores.
+         */
+        get: operations["listarIconos"];
+        put?: never;
+        /**
+         * Subir un icono
+         * @description Agrega un icono al catálogo. Debe ser un PNG de 104 x 104 píxeles, de 128 KB como máximo, con el dibujo sobre fondo transparente. Se guarda solo la silueta, en blanco, para que se vea igual que los del sistema sobre el color de cada tipo. Solo los administradores pueden subir iconos.
+         */
+        post: operations["subirIcono"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/iconos/{clave}/imagen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la imagen de un icono subido
+         * @description Devuelve el PNG de un icono subido (silueta blanca con transparencia). Los iconos del sistema no tienen imagen y responden 404. No requiere autenticación.
+         */
+        get: operations["obtenerImagenIcono"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1100,6 +1144,7 @@ export interface components {
         Incidente: components["schemas"]["incidente"];
         CrearIncidenteRequest: components["schemas"]["crear_incidente_request"];
         ActualizarIncidenteRequest: components["schemas"]["actualizar_incidente_request"];
+        Icono: components["schemas"]["icono"];
         AsignarDependenciaReporteRequest: components["schemas"]["asignar_dependencia_reporte_request"];
         Dependencia: components["schemas"]["dependencia"];
         CrearDependenciaRequest: components["schemas"]["crear_dependencia_request"];
@@ -1623,7 +1668,7 @@ export interface components {
         incidente: {
             /** @description ID del tipo de incidente. */
             id: number;
-            /** @description Identificador del tipo (slug, p. ej. `socavon`). */
+            /** @description Identificador del tipo (slug, p. ej. `socavon`); no cambia. Lo que ve la gente es la etiqueta. */
             nombre: string;
             /** @description Texto legible del incidente; es el que se muestra y arma el título del reporte. */
             etiqueta: string;
@@ -1639,6 +1684,11 @@ export interface components {
              * @example #EF6C33
              */
             color: string;
+            /**
+             * @description Clave del icono (ver GET /iconos).
+             * @example socavon
+             */
+            icono: string;
             /** @description Etiquetas del catálogo de este tipo. */
             tags: components["schemas"]["tag_catalogo"][];
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
@@ -1696,6 +1746,11 @@ export interface components {
              * @example #EF6C33
              */
             color?: string;
+            /**
+             * @description Clave del icono (ver GET /iconos). Si no se manda, se usa `generico`.
+             * @example socavon
+             */
+            icono?: string;
             /** @description Tags del catálogo del incidente. Los nombres no se pueden repetir (sin importar mayúsculas). */
             tags?: components["schemas"]["crear_tag_request"][];
         };
@@ -1719,7 +1774,7 @@ export interface components {
         };
         /** @description Configuración completa del tipo de incidente; reemplaza la anterior. Las etiquetas solo cambian si se manda tags. */
         actualizar_incidente_request: {
-            /** @description Identificador del tipo (slug); no puede ser el de otro tipo. */
+            /** @description Identificador del tipo (slug). No se puede cambiar, debe ser el que ya tiene; para cambiar el texto visible usa etiqueta. */
             nombre: string;
             /** @description Texto legible del incidente (p. ej. "Socavón"); es el que se muestra y arma el título del reporte. */
             etiqueta: string;
@@ -1735,6 +1790,11 @@ export interface components {
              * @example #EF6C33
              */
             color: string;
+            /**
+             * @description Clave del icono (ver GET /iconos). Si no se manda, se conserva el que tenía.
+             * @example socavon
+             */
+            icono?: string;
             /** @description Si el tipo está activo; GET /incidentes solo devuelve los activos, salvo con incluir_inactivos. */
             esta_activo: boolean;
             /**
@@ -1744,6 +1804,21 @@ export interface components {
             version_tags?: number;
             /** @description Catálogo completo de tags tal como debe quedar. Con id se edita ese tag, sin id se crea (o, si ya hay uno con ese nombre que no viene por id, se toma ese), y los que ya existían y no vienen se eliminan (los reportes que los tenían se quedan sin ellos). Una lista vacía elimina todos. Si no se manda, los tags no se tocan. Los nombres no se pueden repetir (sin importar mayúsculas). Un incidente no puede pasar de 50 tags; uno que ya tenía más (de antes de este límite) se puede editar mientras no crezca. */
             tags?: components["schemas"]["editar_tag_request"][];
+        };
+        /** @description Icono que puede usar un tipo de incidente. */
+        icono: {
+            /**
+             * @description Identificador del icono; es lo que se guarda en el incidente.
+             * @example socavon
+             */
+            clave: string;
+            /**
+             * @description Nombre legible del icono.
+             * @example Socavón
+             */
+            nombre: string;
+            /** @description Si lo subió un administrador; su imagen está en GET /iconos/{clave}/imagen. Los del sistema (false) los dibuja cada cliente por su clave. */
+            subido: boolean;
         };
         /** @description Un usuario del sistema. */
         usuario_resumen: {
@@ -4513,6 +4588,164 @@ export interface operations {
             };
             /** @description El incidente ya tiene un tag con ese nombre (sin importar mayúsculas) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    listarIconos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de iconos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["icono"][];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    subirIcono: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Nombre legible del icono. */
+                    nombre: string;
+                    /**
+                     * Format: binary
+                     * @description PNG de 104 x 104 con fondo transparente.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Icono agregado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["icono"];
+                };
+            };
+            /** @description Nombre o imagen inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    obtenerImagenIcono: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clave del icono. */
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen del icono */
+            200: {
+                headers: {
+                    /** @description La imagen de una clave no cambia, así que se puede guardar en caché. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Clave inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El icono no existe o es del sistema */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import type { CategoriaUI } from '@/features/categorias/categorias';
+import { catalogoConIconos, type CategoriaUI } from '@/features/categorias/categorias';
+import { urlImagenIcono } from '@/features/categorias/imagenIcono';
+import { useIconosDescargados } from '@/features/categorias/useIconosDescargados';
 import { colors } from '@/theme/colors';
 import type { Reporte } from '@/types/api';
 import { clusterDeFeature, featuresDeReportes, idDeFeature } from './featuresReportes';
@@ -47,9 +49,19 @@ interface CapaReportesProps {
 }
 
 export function CapaReportes({ reportes, catalogo, seleccionadoId, onSeleccionar, onAcercar }: CapaReportesProps) {
+  // Un icono subido se pinta cuando ya se descargó; mientras tanto su pin lleva el genérico.
+  const descargados = useIconosDescargados(catalogo);
   const datos = useMemo(
-    () => featuresDeReportes(reportes, catalogo, seleccionadoId),
-    [reportes, catalogo, seleccionadoId],
+    () => featuresDeReportes(reportes, catalogoConIconos(catalogo, descargados), seleccionadoId),
+    [reportes, catalogo, descargados, seleccionadoId],
+  );
+  // Los subidos se suman a los de la app; miden lo mismo (104 px, scale 1), así que usan la misma escala.
+  const imagenes = useMemo(
+    () => ({
+      ...IMAGENES,
+      ...Object.fromEntries(descargados.map((icono) => [icono, { source: { uri: urlImagenIcono(icono), scale: 1 } }])),
+    }),
+    [descargados],
   );
   const fuente = useRef<MapLibreGL.GeoJSONSourceRef>(null);
   const alPresionar = useCallback(
@@ -69,7 +81,7 @@ export function CapaReportes({ reportes, catalogo, seleccionadoId, onSeleccionar
 
   return (
     <>
-      <MapLibreGL.Images images={IMAGENES} />
+      <MapLibreGL.Images images={imagenes} />
       <MapLibreGL.GeoJSONSource
         id="reportes"
         ref={fuente}

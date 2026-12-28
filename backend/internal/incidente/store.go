@@ -133,6 +133,12 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 		if err != nil {
 			return err
 		}
+		if arg.Nombre != anterior.Nombre {
+			return ErrNombreFijo
+		}
+		if arg.Incidente.Icono == "" {
+			arg.Incidente.Icono = anterior.Icono
+		}
 		// Con el incidente bloqueado, ningún otro cambio al catálogo puede
 		// colarse entre esta comparación y aplicarTags.
 		if arg.Tags != nil && (arg.VersionTags == nil || *arg.VersionTags != anterior.VersionTags) {
@@ -165,14 +171,14 @@ func (s *Store) UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detall
 			detalle.Tags = []sqlc.Tag{}
 		}
 
-		if anterior.Nombre != detalle.Incidente.Nombre {
-			datos["nombre"] = map[string]any{"antes": anterior.Nombre, "despues": detalle.Incidente.Nombre}
-		}
 		if anterior.Etiqueta != detalle.Incidente.Etiqueta {
 			datos["etiqueta"] = map[string]any{"antes": anterior.Etiqueta, "despues": detalle.Incidente.Etiqueta}
 		}
 		if anterior.Color != detalle.Incidente.Color {
 			datos["color"] = map[string]any{"antes": anterior.Color, "despues": detalle.Incidente.Color}
+		}
+		if anterior.Icono != detalle.Incidente.Icono {
+			datos["icono"] = map[string]any{"antes": anterior.Icono, "despues": detalle.Incidente.Icono}
 		}
 		if anterior.EstaActivo != detalle.Incidente.EstaActivo {
 			datos["esta_activo"] = map[string]any{"antes": anterior.EstaActivo, "despues": detalle.Incidente.EstaActivo}

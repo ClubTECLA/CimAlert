@@ -15,14 +15,19 @@ type Nuevo struct {
 	EstaActivo   *bool
 	TiempoLimite *int
 	Radio        *float64
+	Icono        *string
 	Tags         []NuevoTag
 }
 
 // Actualizar es lo que pide el servicio para modificar un incidente
 // existente. A diferencia de Nuevo, es un reemplazo completo: Nombre,
-// Etiqueta, Color y EstaActivo se escriben siempre tal como llegan, así que
-// el cliente debe mandarlos todos aunque no hayan cambiado. TiempoLimite y
-// Radio son opcionales: nil los deja sin valor (NULL) en la base de datos.
+// Etiqueta, Color y EstaActivo se mandan siempre, así que el cliente debe
+// mandarlos todos aunque no hayan cambiado. TiempoLimite y Radio son
+// opcionales: nil los deja sin valor (NULL) en la base de datos. Icono nil
+// conserva el que ya tenía.
+//
+// Nombre es el identificador del incidente y no se puede cambiar: debe ser el
+// que ya tiene. Lo que ve la gente es Etiqueta.
 //
 // Tags es el catálogo completo tal como debe quedar (ver TagEditado); nil
 // deja los tags como están, y una lista vacía los elimina todos.
@@ -33,6 +38,7 @@ type Actualizar struct {
 	EstaActivo   bool
 	TiempoLimite *int
 	Radio        *float64
+	Icono        *string
 	Tags         *[]TagEditado
 	// VersionTags es la version_tags que el cliente leyó; obligatoria con Tags.
 	VersionTags *int
@@ -50,7 +56,11 @@ type TagEditado struct {
 // UpdateTxParams agrupa el UPDATE del incidente, los tags (ya validados por
 // el servicio; nil si no se tocan) y quién lo hace, para ejecutarlo todo
 // junto con el historial en una transacción.
+//
+// Nombre solo se compara con el que ya tiene el incidente. Un Incidente.Icono
+// vacío conserva el actual.
 type UpdateTxParams struct {
+	Nombre    string
 	Incidente sqlc.UpdateIncidenteParams
 	Tags      *[]TagEditado
 	// VersionTags se compara con la del incidente bloqueado antes de tocar

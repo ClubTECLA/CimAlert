@@ -1,0 +1,20 @@
+description: Icono que puede usar un tipo de incidente.
+type: object
+required: [clave, nombre, subido]
+properties:
+  clave:
+    type: string
+    maxLength: 40
+    pattern: '^[a-zA-Z0-9_-]+$'
+    description: Identificador del icono; es lo que se guarda en el incidente.
+    example: socavon
+  nombre:
+    type: string
+    maxLength: 100
+    description: Nombre legible del icono.
+    example: Socavón
+  subido:
+    type: boolean
+    description: >-
+      Si lo subió un administrador; su imagen está en GET /iconos/{clave}/imagen.
+      Los del sistema (false) los dibuja cada cliente por su clave.
