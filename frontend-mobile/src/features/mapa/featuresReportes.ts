@@ -8,7 +8,7 @@ export interface PropiedadesPin {
   id: string;
   /** Color del backend, '#RRGGBB'. */
   color: string;
-  /** Nombre de la imagen registrada en el mapa (slug del catálogo, o 'generico'). */
+  /** Nombre de la imagen registrada en el mapa (uno del sistema, 'generico' o la clave de uno subido). */
   icono: string;
   /** Confirmaciones ya formateadas ('99+' desde 100); las capas de texto solo aceptan strings. */
   confirmaciones: string;

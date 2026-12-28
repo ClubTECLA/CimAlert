@@ -1,6 +1,5 @@
-import { createElement } from "react";
 import type { ApiIncidente } from "@/types/api-types";
-import { categoryIcon } from "@/features/categorias/categories";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 
 interface CategoryCardProps {
     incidente: ApiIncidente
@@ -25,7 +24,7 @@ export default function CategoryCard({ incidente, selected = false, onClick }: C
                 className={`flex size-9.5 items-center justify-center rounded-full text-white ${selected ? 'shadow-lift' : ''}`}
                 style={{ backgroundColor: incidente.color }}
             >
-                {createElement(categoryIcon(incidente.nombre), { className: "size-5", "aria-hidden": true })}
+                <CategoryIcon icono={incidente.icono} className="size-5" />
             </span>
             <span className={`text-[11.6px] font-medium leading-3.5 ${selected ? 'text-white' : 'text-ink'}`}>
                 {incidente.etiqueta}

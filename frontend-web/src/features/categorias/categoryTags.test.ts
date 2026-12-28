@@ -3,7 +3,7 @@ import { prepareTags, tagDrafts } from "./categoryTags";
 
 const category = {
     id: 1, nombre: "bache", etiqueta: "Bache", tiempo_limite: null, radio: null,
-    color: "#066ed6", esta_activo: true, version_tags: 3,
+    color: "#066ed6", icono: "generico", esta_activo: true, version_tags: 3,
     tags: [{ id: 4, nombre: "Grande", peso: 2 }, { id: 9, nombre: "Profundo", peso: 5 }],
 };
 const drafts = tagDrafts(category.tags);

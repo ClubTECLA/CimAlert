@@ -1,0 +1,142 @@
+coleccionIconos:
+  get:
+    operationId: listarIconos
+    summary: Listar iconos
+    description: Lista los iconos que puede usar un tipo de incidente. Primero los del sistema y luego los que subieron los administradores.
+    tags: [Incidentes]
+    responses:
+      '200':
+        description: Lista de iconos
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Icono'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+  post:
+    operationId: subirIcono
+    summary: Subir un icono
+    description: >-
+      Agrega un icono al catálogo. Debe ser un PNG de 104 x 104 píxeles, de 128 KB
+      como máximo, con el dibujo sobre fondo transparente. Se guarda solo la
+      silueta, en blanco, para que se vea igual que los del sistema sobre el color
+      de cada tipo. Solo los administradores pueden subir iconos.
+    tags: [Incidentes]
+    security:
+      - bearerAuth: [admin]
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [nombre, file]
+            properties:
+              nombre:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: Nombre legible del icono.
+              file:
+                type: string
+                format: binary
+                description: PNG de 104 x 104 con fondo transparente.
+    responses:
+      '201':
+        description: Icono agregado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Icono'
+      '400':
+        description: Nombre o imagen inválidos
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+imagenIcono:
+  get:
+    operationId: obtenerImagenIcono
+    summary: Obtener la imagen de un icono subido
+    description: Devuelve el PNG de un icono subido (silueta blanca con transparencia). Los iconos del sistema no tienen imagen y responden 404. No requiere autenticación.
+    tags: [Incidentes]
+    security: []
+    parameters:
+      - name: clave
+        in: path
+        required: true
+        description: Clave del icono.
+        schema:
+          type: string
+          maxLength: 40
+          pattern: '^[a-zA-Z0-9_-]+$'
+    responses:
+      '200':
+        description: Imagen del icono
+        headers:
+          Cache-Control:
+            description: La imagen de una clave no cambia, así que se puede guardar en caché.
+            schema:
+              type: string
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+      '400':
+        description: Clave inválida
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: El icono no existe o es del sistema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    Icono:
+      $ref: '../schemas/incidentes/icono.yaml'
+    ErrorResponse:
+      $ref: '../schemas/error_response.yaml'

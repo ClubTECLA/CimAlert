@@ -163,6 +163,22 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 			return err
 		}
 
+		// Al reabrir, la dependencia se bloquea antes que el reporte, en el
+		// mismo orden que CambiarRolTx: si a la vez se va su último gerente, o
+		// ve el reporte abierto y no se va, o ya terminó de soltar los suyos.
+		var dependenciaBloqueada *uuid.UUID
+		if !arg.EsHistorico {
+			var err error
+			if dependenciaBloqueada, err = q.GetDependenciaIdByReporteId(ctx, arg.ID); err != nil {
+				return err
+			}
+			if dependenciaBloqueada != nil {
+				if err := q.LockDependencias(ctx, []uuid.UUID{*dependenciaBloqueada}); err != nil {
+					return err
+				}
+			}
+		}
+
 		reporte, err := q.GetReporteForUpdate(ctx, arg.ID)
 		if err != nil {
 			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
@@ -180,6 +196,10 @@ func (s *Store) CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxPara
 
 		if reporte.EsHistorico == arg.EsHistorico {
 			return nil
+		}
+		// Le cambiaron la dependencia mientras se esperaba el bloqueo.
+		if !arg.EsHistorico && !igualUUIDPtr(reporte.DependenciaID, dependenciaBloqueada) {
+			return ErrReporteModificado
 		}
 
 		if err := q.UpdateHistoricoReporte(ctx, sqlc.UpdateHistoricoReporteParams{
@@ -391,8 +411,8 @@ func (s *Store) AsignarDependenciaReporte(ctx context.Context, arg AsignarDepend
 		}
 
 		// La dependencia destino se bloquea antes que el reporte, en el mismo
-		// orden que CambiarRolTx; al revés se esperarían entre sí. Si existe y
-		// está activa se comprueba más abajo.
+		// orden que CambiarHistorico y CambiarRolTx; al revés se esperarían
+		// entre sí. Si existe y está activa se comprueba más abajo.
 		if arg.DependenciaID != nil {
 			if err := q.LockDependencias(ctx, []uuid.UUID{*arg.DependenciaID}); err != nil {
 				return err

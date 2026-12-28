@@ -36,6 +36,8 @@ type fakeIncidenteStore struct {
 	tagsByIdsCalls int
 	tagsByIdCalls  int
 
+	iconoArg *CrearIconoTxParams
+
 	lastUpdateArg     UpdateTxParams
 	updateCalled      bool
 	updateErr         error
@@ -61,6 +63,19 @@ func (f *fakeIncidenteStore) CreateIncidenteConTags(_ context.Context, arg Creat
 		d.Tags = append(d.Tags, sqlc.Tag{ID: i + 1, IncidenteID: d.Incidente.ID, Nombre: t.Nombre, Peso: t.Peso})
 	}
 	return d, nil
+}
+
+func (f *fakeIncidenteStore) ListIconos(context.Context) ([]sqlc.ListIconosRow, error) {
+	return nil, nil
+}
+
+func (f *fakeIncidenteStore) CrearIcono(_ context.Context, arg CrearIconoTxParams) error {
+	f.iconoArg = &arg
+	return nil
+}
+
+func (f *fakeIncidenteStore) GetImagenIcono(context.Context, string) ([]byte, error) {
+	return nil, pgx.ErrNoRows
 }
 
 func (f *fakeIncidenteStore) CreateTags(_ context.Context, arg CreateTagsTxParams) ([]sqlc.Tag, error) {
@@ -131,7 +146,6 @@ func (f *fakeIncidenteStore) UpdateIncidente(_ context.Context, arg UpdateTxPara
 	if !ok {
 		return Detalle{}, nil, pgx.ErrNoRows
 	}
-	i.Nombre = p.Nombre
 	i.Etiqueta = p.Etiqueta
 	i.TiempoLimite = p.TiempoLimite
 	i.Radio = p.Radio
@@ -480,7 +494,7 @@ func TestIncidenteService_Actualizar_Exito(t *testing.T) {
 
 	actorID := uuid.New()
 	d, err := svc.Actualizar(context.Background(), 1, Actualizar{
-		Nombre:       "  bache  ",
+		Nombre:       "  socavon  ",
 		Etiqueta:     "  Bache  ",
 		Color:        "#EF6C33",
 		EstaActivo:   false,
@@ -497,8 +511,8 @@ func TestIncidenteService_Actualizar_Exito(t *testing.T) {
 		t.Fatalf("UpdateIncidente() actor = %v, want %v", store.lastUpdateArg.ActorID, actorID)
 	}
 	p := store.lastUpdateArg.Incidente
-	if p.ID != 1 || p.Nombre != "bache" || p.Etiqueta != "Bache" {
-		t.Fatalf("UpdateIncidente() incidente = %+v, want id=1 nombre=bache etiqueta=Bache", p)
+	if p.ID != 1 || store.lastUpdateArg.Nombre != "socavon" || p.Etiqueta != "Bache" {
+		t.Fatalf("UpdateIncidente() incidente = %+v, want id=1 nombre=socavon etiqueta=Bache", p)
 	}
 	if p.Color != "#EF6C33" || p.EstaActivo {
 		t.Fatalf("UpdateIncidente() incidente = %+v, want color=#EF6C33 esta_activo=false", p)
@@ -506,8 +520,8 @@ func TestIncidenteService_Actualizar_Exito(t *testing.T) {
 	if *p.TiempoLimite != 7 || *p.Radio != 25.5 {
 		t.Fatalf("UpdateIncidente() incidente = %+v, want tiempo_limite=7 radio=25.5", p)
 	}
-	if d.Incidente.Nombre != "bache" || len(d.Tags) != 1 || d.Tags[0].Nombre != "profundo" {
-		t.Fatalf("Actualizar() = %+v, want incidente bache con [profundo]", d)
+	if d.Incidente.Nombre != "socavon" || len(d.Tags) != 1 || d.Tags[0].Nombre != "profundo" {
+		t.Fatalf("Actualizar() = %+v, want incidente Bache con [profundo]", d)
 	}
 }
 
@@ -556,16 +570,19 @@ func TestIncidenteService_Actualizar_NotFound(t *testing.T) {
 	}
 }
 
-func TestIncidenteService_Actualizar_NombreRepetido(t *testing.T) {
-	store := &fakeIncidenteStore{updateErr: &pgconn.PgError{Code: "23505", ConstraintName: "incidentes_nombre_key"}}
-	store.agregarIncidente(1, "socavon", true)
-	svc := NewService(store, nil)
+func TestIncidenteService_IconoInexistente(t *testing.T) {
+	fk := &pgconn.PgError{Code: "23503", ConstraintName: fkIcono}
+	svc := NewService(&fakeIncidenteStore{updateErr: fk, createErr: fk}, nil)
 
 	_, err := svc.Actualizar(context.Background(), 1, Actualizar{
-		Nombre: "luz", Etiqueta: "x", Color: "#000000", EstaActivo: true,
+		Nombre: "luz", Etiqueta: "x", Color: "#000000", EstaActivo: true, Icono: ptr("nada"),
 	}, uuid.New())
-	if !errors.Is(err, ErrNameTaken) {
-		t.Fatalf("Actualizar() error = %v, want %v", err, ErrNameTaken)
+	if !errors.Is(err, ErrInvalido) {
+		t.Errorf("Actualizar() error = %v, want %v", err, ErrInvalido)
+	}
+	_, err = svc.Crear(context.Background(), Nuevo{Nombre: "luz", Icono: ptr("nada")}, uuid.New())
+	if !errors.Is(err, ErrInvalido) {
+		t.Errorf("Crear() error = %v, want %v", err, ErrInvalido)
 	}
 }
 

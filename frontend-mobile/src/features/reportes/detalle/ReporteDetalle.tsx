@@ -33,6 +33,8 @@ import { comentariosVisibles, fotoPropia } from './soloLoMio';
 
 interface ReporteDetalleProps {
   reporte: Reporte;
+  /** Cuándo se pidió la lista de la que sale `reporte` (ms); 0 si no viene de ella. */
+  listaActualizadaEn: number;
   /** Distancia desde el borde superior / inferior de la pantalla hasta la tarjeta. */
   top: number;
   bottom: number;
@@ -74,9 +76,12 @@ function Comentario({ comentario }: { comentario: ComentarioConAutor }) {
  * Tarjeta "Ver reporte" (Figma 22): foto, título, dirección, etiquetas e hilo de
  * comentarios. Se abre al tocar un pin del mapa o "Ver reporte" tras crear uno.
  */
-export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, onPedirCuenta }: ReporteDetalleProps) {
+export function ReporteDetalle({ reporte: reporteLista, listaActualizadaEn, top, bottom, onClose, onPedirCuenta }: ReporteDetalleProps) {
   // La lista no trae foto ni fecha real: cuando llega el detalle reemplaza al reporte de la lista.
-  const reporte = useReporteDetalle(reporteLista.id).data ?? reporteLista;
+  const detalle = useReporteDetalle(reporteLista.id);
+  const reporte = detalle.data ?? reporteLista;
+  // El detalle puede venir de la caché: el estado se toma del dato más nuevo de los dos.
+  const estado = detalle.dataUpdatedAt >= listaActualizadaEn ? reporte.status : reporteLista.status;
   // Cada quien ve solo su foto y sus comentarios; los oficiales los ve todo el mundo. Un invitado no tiene id.
   const miId = useMiPerfil().data?.id;
   const fotoUrl = fotoPropia(reporte.fotos, miId)?.url;
@@ -173,9 +178,9 @@ export function ReporteDetalle({ reporte: reporteLista, top, bottom, onClose, on
         </Text>
       </View>
 
-      {reporte.status !== 'descartado' && (
+      {estado !== 'descartado' && (
         <View style={styles.estado}>
-          <StatusBadge estado={reporte.status} />
+          <StatusBadge estado={estado} />
         </View>
       )}
 

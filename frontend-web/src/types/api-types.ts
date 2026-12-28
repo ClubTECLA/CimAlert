@@ -22,6 +22,7 @@ export type ApiUsuarioMeResponse = components['schemas']['usuario_me_response']
 export type ApiIncidente = components['schemas']['incidente']
 export type ApiCrearIncidenteRequest = components['schemas']['crear_incidente_request']
 export type ApiActualizarIncidenteRequest = components['schemas']['actualizar_incidente_request']
+export type ApiIcono = components['schemas']['icono']
 export type ApiCentro = components['schemas']['centro']
 export type ApiTipoCentro = components['schemas']['tipos_centro']
 export type ApiCrearCentroRequest = components['schemas']['crear_centro_request']
@@ -113,6 +114,10 @@ export type ApiObtenerIncidenteParams =
     operations['obtenerIncidente']['parameters']['path']
 export type ApiObtenerIncidenteResponse =
     operations['obtenerIncidente']['responses'][200]['content']['application/json']
+export type ApiListarIconosResponse =
+    operations['listarIconos']['responses'][200]['content']['application/json']
+export type ApiSubirIconoResponse =
+    operations['subirIcono']['responses'][201]['content']['application/json']
 export type ApiAgregarTagsParams = operations['agregarTags']['parameters']['path']
 export type ApiAgregarTagsRequest =
     operations['agregarTags']['requestBody']['content']['application/json']

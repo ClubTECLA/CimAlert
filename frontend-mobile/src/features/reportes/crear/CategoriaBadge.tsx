@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
+import { iconoDeCategoria } from '@/features/categorias/categorias';
 import { IconoCategoria } from '@/features/categorias/IconoCategoria';
 import { markerSpecs } from '@/features/mapa/markers';
+import { useCategorias } from '@/features/reportes/hooks';
 import { colors } from '@/theme/colors';
 import type { CategoriaReporte } from '@/types/api';
 
@@ -17,6 +19,7 @@ interface CategoriaBadgeProps {
 }
 
 export function CategoriaBadge({ categoria, size, color, glyphScale = 1 }: CategoriaBadgeProps) {
+  const catalogo = useCategorias();
   return (
     <View
       style={[
@@ -24,7 +27,7 @@ export function CategoriaBadge({ categoria, size, color, glyphScale = 1 }: Categ
         { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? markerSpecs[categoria]?.color ?? colors.textMuted },
       ]}
     >
-      <IconoCategoria slug={categoria} size={size * ICONO_SOBRE_CIRCULO * glyphScale} />
+      <IconoCategoria icono={iconoDeCategoria(categoria, catalogo)} size={size * ICONO_SOBRE_CIRCULO * glyphScale} />
     </View>
   );
 }

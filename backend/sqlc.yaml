@@ -8,6 +8,7 @@ sql:
       - "internal/historial/historial.sql"
       - "internal/reporte/reporte.sql"
       - "internal/incidente/incidente.sql"
+      - "internal/incidente/icono.sql"
       - "internal/comentario/comentario.sql"
       - "internal/usuario/user.sql"
       - "internal/usuario/roles.sql"

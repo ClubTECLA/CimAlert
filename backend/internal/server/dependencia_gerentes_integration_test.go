@@ -130,6 +130,7 @@ func TestDependenciaSinGerentes(t *testing.T) {
 	gestor.loginComo("rescatista")
 	ciudadano := newTestClient(t)
 	ciudadano.login()
+	e.reporteAbierto() // también se puede crear ya asignado
 
 	id := ciudadano.crearReporte().Id
 	ruta := "/v1/reportes/" + id.String()
@@ -429,6 +430,36 @@ func TestGestionarReporteMientrasSeQuitaAlGerente(t *testing.T) {
 			)
 			revisar(t, status, []int{http.StatusOK, http.StatusOK, http.StatusForbidden})
 		})
+	}
+}
+
+// Se reabre un histórico a la vez que su único gerente pasa a ciudadano. Gane
+// quien gane, el reporte sigue asignado: si ya está abierto, el gerente no se
+// puede ir; si el gerente se fue antes, el reporte se reabre como estaba.
+func TestReabrirMientrasSeVaElUltimoGerente(t *testing.T) {
+	for _, reabrePrimero := range []bool{true, false} {
+		e := nuevoEquipo(t, 1)
+		otroAdmin := newTestClient(t)
+		otroAdmin.loginComo("admin")
+		ruta := "/v1/reportes/" + e.reporteAbierto().String()
+		e.admin.expect(http.StatusOK, http.MethodPut, ruta+"/historico", nil)
+
+		reabrir := func() *httptest.ResponseRecorder { return otroAdmin.do(http.MethodDelete, ruta+"/historico", nil) }
+		degradar := func() *httptest.ResponseRecorder {
+			return e.admin.do(http.MethodPatch, cambiarRolRuta(e.gerentes[0]), map[string]any{"rol": "ciudadano"})
+		}
+		peticiones, quiero := []func() *httptest.ResponseRecorder{degradar, reabrir}, []int{http.StatusOK, http.StatusOK}
+		if reabrePrimero {
+			peticiones, quiero = []func() *httptest.ResponseRecorder{reabrir, degradar}, []int{http.StatusOK, http.StatusConflict}
+		}
+		status := e.enOrden(`SELECT 1 FROM dependencias WHERE id = $1 FOR UPDATE`, e.dep, peticiones...)
+		if !slices.Equal(status, quiero) {
+			t.Fatalf("reabre primero = %v: status = %v, quería %v", reabrePrimero, status, quiero)
+		}
+		r := decode[httpapi.Reporte](t, e.admin.expect(http.StatusOK, http.MethodGet, ruta, nil))
+		if r.DependenciaId == nil || *r.DependenciaId != e.dep {
+			t.Fatalf("reabre primero = %v: dependencia = %v, quería %s", reabrePrimero, r.DependenciaId, e.dep)
+		}
 	}
 }
 

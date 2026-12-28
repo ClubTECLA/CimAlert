@@ -35,6 +35,12 @@ properties:
     pattern: '^#[0-9A-Fa-f]{6}$'
     example: '#EF6C33'
     description: Se usa el gris por defecto (#757575).
+  icono:
+    type: string
+    maxLength: 40
+    pattern: '^[a-zA-Z0-9_-]+$'
+    example: socavon
+    description: Clave del icono (ver GET /iconos). Si no se manda, se usa `generico`.
   tags:
     type: array
     maxItems: 20

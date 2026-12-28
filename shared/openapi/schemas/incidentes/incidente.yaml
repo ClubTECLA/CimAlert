@@ -1,6 +1,6 @@
 description: Tipo de incidente del catálogo, con sus etiquetas.
 type: object
-required: [id, nombre, etiqueta, tiempo_limite, radio, color, tags, esta_activo, version_tags]
+required: [id, nombre, etiqueta, tiempo_limite, radio, color, icono, tags, esta_activo, version_tags]
 properties:
   id:
     type: integer
@@ -8,7 +8,7 @@ properties:
   nombre:
     type: string
     maxLength: 100
-    description: Identificador del tipo (slug, p. ej. `socavon`).
+    description: Identificador del tipo (slug, p. ej. `socavon`); no cambia. Lo que ve la gente es la etiqueta.
   etiqueta:
     type: string
     maxLength: 100
@@ -27,6 +27,12 @@ properties:
     pattern: '^#[0-9A-Fa-f]{6}$'
     example: '#EF6C33'
     description: Color con el que se pinta en el mapa.
+  icono:
+    type: string
+    maxLength: 40
+    pattern: '^[a-zA-Z0-9_-]+$'
+    example: socavon
+    description: Clave del icono (ver GET /iconos).
   tags:
     type: array
     description: Etiquetas del catálogo de este tipo.
