@@ -37,6 +37,7 @@ func toIncidente(d Detalle) httpapi.Incidente {
 		Color:        d.Incidente.Color,
 		EstaActivo:   d.Incidente.EstaActivo,
 		Etiqueta:     d.Incidente.Etiqueta,
+		Icono:        d.Incidente.Icono,
 		Id:           d.Incidente.ID,
 		Nombre:       d.Incidente.Nombre,
 		Radio:        d.Incidente.Radio,
@@ -66,6 +67,7 @@ func toNuevoIncidente(b *httpapi.CrearIncidenteRequest) Nuevo {
 		EstaActivo:   b.EstaActivo,
 		TiempoLimite: b.TiempoLimite,
 		Radio:        b.Radio,
+		Icono:        b.Icono,
 	}
 	if b.Tags != nil {
 		nuevo.Tags = toNuevosTags(*b.Tags)
@@ -143,6 +145,7 @@ func toActualizar(b *httpapi.ActualizarIncidenteRequest) Actualizar {
 		EstaActivo:   b.EstaActivo,
 		TiempoLimite: b.TiempoLimite,
 		Radio:        b.Radio,
+		Icono:        b.Icono,
 		VersionTags:  b.VersionTags,
 	}
 	if b.Tags != nil {

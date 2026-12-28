@@ -18,6 +18,8 @@ import {
 import { GoPencil } from "react-icons/go";
 import type { ApiIncidente, ApiRol, ApiListarRolesResponse } from "@/types/api-types";
 import CategoryForm from "@/features/categorias/components/CategoryForm";
+import { iconColorOn } from "@/features/reportes/reportFormat";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 import SubSection from "@/components/layout/SubSection";
 import type { subsectionProps } from "@/types/utils-types";
 import { listarIncidentes } from "@/features/categorias/incidentes.services";
@@ -158,23 +160,25 @@ function CategoriesSection({ debug }: subsectionProps) {
                 <SimpleText
                   icon={
                     <span
-                      className={`inline-block size-7 rounded-full`}
-                      style={{ background: c.color }}
-                    />
+                      className="flex size-7 items-center justify-center rounded-full text-white"
+                      style={{ background: c.color, color: iconColorOn(c.color) }}
+                    >
+                      <CategoryIcon icono={c.icono} className="size-4" />
+                    </span>
                   }
-                  text={c.nombre}
+                  text={c.etiqueta}
                 />
                 <SimpleStatistics statistics={c.tags?.length ?? 0} />
                 {/* <SimpleStatistics statistics="N/A" /> */}
                 <TCell className="flex flex-row items-center justify-end p-2">
 {/*                   <Checkbox
                     id={`${c.id}`}
-                    name={c.nombre}
+                    name={c.etiqueta}
                     checked={c.esta_activo}
                     onChange={(e) => handleChangeIsActive(e)}
                   /> */}
                   <TdButton
-                    ariaLabel={`Editar ${c.nombre}`}
+                    ariaLabel={`Editar ${c.etiqueta}`}
                     content={{
                       icon: <GoPencil />,
                     }}
@@ -184,7 +188,7 @@ function CategoriesSection({ debug }: subsectionProps) {
                   />
                   {CAN_DELETE_INCIDENTS && (
                     <TdButton
-                      ariaLabel={`Eliminar ${c.nombre}`}
+                      ariaLabel={`Eliminar ${c.etiqueta}`}
                       content={{
                         icon: <MdDeleteForever />,
                       }}
@@ -192,7 +196,7 @@ function CategoriesSection({ debug }: subsectionProps) {
                         openModal(
                           "Confirmar eliminación de incidente",
                           {
-                            incident: { id: c.id, nombre: c.nombre },
+                            incident: { id: c.id, etiqueta: c.etiqueta },
                             onDeleted: (incidentId) => {
                               setCategories((prev) =>
                                 prev.filter(

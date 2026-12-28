@@ -12,9 +12,9 @@ import (
 )
 
 const createIncidente = `-- name: CreateIncidente :one
-INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
+INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color, icono)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags, icono
 `
 
 type CreateIncidenteParams struct {
@@ -24,6 +24,7 @@ type CreateIncidenteParams struct {
 	Radio        *float64 `json:"radio"`
 	EstaActivo   bool     `json:"esta_activo"`
 	Color        string   `json:"color"`
+	Icono        string   `json:"icono"`
 }
 
 func (q *Queries) CreateIncidente(ctx context.Context, arg CreateIncidenteParams) (Incidente, error) {
@@ -34,6 +35,7 @@ func (q *Queries) CreateIncidente(ctx context.Context, arg CreateIncidenteParams
 		arg.Radio,
 		arg.EstaActivo,
 		arg.Color,
+		arg.Icono,
 	)
 	var i Incidente
 	err := row.Scan(
@@ -45,6 +47,7 @@ func (q *Queries) CreateIncidente(ctx context.Context, arg CreateIncidenteParams
 		&i.EstaActivo,
 		&i.Color,
 		&i.VersionTags,
+		&i.Icono,
 	)
 	return i, err
 }
@@ -121,7 +124,7 @@ func (q *Queries) DeleteTags(ctx context.Context, arg DeleteTagsParams) error {
 }
 
 const getIncidenteById = `-- name: GetIncidenteById :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags, icono FROM incidentes WHERE id = $1
 `
 
 func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, error) {
@@ -136,12 +139,13 @@ func (q *Queries) GetIncidenteById(ctx context.Context, id int) (Incidente, erro
 		&i.EstaActivo,
 		&i.Color,
 		&i.VersionTags,
+		&i.Icono,
 	)
 	return i, err
 }
 
 const getIncidenteByIdForUpdate = `-- name: GetIncidenteByIdForUpdate :one
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes WHERE id = $1 FOR UPDATE
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags, icono FROM incidentes WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incidente, error) {
@@ -156,6 +160,7 @@ func (q *Queries) GetIncidenteByIdForUpdate(ctx context.Context, id int) (Incide
 		&i.EstaActivo,
 		&i.Color,
 		&i.VersionTags,
+		&i.Icono,
 	)
 	return i, err
 }
@@ -177,7 +182,7 @@ func (q *Queries) IncrementarVersionTags(ctx context.Context, id int) (int, erro
 }
 
 const listIncidentes = `-- name: ListIncidentes :many
-SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags FROM incidentes
+SELECT id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags, icono FROM incidentes
 WHERE esta_activo OR $1::boolean
 ORDER BY nombre
 `
@@ -202,6 +207,7 @@ func (q *Queries) ListIncidentes(ctx context.Context, incluirInactivos bool) ([]
 			&i.EstaActivo,
 			&i.Color,
 			&i.VersionTags,
+			&i.Icono,
 		); err != nil {
 			return nil, err
 		}
@@ -377,35 +383,35 @@ func (q *Queries) RecalcularScoresPorTags(ctx context.Context, tagIds []int) (in
 const updateIncidente = `-- name: UpdateIncidente :one
 UPDATE incidentes
 SET
-    nombre = $2,
-    etiqueta = $3,
-    tiempo_limite = $4,
-    radio = $5,
-    esta_activo = $6,
-    color = $7
+    etiqueta = $2,
+    tiempo_limite = $3,
+    radio = $4,
+    esta_activo = $5,
+    color = $6,
+    icono = $7
 WHERE id = $1
-RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags
+RETURNING id, nombre, etiqueta, tiempo_limite, radio, esta_activo, color, version_tags, icono
 `
 
 type UpdateIncidenteParams struct {
 	ID           int      `json:"id"`
-	Nombre       string   `json:"nombre"`
 	Etiqueta     string   `json:"etiqueta"`
 	TiempoLimite *int     `json:"tiempo_limite"`
 	Radio        *float64 `json:"radio"`
 	EstaActivo   bool     `json:"esta_activo"`
 	Color        string   `json:"color"`
+	Icono        string   `json:"icono"`
 }
 
 func (q *Queries) UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams) (Incidente, error) {
 	row := q.db.QueryRow(ctx, updateIncidente,
 		arg.ID,
-		arg.Nombre,
 		arg.Etiqueta,
 		arg.TiempoLimite,
 		arg.Radio,
 		arg.EstaActivo,
 		arg.Color,
+		arg.Icono,
 	)
 	var i Incidente
 	err := row.Scan(
@@ -417,6 +423,7 @@ func (q *Queries) UpdateIncidente(ctx context.Context, arg UpdateIncidenteParams
 		&i.EstaActivo,
 		&i.Color,
 		&i.VersionTags,
+		&i.Icono,
 	)
 	return i, err
 }

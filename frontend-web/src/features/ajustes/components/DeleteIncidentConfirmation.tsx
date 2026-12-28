@@ -8,7 +8,7 @@ import useModals from "@/panels/useModals";
 import { MdDeleteForever } from "react-icons/md";
 
 interface DeleteIncidentConfirmationProps {
-    incident: Pick<ApiIncidente, "id" | "nombre">;
+    incident: Pick<ApiIncidente, "id" | "etiqueta">;
     onDeleted: (incidentId: number) => void;
 }
 
@@ -57,7 +57,7 @@ export default function DeleteIncidentConfirmation({
             <div className="flex flex-col gap-2">
                 <h2 id="delete-incident-title" className="text-lg font-bold text-ink">Eliminar incidente</h2>
                 <p className="text-sm text-ink-muted">
-                    ¿Seguro que quieres eliminar “{incident.nombre}”? Esta acción no se puede deshacer.
+                    ¿Seguro que quieres eliminar “{incident.etiqueta}”? Esta acción no se puede deshacer.
                 </p>
             </div>
             <div className="flex justify-end gap-2">

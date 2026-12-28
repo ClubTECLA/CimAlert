@@ -153,6 +153,9 @@ export default function MainMap() {
   // Aplica "7 días" al store: cambia la queryKey y la lista se vuelve a pedir sola.
   const ampliarPeriodo = () => useFiltrosStore.getState().aplicar({ ...filtros, periodo: PERIODO_MAS_AMPLIO });
 
+  // El reporte abierto, como viene en la última lista. Uno abierto desde un target puede no estar en ella.
+  const seleccionadoEnLista = selectedReporte ? reportes.find((r) => r.id === selectedReporte.id) : undefined;
+
   // Si los filtros dejan fuera al reporte abierto, se cierra su tarjeta.
   useEffect(() => {
     if (
@@ -546,7 +549,8 @@ export default function MainMap() {
             accessibilityLabel="Cerrar reporte"
           />
           <ReporteDetalle
-            reporte={selectedReporte}
+            reporte={seleccionadoEnLista ?? selectedReporte}
+            listaActualizadaEn={seleccionadoEnLista ? reportesQuery.dataUpdatedAt : 0}
             top={tarjetaTop}
             bottom={tarjetaBottom}
             onClose={() => setSelectedReporte(null)}

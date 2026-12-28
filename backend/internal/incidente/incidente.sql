@@ -1,17 +1,17 @@
 -- name: CreateIncidente :one
-INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO incidentes (nombre, etiqueta, tiempo_limite, radio, esta_activo, color, icono)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: UpdateIncidente :one
 UPDATE incidentes
 SET
-    nombre = $2,
-    etiqueta = $3,
-    tiempo_limite = $4,
-    radio = $5,
-    esta_activo = $6,
-    color = $7
+    etiqueta = $2,
+    tiempo_limite = $3,
+    radio = $4,
+    esta_activo = $5,
+    color = $6,
+    icono = $7
 WHERE id = $1
 RETURNING *;
 

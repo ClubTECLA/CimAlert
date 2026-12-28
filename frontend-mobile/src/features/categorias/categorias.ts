@@ -9,23 +9,26 @@ export interface CategoriaUI {
   etiqueta: string;
   /** '#RRGGBB' del backend. */
   color: string;
+  /** Clave del icono en el backend; ausente en el respaldo local, donde coincide con el slug. */
+  icono?: string;
 }
 
-/** Slugs con icono propio en la app (`iconosCategoria.ts`, los mismos de la web). El backend no trae icono. */
+/** Iconos del sistema: el backend solo manda su clave y la app los dibuja (`iconosCategoria.ts`, los mismos de la web). */
 export const ICONOS_LOCALES = ['socavon', 'drenaje', 'luz', 'deslave', 'arbol', 'inundacion', 'incendio'] as const;
 export type IconoCategoria = (typeof ICONOS_LOCALES)[number] | 'generico';
 
 export interface CategoriaResuelta {
   etiqueta: string;
   color: string;
-  icono: IconoCategoria;
+  /** Un icono del sistema, 'generico' o la clave de uno subido, que se pinta con su imagen (`urlImagenIcono`). */
+  icono: string;
 }
 
 /** Activas, en el orden del backend (por id). */
 export function categoriasDeCatalogo(incidentes: IncidenteApi[]): CategoriaUI[] {
   return incidentes
     .filter((i) => i.esta_activo)
-    .map((i) => ({ slug: i.nombre, id: i.id, etiqueta: i.etiqueta, color: i.color }))
+    .map((i) => ({ slug: i.nombre, id: i.id, etiqueta: i.etiqueta, color: i.color, icono: i.icono }))
     .sort((a, b) => a.id - b.id);
 }
 
@@ -45,16 +48,35 @@ export const CATEGORIAS_RESPALDO: readonly CategoriaUI[] = [
 export const categoriasORespaldo = (incidentes: IncidenteApi[] | undefined): CategoriaUI[] =>
   incidentes ? categoriasDeCatalogo(incidentes) : [...CATEGORIAS_RESPALDO];
 
-const esIconoLocal =(slug: string): slug is (typeof ICONOS_LOCALES)[number] =>
-  (ICONOS_LOCALES as readonly string[]).includes(slug);
+/** Icono que la app dibuja por sí misma; los demás son subidos y vienen como imagen. */
+export const esIconoDelSistema = (icono: string): icono is IconoCategoria =>
+  icono === 'generico' || (ICONOS_LOCALES as readonly string[]).includes(icono);
 
-/** Etiqueta y color del catálogo + icono local. Slug ausente, 'otro' o desconocido: Otro / gris / genérico. */
+/** Claves de los iconos subidos que usa el catálogo, sin repetir. */
+export const iconosSubidos = (catalogo: readonly CategoriaUI[]): string[] =>
+  [...new Set(catalogo.flatMap(({ icono }) => (icono && !esIconoDelSistema(icono) ? [icono] : [])))];
+
+/** El catálogo con el icono genérico en las categorías cuyo icono subido no está en `descargados`. */
+export const catalogoConIconos = (catalogo: readonly CategoriaUI[], descargados: readonly string[]): CategoriaUI[] =>
+  catalogo.map((c) =>
+    c.icono && !esIconoDelSistema(c.icono) && !descargados.includes(c.icono) ? { ...c, icono: 'generico' } : c,
+  );
+
+// Sin la clave del backend (respaldo local o backend anterior) el icono es el del slug, si la app lo tiene.
+const iconoDelSlug = (slug: string | undefined): string =>
+  slug !== undefined && esIconoDelSistema(slug) ? slug : 'generico';
+
+/** Solo el icono de una categoría, aunque no esté en el catálogo (p. ej. un reporte de una ya desactivada). */
+export const iconoDeCategoria = (slug: string | undefined, catalogo: readonly CategoriaUI[]): string =>
+  catalogo.find((c) => c.slug === slug)?.icono ?? iconoDelSlug(slug);
+
+/** Etiqueta, color e icono del catálogo. Slug ausente, 'otro' o desconocido: Otro / gris / genérico. */
 export function resolverCategoria(slug: string | undefined, catalogo: readonly CategoriaUI[]): CategoriaResuelta {
   const categoria = slug === undefined ? undefined : catalogo.find((c) => c.slug === slug);
   if (!categoria) return { etiqueta: 'Otro', color: colors.textMuted, icono: 'generico' };
   return {
     etiqueta: categoria.etiqueta,
     color: categoria.color,
-    icono: esIconoLocal(categoria.slug) ? categoria.slug : 'generico',
+    icono: categoria.icono ?? iconoDelSlug(categoria.slug),
   };
 }

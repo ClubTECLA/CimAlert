@@ -10,6 +10,8 @@ export interface IncidenteApi {
   tiempo_limite: number;
   radio: number;
   color: string;
+  /** Clave del icono (GET /iconos): uno del sistema o uno subido. Opcional: un backend anterior no la manda. */
+  icono?: string;
   tags: Array<{ id: number; nombre: string; peso: number }>;
   esta_activo: boolean;
 }

@@ -22,6 +22,9 @@ type store interface {
 	GetIncidenteById(ctx context.Context, id int) (sqlc.Incidente, error)
 	ListIncidentes(ctx context.Context, incluirInactivos bool) ([]sqlc.Incidente, error)
 	UpdateIncidente(ctx context.Context, arg UpdateTxParams) (Detalle, []uuid.UUID, error)
+	ListIconos(ctx context.Context) ([]sqlc.ListIconosRow, error)
+	CrearIcono(ctx context.Context, arg CrearIconoTxParams) error
+	GetImagenIcono(ctx context.Context, clave string) ([]byte, error)
 	ListTagsByIncidenteId(ctx context.Context, incidenteID int) ([]sqlc.Tag, error)
 	ListTagsByIncidenteIds(ctx context.Context, incidenteIds []int) ([]sqlc.Tag, error)
 }
@@ -43,6 +46,7 @@ func NewService(store store, publicador realtime.Publicador) *Service {
 // las columnas, así que los DEFAULT de la base nunca aplican.
 const (
 	colorPorDefecto = "#757575"
+	iconoPorDefecto = "generico"
 	pesoPorDefecto  = 1
 )
 
@@ -106,6 +110,10 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo, userID uuid.UUID) (Det
 		Radio:        nuevo.Radio,
 		Color:        colorPorDefecto,
 		EstaActivo:   true,
+		Icono:        iconoPorDefecto,
+	}
+	if nuevo.Icono != nil {
+		params.Icono = *nuevo.Icono
 	}
 	if nuevo.Color != nil {
 		if !colorHex.MatchString(*nuevo.Color) {
@@ -130,6 +138,9 @@ func (s *Service) Crear(ctx context.Context, nuevo Nuevo, userID uuid.UUID) (Det
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return Detalle{}, ErrNameTaken
+		}
+		if db.IsForeignKeyViolation(err, fkIcono) {
+			return Detalle{}, errIconoInexistente
 		}
 		return Detalle{}, err
 	}
@@ -326,10 +337,19 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 		tags = &validados
 	}
 
+	icono := ""
+	if actual.Icono != nil {
+		if *actual.Icono == "" {
+			return Detalle{}, errIconoInexistente
+		}
+		icono = *actual.Icono
+	}
+
 	detalle, reportes, err := s.store.UpdateIncidente(ctx, UpdateTxParams{
+		Nombre: nombre,
 		Incidente: sqlc.UpdateIncidenteParams{
 			ID:           id,
-			Nombre:       nombre,
+			Icono:        icono,
 			Etiqueta:     etiqueta,
 			TiempoLimite: actual.TiempoLimite,
 			Radio:        actual.Radio,
@@ -349,8 +369,8 @@ func (s *Service) Actualizar(ctx context.Context, id int, actual Actualizar, use
 		if db.IsUniqueViolationOn(err, "tags_incidente_id_nombre_key") {
 			return Detalle{}, ErrTagNameTaken
 		}
-		if db.IsUniqueViolation(err) {
-			return Detalle{}, ErrNameTaken
+		if db.IsForeignKeyViolation(err, fkIcono) {
+			return Detalle{}, errIconoInexistente
 		}
 		return Detalle{}, err
 	}

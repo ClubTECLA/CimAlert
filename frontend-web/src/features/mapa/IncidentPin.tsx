@@ -1,9 +1,8 @@
-import { createElement } from "react";
 import { LuCheck } from "react-icons/lu";
 import { confirmaciones, folio, incidentBorderColor, incidentColor, incidentIconColor, PENDING_ICON_STYLE, sinAtender } from "@/features/reportes/reportFormat";
 import { estadoVisible } from "@/features/reportes/estadoVisible";
 import type { ApiIncidente, ApiReporteResumen } from "@/types/api-types";
-import { categoryIcon } from "@/features/categorias/categories";
+import CategoryIcon from "@/features/categorias/components/CategoryIcon";
 
 interface IncidentPinProps {
     reporte: ApiReporteResumen
@@ -48,7 +47,7 @@ export default function IncidentPin({ reporte, incidente, isNew = false, selecte
                 style={{ backgroundColor: color, borderColor: incidentBorderColor(estado), color: incidentIconColor(estado, incidente?.color) }}
                 aria-hidden
             >
-                {createElement(categoryIcon(incidente?.nombre ?? ""), { className: selected ? "size-8" : "size-6" })}
+                <CategoryIcon icono={incidente?.icono} className={selected ? "size-8" : "size-6"} />
             </span>
             <span
                 className={`absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-ink font-mono text-xs font-bold leading-none text-white ${resuelto ? "p-0.5" : "px-1.75 py-0.5"}`}
