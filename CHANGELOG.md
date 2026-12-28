@@ -1,14 +1,26 @@
 # Changelog
 
-## [1.0.6] -
-### Versión en progreso
+## [1.0.6] - 2026-12-27
 
 ### Agregado
+- Desde webAdmin ya se pueden agregar, editar y eliminar las etiquetas de cada categoría.
+- La app y webAdmin muestran las etiquetas del catálogo al crear un reporte. En la app ya no se marca ninguna por defecto.
+- Al confirmar un reporte que ya existe, se pueden sumar etiquetas a ese reporte.
+- Desde webAdmin se puede elegir o subir el ícono de cada categoría; se ve en la web y en la app.
+- Los reportes ahora muestran tres estados en webAdmin y en la app: Recibido, Asignado y Resuelto.
+- Desde webAdmin se puede asignar un reporte a una dependencia (Protección Civil, Gobierno Municipal, CFE o Bomberos), y el ciudadano lo ve como Asignado.
+- En la app, la tarjeta de un reporte en el mapa muestra su estado.
+- Al tocar una alerta de zona se abre el mapa con el reporte.
 - Cualquier rol menos ciudadano puede exportar los reportes a CSV o XLSX desde el panel de Incidentes en webAdmin, con los filtros activos (el área dibujada no se aplica).
+- Backend: endpoints para administrar dependencias y para denunciar fotos, videos y comentarios. Todavía no tienen pantallas.
 
 ### Corregido
 - Se volvieron a quitar las fotos, videos y comentarios de los detalles de un reporte para la app móvil
 - Ahora el comentario se manda al momento de crear un reporte y no en los detalles de un reporte.
+- Cada persona cuenta una sola vez en las confirmaciones de un reporte.
+- La app ya no se cierra en Android cuando una zona de alerta tiene un título muy largo.
+- En webAdmin, las etiquetas de un reporte aparecen al inicio del resumen y el panel de detalles se ve mejor en pantallas pequeñas.
+- El correo de contacto de las páginas de información, privacidad y términos ahora es soporte@software-fcqi.com.
 
 ## [1.0.5] - 2026-12-14
 
