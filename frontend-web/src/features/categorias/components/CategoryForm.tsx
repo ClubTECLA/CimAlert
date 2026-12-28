@@ -271,6 +271,8 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 name="etiqueta"
                 format='col'
                 label="Nombre"
+                disabled={isEdit}
+                description={isEdit ? "El nombre no se puede cambiar después de crear la categoría." : undefined}
                 value={categoryForEdit.etiqueta}
                 onChange={handleChangeInputs}
             />
