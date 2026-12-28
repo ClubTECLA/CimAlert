@@ -2793,7 +2793,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario tiene rol ciudadano */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte (aunque esta no tenga gerentes activos). Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3253,7 +3253,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario es ciudadano */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3456,7 +3456,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario es ciudadano */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3524,7 +3524,7 @@ export interface operations {
                     "application/json": components["schemas"]["error_response"];
                 };
             };
-            /** @description El usuario es ciudadano */
+            /** @description El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos. */
             403: {
                 headers: {
                     [name: string]: unknown;

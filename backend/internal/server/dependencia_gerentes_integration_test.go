@@ -154,6 +154,8 @@ func TestDependenciaSinGerentes(t *testing.T) {
 	gestor.expect(http.StatusOK, http.MethodDelete, ruta+"/historico", nil)
 	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/dependencia", asignar(e.dep, otro.dep))
 	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/dependencia", asignar(otro.dep, e.dep))
+	// Borrarlo no: no se puede deshacer.
+	gestor.expect(http.StatusForbidden, http.MethodDelete, ruta, nil)
 
 	// Con alguien ligado, ya no.
 	ligado := newTestClient(t)
@@ -168,6 +170,8 @@ func TestDependenciaSinGerentes(t *testing.T) {
 	e.suspender(ligadoID)
 	ciudadano.expect(http.StatusForbidden, http.MethodPatch, ruta+"/estado", resuelto)
 	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/estado", resuelto)
+	gestor.expect(http.StatusForbidden, http.MethodDelete, ruta, nil)
+	e.admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
 }
 
 // Omitir dependencia_id no es lo mismo que mandarlo nulo: es un 400.

@@ -56,30 +56,9 @@ func validarDependenciaActiva(ctx context.Context, q *sqlc.Queries, dependenciaI
 // dependencia -> reporte: quien la llama ya bloqueó al actor con
 // bloquearActorTx antes que el reporte.
 func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
-	rolActor, err := q.GetUserRolNameForShare(ctx, userID)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	if rolActor.Suspendido {
-		return false, nil
-	}
-	rol := rolActor.RolName
-
-	if rol == "admin" {
-		return true, nil
-	}
-	if !PuedeGestionar(rol) {
-		return false, nil
-	}
-	if reporteDependenciaID == nil {
-		// Reporte sin dependencia: cualquier gestor puede tocarlo.
-		return true, nil
-	}
-	if igualUUIDPtr(rolActor.DependenciaID, reporteDependenciaID) {
-		return true, nil
+	gestor, propio, err := permisosReporteTx(ctx, q, userID, reporteDependenciaID)
+	if err != nil || !gestor || propio {
+		return propio, err
 	}
 	// Reporte de otra dependencia: solo si ahí no hay quien lo atienda.
 	n, err := q.CountGerentesByDependenciaId(ctx, reporteDependenciaID)
@@ -87,6 +66,34 @@ func puedeTocarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID,
 		return false, err
 	}
 	return n == 0, nil
+}
+
+// puedeEliminarReporteTx es puedeTocarReporteTx sin la excepción de las
+// dependencias sin gerentes activos: borrar no se puede deshacer, así que un
+// reporte asignado solo lo borra su dependencia o un admin.
+func puedeEliminarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (bool, error) {
+	_, propio, err := permisosReporteTx(ctx, q, userID, reporteDependenciaID)
+	return propio, err
+}
+
+// permisosReporteTx dice si el usuario gestiona reportes (gestor) y si este en
+// concreto le corresponde (propio): a un admin, todos; a un gestor, los de su
+// dependencia y los que no tienen. Quien no gestiona nunca tiene propio.
+func permisosReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteDependenciaID *uuid.UUID) (gestor, propio bool, err error) {
+	actor, err := q.GetUserRolNameForShare(ctx, userID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return false, false, nil
+		}
+		return false, false, err
+	}
+	if actor.Suspendido || !PuedeGestionar(actor.RolName) {
+		return false, false, nil
+	}
+	propio = actor.RolName == "admin" ||
+		reporteDependenciaID == nil ||
+		igualUUIDPtr(actor.DependenciaID, reporteDependenciaID)
+	return true, propio, nil
 }
 
 // bloquearActorTx bloquea la fila del actor (FOR SHARE) hasta el final de la
@@ -378,7 +385,7 @@ func (s *Store) EliminarReporte(ctx context.Context, rol string, id, actorID uui
 
 		// Autorización por dependencia dentro de la misma transacción, antes
 		// de borrar.
-		puede, err := puedeTocarReporteTx(ctx, q, actorID, reporte.DependenciaID)
+		puede, err := puedeEliminarReporteTx(ctx, q, actorID, reporte.DependenciaID)
 		if err != nil {
 			return err
 		}

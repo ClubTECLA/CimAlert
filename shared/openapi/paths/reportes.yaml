@@ -162,7 +162,7 @@ reportePorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '403':
-        description: El usuario tiene rol ciudadano
+        description: El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte (aunque esta no tenga gerentes activos). Los administradores están exentos.
         content:
           application/json:
             schema:
@@ -337,7 +337,7 @@ estadoReporte:
               $ref: '#/components/schemas/ErrorResponse'
       
       '403':
-        description: El usuario es ciudadano
+        description: El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos.
         content:
           application/json:
             schema:
@@ -490,7 +490,7 @@ historicoReporte:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '403':
-        description: El usuario es ciudadano
+        description: El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos.
         content:
           application/json:
             schema:
@@ -539,7 +539,7 @@ historicoReporte:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '403':
-        description: El usuario es ciudadano
+        description: El usuario es ciudadano, o un gestor que no pertenece a la dependencia del reporte y esta tiene gerentes activos. Los administradores están exentos.
         content:
           application/json:
             schema:
