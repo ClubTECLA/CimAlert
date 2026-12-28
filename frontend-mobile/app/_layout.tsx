@@ -20,7 +20,19 @@ import {
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// Vive mientras viva el proceso, no la pantalla: en Android el servicio de ubicación de las alertas
+// lo mantiene vivo aunque se quite la app de recientes.
+let yaSeAbrio = false;
+
 export default function RootLayout() {
+  // Sin "Recordarme", reabrir la app sobre el mismo proceso también debe pedir iniciar sesión: la
+  // sesión sigue en memoria aunque no se haya guardado.
+  useEffect(() => {
+    const { modo, recordar, clear } = useSessionStore.getState();
+    if (yaSeAbrio && modo === 'usuario' && !recordar) clear();
+    yaSeAbrio = true;
+  }, []);
+
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
