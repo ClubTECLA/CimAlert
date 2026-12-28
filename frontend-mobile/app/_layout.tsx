@@ -25,14 +25,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 let yaSeAbrio = false;
 
 export default function RootLayout() {
-  // Sin "Recordarme", reabrir la app sobre el mismo proceso también debe pedir iniciar sesión: la
-  // sesión sigue en memoria aunque no se haya guardado.
-  useEffect(() => {
-    const { modo, recordar, clear } = useSessionStore.getState();
-    if (yaSeAbrio && modo === 'usuario' && !recordar) clear();
-    yaSeAbrio = true;
-  }, []);
-
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -68,6 +60,15 @@ export default function RootLayout() {
       }),
     [],
   );
+
+  // Sin "Recordarme", reabrir la app sobre el mismo proceso también debe pedir iniciar sesión: la
+  // sesión sigue en memoria aunque no se haya guardado. Va después de la suscripción de arriba (los
+  // efectos corren en orden) para que este `clear` también borre los datos de la cuenta en caché.
+  useEffect(() => {
+    const { modo, recordar, clear } = useSessionStore.getState();
+    if (yaSeAbrio && modo === 'usuario' && !recordar) clear();
+    yaSeAbrio = true;
+  }, []);
 
   // El backend rechazó la sesión (http.ts ya la cerró y la navegación vuelve sola a la Bienvenida).
   useEffect(
