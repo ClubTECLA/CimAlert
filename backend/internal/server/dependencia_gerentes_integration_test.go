@@ -120,22 +120,58 @@ func TestQuitarUltimoGerente(t *testing.T) {
 	e.admin.expect(http.StatusOK, http.MethodPatch, "/v1/dependencias/"+e.dep.String(), map[string]any{"esta_activa": false})
 }
 
-// Un histórico no cuenta como abierto, así que se puede quitar al último
-// gerente; pero entonces no se puede reabrir, ni asignarle otros reportes.
-func TestReabrirExigeGerente(t *testing.T) {
-	e := nuevoEquipo(t, 2)
-	ruta := "/v1/reportes/" + e.reporteAbierto().String() + "/historico"
-	e.admin.expect(http.StatusOK, http.MethodPut, ruta, nil)
-	e.suspender(e.gerentes[1])
-	e.admin.expect(http.StatusOK, http.MethodDelete, rutaDependenciaDe(e.gerentes[0]), nil)
+// Se puede asignar un reporte a una dependencia sin nadie ligado, y mientras
+// siga así lo atiende cualquier gestor. Cuando alguien se liga (y no está
+// suspendido), vuelve a ser solo de esa dependencia y de los administradores.
+func TestDependenciaSinGerentes(t *testing.T) {
+	e := nuevoEquipo(t, 0)
+	otro := nuevoEquipo(t, 0)
+	gestor := newTestClient(t)
+	gestor.loginComo("rescatista")
+	ciudadano := newTestClient(t)
+	ciudadano.login()
+	e.reporteAbierto() // también se puede crear ya asignado
 
-	e.admin.expect(http.StatusConflict, http.MethodDelete, ruta, nil)
-	e.admin.expect(http.StatusBadRequest, http.MethodPost, "/v1/reportes", map[string]any{
-		"incidente_id": incidenteSocavon, "latitude": 32.5149, "longitude": -117.0382, "dependencia_id": e.dep,
-	})
+	id := ciudadano.crearReporte().Id
+	ruta := "/v1/reportes/" + id.String()
+	asignar := func(de, a any) map[string]any {
+		return map[string]any{"dependencia_id": a, "dependencia_id_esperada": de}
+	}
+	ciudadano.expect(http.StatusForbidden, http.MethodPatch, ruta+"/dependencia", asignar(nil, e.dep))
+	e.admin.expect(http.StatusOK, http.MethodPatch, ruta+"/dependencia", asignar(nil, e.dep))
 
-	e.admin.expect(http.StatusOK, http.MethodPut, rutaDependenciaDe(e.gerentes[0]), map[string]any{"dependencia_id": e.dep})
-	e.admin.expect(http.StatusOK, http.MethodDelete, ruta, nil)
+	// El ciudadano lo ve asignado en su lista y en el detalle.
+	if r := decode[httpapi.Reporte](t, ciudadano.expect(http.StatusOK, http.MethodGet, ruta, nil)); r.DependenciaId == nil || *r.DependenciaId != e.dep {
+		t.Fatalf("detalle del ciudadano: dependencia = %v, quería %s", r.DependenciaId, e.dep)
+	}
+	mios := decode[[]httpapi.ReporteResumen](t, ciudadano.expect(http.StatusOK, http.MethodGet, "/v1/reportes/me", nil))
+	if len(mios) != 1 || mios[0].DependenciaId == nil || *mios[0].DependenciaId != e.dep {
+		t.Fatalf("mis reportes = %+v, quería uno asignado a %s", mios, e.dep)
+	}
+
+	// Un gestor sin dependencia lo puede archivar, reabrir y pasar a otra.
+	gestor.expect(http.StatusOK, http.MethodPut, ruta+"/historico", nil)
+	gestor.expect(http.StatusOK, http.MethodDelete, ruta+"/historico", nil)
+	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/dependencia", asignar(e.dep, otro.dep))
+	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/dependencia", asignar(otro.dep, e.dep))
+	// Borrarlo no: no se puede deshacer.
+	gestor.expect(http.StatusForbidden, http.MethodDelete, ruta, nil)
+
+	// Con alguien ligado, ya no.
+	ligado := newTestClient(t)
+	ligado.loginComo("rescatista")
+	ligadoID := ligado.usuarioActual()
+	e.admin.expect(http.StatusOK, http.MethodPut, rutaDependenciaDe(ligadoID), map[string]any{"dependencia_id": e.dep})
+	resuelto := map[string]any{"estado": "Resuelto"}
+	gestor.expect(http.StatusForbidden, http.MethodPatch, ruta+"/estado", resuelto)
+	gestor.expect(http.StatusForbidden, http.MethodPatch, ruta+"/dependencia", asignar(e.dep, nil))
+
+	// Un suspendido no cuenta: otra vez lo atiende cualquiera.
+	e.suspender(ligadoID)
+	ciudadano.expect(http.StatusForbidden, http.MethodPatch, ruta+"/estado", resuelto)
+	gestor.expect(http.StatusOK, http.MethodPatch, ruta+"/estado", resuelto)
+	gestor.expect(http.StatusForbidden, http.MethodDelete, ruta, nil)
+	e.admin.expect(http.StatusNoContent, http.MethodDelete, ruta, nil)
 }
 
 // Omitir dependencia_id no es lo mismo que mandarlo nulo: es un 400.
@@ -204,7 +240,7 @@ func TestGerentesConcurrentes(t *testing.T) {
 }
 
 // Las mismas filas bloqueadas por dos caminos a la vez no acaban en un 500 (por
-// un bloqueo mutuo o una clave foránea) ni dejan reportes abiertos sin gerente.
+// un bloqueo mutuo o una clave foránea).
 func TestBloqueosDependenciaSinErrores(t *testing.T) {
 	revisar := func(caso string, status []int) {
 		t.Helper()
@@ -245,23 +281,19 @@ func TestBloqueosDependenciaSinErrores(t *testing.T) {
 		h := nuevoEquipo(t, 1)
 		ruta := "/v1/reportes/" + h.reporteAbierto().String() + "/historico"
 		h.admin.expect(http.StatusOK, http.MethodPut, ruta, nil)
-		status := h.aLaVez(
+		revisar("reabrir y quitar gerente", h.aLaVez(
 			func() *httptest.ResponseRecorder { return h.admin.do(http.MethodDelete, ruta, nil) },
 			func() *httptest.ResponseRecorder {
 				return h.admin.do(http.MethodDelete, rutaDependenciaDe(h.gerentes[0]), nil)
 			},
-		)
-		revisar("reabrir y quitar gerente", status)
-		if status[0] == http.StatusOK && status[1] == http.StatusOK {
-			t.Fatal("el reporte se reabrió y su dependencia se quedó sin gerentes")
-		}
+		))
 	}
 }
 
 // Al asignarle una dependencia a un reporte, mientras se espera a la
-// dependencia el reporte sigue libre. Reabrir un histórico bloquea primero la
-// dependencia y luego el reporte: con el orden contrario aquí, las dos
-// peticiones se esperarían entre sí y una acabaría en 500.
+// dependencia el reporte sigue libre. Cambiar el rol de un gerente bloquea
+// primero la dependencia y luego sus reportes: con el orden contrario aquí, las
+// dos peticiones se esperarían entre sí y una acabaría en 500.
 func TestAsignarReporteBloqueaAntesLaDependencia(t *testing.T) {
 	e := nuevoEquipo(t, 1)
 	reporte := e.admin.crearReporte().Id
@@ -376,7 +408,7 @@ func TestGestionarReporteMientrasSeQuitaAlGerente(t *testing.T) {
 		revisar(t, status, []int{http.StatusOK, http.StatusOK})
 	})
 
-	// Otro gerente reabre el reporte a la vez: retiene la dependencia y espera
+	// Otro gerente asigna el reporte a la vez: retiene la dependencia y espera
 	// el reporte. Al degradado le toca después de perder el rol: 403.
 	for _, caso := range []struct {
 		nombre, metodo, sufijo string
@@ -390,9 +422,11 @@ func TestGestionarReporteMientrasSeQuitaAlGerente(t *testing.T) {
 			otro, _ := e.gerente()
 			gerente, id := e.gerente()
 			ruta := "/v1/reportes/" + e.reporteAbierto().String()
-			e.admin.expect(http.StatusOK, http.MethodPut, ruta+"/historico", nil)
 			status := e.enOrden(`SELECT 1 FROM dependencias WHERE id = $1 FOR UPDATE`, e.dep,
-				func() *httptest.ResponseRecorder { return otro.do(http.MethodDelete, ruta+"/historico", nil) },
+				func() *httptest.ResponseRecorder {
+					return otro.do(http.MethodPatch, ruta+"/dependencia",
+						map[string]any{"dependencia_id": e.dep, "dependencia_id_esperada": e.dep})
+				},
 				func() *httptest.ResponseRecorder {
 					return e.admin.do(http.MethodPatch, cambiarRolRuta(id), map[string]any{"rol": "ciudadano"})
 				},
@@ -400,6 +434,36 @@ func TestGestionarReporteMientrasSeQuitaAlGerente(t *testing.T) {
 			)
 			revisar(t, status, []int{http.StatusOK, http.StatusOK, http.StatusForbidden})
 		})
+	}
+}
+
+// Se reabre un histórico a la vez que su único gerente pasa a ciudadano. Gane
+// quien gane, el reporte sigue asignado: si ya está abierto, el gerente no se
+// puede ir; si el gerente se fue antes, el reporte se reabre como estaba.
+func TestReabrirMientrasSeVaElUltimoGerente(t *testing.T) {
+	for _, reabrePrimero := range []bool{true, false} {
+		e := nuevoEquipo(t, 1)
+		otroAdmin := newTestClient(t)
+		otroAdmin.loginComo("admin")
+		ruta := "/v1/reportes/" + e.reporteAbierto().String()
+		e.admin.expect(http.StatusOK, http.MethodPut, ruta+"/historico", nil)
+
+		reabrir := func() *httptest.ResponseRecorder { return otroAdmin.do(http.MethodDelete, ruta+"/historico", nil) }
+		degradar := func() *httptest.ResponseRecorder {
+			return e.admin.do(http.MethodPatch, cambiarRolRuta(e.gerentes[0]), map[string]any{"rol": "ciudadano"})
+		}
+		peticiones, quiero := []func() *httptest.ResponseRecorder{degradar, reabrir}, []int{http.StatusOK, http.StatusOK}
+		if reabrePrimero {
+			peticiones, quiero = []func() *httptest.ResponseRecorder{reabrir, degradar}, []int{http.StatusOK, http.StatusConflict}
+		}
+		status := e.enOrden(`SELECT 1 FROM dependencias WHERE id = $1 FOR UPDATE`, e.dep, peticiones...)
+		if !slices.Equal(status, quiero) {
+			t.Fatalf("reabre primero = %v: status = %v, quería %v", reabrePrimero, status, quiero)
+		}
+		r := decode[httpapi.Reporte](t, e.admin.expect(http.StatusOK, http.MethodGet, ruta, nil))
+		if r.DependenciaId == nil || *r.DependenciaId != e.dep {
+			t.Fatalf("reabre primero = %v: dependencia = %v, quería %s", reabrePrimero, r.DependenciaId, e.dep)
+		}
 	}
 }
 

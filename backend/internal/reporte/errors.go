@@ -27,14 +27,11 @@ var (
 	ErrAsignarDependenciaNoPermitido = errors.New("rol no puede asignar dependencia al reporte")
 	ErrDependenciaConflicto          = errors.New("dependencia actual no coincide")
 	ErrDependenciaSinPermiso         = errors.New("el usuario no pertenece a la dependencia del reporte")
-	// ErrReabrirSinGerentes: quitar la marca de histórico dejaría abierto un
-	// reporte de una dependencia sin gerentes activos.
-	ErrReabrirSinGerentes  = errors.New("la dependencia del reporte no tiene gerentes activos")
-	ErrReporteModificado   = errors.New("el reporte fue modificado por otra operacion")
-	ErrExportarNoPermitido = errors.New("rol no puede exportar reportes")
-	ErrPeriodoInvalido     = errors.New("periodo invalido")
-	ErrIncidenteInvalido   = errors.New("incidente_id fuera de rango")
-	ErrDemasiadosReportes  = errors.New("demasiados reportes para exportar")
+	ErrReporteModificado             = errors.New("el reporte fue modificado por otra operacion")
+	ErrExportarNoPermitido           = errors.New("rol no puede exportar reportes")
+	ErrPeriodoInvalido               = errors.New("periodo invalido")
+	ErrIncidenteInvalido             = errors.New("incidente_id fuera de rango")
+	ErrDemasiadosReportes            = errors.New("demasiados reportes para exportar")
 )
 
 // ReglasHTTP dice con qué status y mensaje responde la API cada error de
@@ -59,7 +56,6 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrAsignarDependenciaNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede asignar una dependencia al reporte"},
 	{Err: ErrDependenciaConflicto, Status: http.StatusConflict, Message: "la dependencia actual del reporte no coincide con la esperada"},
 	{Err: ErrDependenciaSinPermiso, Status: http.StatusForbidden, Message: "el usuario no pertenece a la dependencia del reporte"},
-	{Err: ErrReabrirSinGerentes, Status: http.StatusConflict, Message: "la dependencia del reporte no tiene gerentes activos; asígnale uno o cambia la dependencia del reporte"},
 	{Err: ErrReporteModificado, Status: http.StatusConflict, Message: "el reporte fue modificado por otra operacion, vuelve a leerlo e intenta de nuevo"},
 	{Err: ErrExportarNoPermitido, Status: http.StatusForbidden, Message: "un ciudadano no puede exportar reportes"},
 	{Err: ErrPeriodoInvalido, Status: http.StatusBadRequest, Message: "el periodo es inválido: desde no puede ser posterior a hasta"},
