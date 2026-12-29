@@ -30,6 +30,11 @@ export default function EditCapacidadModal({ centro }: EditCapacidadModalProps) 
             setError(leida.error);
             return;
         }
+        // Sin cambios no hay nada que guardar (el backend rechaza un cuerpo vacío).
+        if (Object.keys(leida.cambios).length === 0) {
+            closeModal();
+            return;
+        }
         setError(null);
         setSaving(true);
         try {

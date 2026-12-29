@@ -105,8 +105,8 @@ export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
             disabled: !admin, tooltip: admin ? "Eliminar definitivamente" : SOLO_ADMIN,
             onClick: () => openModal("Confirmar eliminación de centro", {
                 centro,
-                // Reemplaza el detalle en el historial: "atrás" no debe volver a un centro que ya no existe.
-                onDeleted: () => openPanel("Centros", {}, { replace: true }),
+                // "Atrás" no debe volver a un centro que ya no existe, tampoco a una visita anterior.
+                onDeleted: () => openPanel("Centros", {}, { replace: true, forgetCurrent: true }),
             }, { fullFocus: true }),
         },
     ];

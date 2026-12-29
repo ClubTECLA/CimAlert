@@ -12,17 +12,21 @@ const leerEntero = (texto: string) => {
 export type OcupacionLeida = { cambios: ApiActualizarCentroRequest } | { error: string };
 
 /**
- * Lee el formulario de capacidad de un refugio. "Personas" solo puede ir vacío si nunca se registraron: el backend no
+ * Lee el formulario de capacidad de un refugio y devuelve solo lo que cambió respecto a "centro", que es como estaba al
+ * abrirlo: mandar también lo que no se tocó pisaría lo que otro administrador haya guardado mientras tanto. "Personas" solo puede ir vacío si nunca se registraron: el backend no
  * permite borrar el dato, y dejarlo vacío conservaría el anterior sin avisar.
  */
-export function leerOcupacion(capacidadTexto: string, personasTexto: string, { cantidad }: Pick<ApiCentro, "cantidad">): OcupacionLeida {
+export function leerOcupacion(capacidadTexto: string, personasTexto: string, centro: Pick<ApiCentro, "capacidad" | "cantidad">): OcupacionLeida {
     const capacidad = leerEntero(capacidadTexto);
     if (capacidad === null) return { error: "La capacidad debe ser un número entero de 0 o más." };
 
-    if (personasTexto.trim() === "" && cantidad === null) return { cambios: { capacidad } };
+    const cambios: ApiActualizarCentroRequest = {};
+    if (capacidad !== centro.capacidad) cambios.capacidad = capacidad;
+    if (personasTexto.trim() === "" && centro.cantidad === null) return { cambios };
 
     const personas = leerEntero(personasTexto);
     if (personas === null) return { error: "Las personas en el refugio deben ser un número entero de 0 o más." };
     if (personas > capacidad) return { error: "Las personas en el refugio no pueden ser más que su capacidad." };
-    return { cambios: { capacidad, cantidad: personas } };
+    if (personas !== centro.cantidad) cambios.cantidad = personas;
+    return { cambios };
 }

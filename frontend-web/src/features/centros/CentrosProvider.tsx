@@ -17,8 +17,10 @@ import { CentrosContext, type CentrosContextType } from "./CentrosContext.ts";
 // Mientras no llegan los tipos se expone un Map vacío y estable.
 const NO_TIPOS = new Map<number, ApiTipoCentro>();
 
+const tieneStatus = (error: unknown, status: number) => error instanceof Error && "status" in error && error.status === status;
+
 // Otro administrador lo eliminó antes.
-const yaNoExiste = (error: unknown) => error instanceof Error && "status" in error && error.status === 404;
+const yaNoExiste = (error: unknown) => tieneStatus(error, 404);
 
 export function CentrosProvider({ children }: { children: ReactNode }) {
     const { isAuthenticated } = useAuth();
@@ -131,7 +133,14 @@ export function CentrosProvider({ children }: { children: ReactNode }) {
             recargarTrasCambio();
             return centro;
         } catch (error) {
-            if (yaNoExiste(error) && session === sessionRef.current) quitar(centroId);
+            if (session !== sessionRef.current) throw error;
+            if (yaNoExiste(error)) quitar(centroId);
+            // El formulario ya validó sus datos: si el servidor los rechaza es porque el valor que no se mandó cambió
+            // mientras tanto y ya no cuadran. Se recarga para que al reabrirlo salga el actual.
+            if (tieneStatus(error, 400)) {
+                recargarTrasCambio();
+                throw new Error("Otro administrador cambió la ocupación de este refugio. Cierra y vuelve a abrir para ver los datos actuales.", { cause: error });
+            }
             throw error;
         }
     }, [recargarTrasCambio, quitar]);

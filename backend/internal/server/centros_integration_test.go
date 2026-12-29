@@ -213,6 +213,8 @@ func TestCentros(t *testing.T) {
 		// La capacidad nueva se compara con la cantidad ya guardada (30).
 		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"capacidad": 29})
 		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"capacidad": -1})
+		// Un campo mal escrito se rechaza en vez de ignorarse.
+		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"capacidad": 80, "cantidadd": 30})
 		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{})
 
 		got = decode[httpapi.Centro](t, tc.expect(http.StatusOK, http.MethodGet, ruta, nil))

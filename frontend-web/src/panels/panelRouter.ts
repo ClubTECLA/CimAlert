@@ -20,9 +20,11 @@ export function openPanel(
 
     if (options.replace) {
         // El destino no debe quedar también en el historial; "atrás" no debe regresar a él.
+        const dropped = new Set([entryKey(next)]);
+        if (options.forgetCurrent && state.current) dropped.add(entryKey(state.current));
         return {
             current: next,
-            history: state.history.filter((item) => entryKey(item) !== entryKey(next)),
+            history: state.history.filter((item) => !dropped.has(entryKey(item))),
         };
     }
 
