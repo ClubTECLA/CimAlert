@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { useAppActiva } from '@/hooks/useAppActiva';
-import { opcionesDeActualizacion } from './actualizacion';
+import { detenerActualizacion, opcionesDeActualizacion } from './actualizacion';
 import { refugiosApi } from './api';
 import { direccionDeCoordenadas } from './direccion';
 import type { Refugio } from './types';
@@ -16,11 +17,20 @@ export const refugiosKeys = {
 export function useRefugios(habilitado: boolean) {
   const appActiva = useAppActiva();
   const enfocada = useIsFocused();
-  return useQuery({
+  const queryClient = useQueryClient();
+  const visibles = habilitado && appActiva && enfocada;
+  const consulta = useQuery({
     queryKey: refugiosKeys.all,
     queryFn: () => refugiosApi.listar(),
-    ...opcionesDeActualizacion(habilitado && appActiva && enfocada),
+    ...opcionesDeActualizacion(visibles),
   });
+
+  // Después de `useQuery`, para que al cancelar la consulta ya esté apagada.
+  useEffect(() => {
+    if (!visibles) void detenerActualizacion(queryClient, refugiosKeys.all);
+  }, [visibles, queryClient]);
+
+  return consulta;
 }
 
 /** Dirección para mostrar: la del refugio si ya la trae (mocks) y, si no, la que resuelve Nominatim desde sus

@@ -1,4 +1,4 @@
-import type { Query } from '@tanstack/react-query';
+import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
 
 /** Cada cuánto se vuelven a pedir los refugios mientras se ven en el mapa; el mismo ritmo que el panel web. */
 export const REFUGIOS_INTERVALO_MS = 30_000;
@@ -16,4 +16,10 @@ export function opcionesDeActualizacion(visibles: boolean) {
     refetchInterval: (consulta: Pick<Query, 'state'>) =>
       consulta.state.data === undefined ? (false as const) : REFUGIOS_INTERVALO_MS,
   };
+}
+
+/** Al dejar de ver los refugios, descarta la petición en curso y su reintento pendiente: apagar la consulta (`enabled`)
+ * solo detiene las siguientes. Conserva los datos que ya había. */
+export function detenerActualizacion(cliente: QueryClient, queryKey: QueryKey) {
+  return cliente.cancelQueries({ queryKey, exact: true });
 }

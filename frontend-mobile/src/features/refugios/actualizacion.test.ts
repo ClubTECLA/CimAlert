@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environmentManager, isServer, QueryClient, QueryObserver } from '@tanstack/react-query';
-import { opcionesDeActualizacion, REFUGIOS_INTERVALO_MS } from './actualizacion';
+import { detenerActualizacion, opcionesDeActualizacion, REFUGIOS_INTERVALO_MS } from './actualizacion';
+
+/** Lo que React Query espera antes del primer reintento. */
+const ESPERA_REINTENTO_MS = 1_000;
 
 const pasar = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -17,7 +20,6 @@ describe('opcionesDeActualizacion', () => {
   const opciones = (visibles: boolean) => ({
     queryKey: ['refugios'],
     queryFn: pedir,
-    retry: false,
     ...opcionesDeActualizacion(visibles),
   });
 
@@ -30,7 +32,8 @@ describe('opcionesDeActualizacion', () => {
     vi.useFakeTimers();
     let personas = 0;
     pedir.mockReset().mockImplementation(async () => personas++);
-    cliente = new QueryClient();
+    // Los mismos reintentos que `lib/query-client`, que no se puede importar aquí porque carga NetInfo.
+    cliente = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
   });
 
   afterEach(() => {
@@ -69,20 +72,49 @@ describe('opcionesDeActualizacion', () => {
     expect(observador.getCurrentResult().data).toBe(1);
   });
 
-  it('si falla una recarga conserva los que había y lo vuelve a intentar', async () => {
+  it('al dejar de verlos no sale el reintento de una recarga fallida', async () => {
     observar(true);
     await pasar(0);
     pedir.mockRejectedValueOnce(new Error('sin servidor'));
     await pasar(REFUGIOS_INTERVALO_MS);
+    expect(pedir).toHaveBeenCalledTimes(2);
+
+    observador.setOptions(opciones(false));
+    await detenerActualizacion(cliente, ['refugios']);
+    await pasar(REFUGIOS_INTERVALO_MS * 3);
+    expect(pedir).toHaveBeenCalledTimes(2);
+    expect(observador.getCurrentResult()).toMatchObject({ data: 0, isError: false });
+
+    observador.setOptions(opciones(true));
+    await pasar(0);
+    expect(pedir).toHaveBeenCalledTimes(3);
+    expect(observador.getCurrentResult().data).toBe(1);
+  });
+
+  it('si falla una recarga y el reintento sale bien no llega a haber error', async () => {
+    observar(true);
+    await pasar(0);
+    pedir.mockRejectedValueOnce(new Error('sin servidor'));
+    await pasar(REFUGIOS_INTERVALO_MS);
+    expect(observador.getCurrentResult()).toMatchObject({ data: 0, isError: false });
+    await pasar(ESPERA_REINTENTO_MS);
+    expect(observador.getCurrentResult()).toMatchObject({ data: 1, isError: false });
+  });
+
+  it('si también falla el reintento conserva los que había y los pide en el siguiente intervalo', async () => {
+    observar(true);
+    await pasar(0);
+    pedir.mockRejectedValueOnce(new Error('sin servidor')).mockRejectedValueOnce(new Error('sin servidor'));
+    await pasar(REFUGIOS_INTERVALO_MS + ESPERA_REINTENTO_MS);
     expect(observador.getCurrentResult()).toMatchObject({ data: 0, isError: true });
     await pasar(REFUGIOS_INTERVALO_MS);
     expect(observador.getCurrentResult()).toMatchObject({ data: 1, isError: false });
   });
 
-  it('si falla la primera carga no insiste solo', async () => {
+  it('si falla la primera carga la reintenta una vez y no insiste más', async () => {
     pedir.mockRejectedValue(new Error('401'));
     observar(true);
     await pasar(REFUGIOS_INTERVALO_MS * 3);
-    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(pedir).toHaveBeenCalledTimes(2);
   });
 });
