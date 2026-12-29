@@ -44,7 +44,7 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true); // Solo se usa en la pestaña de login; en registro siempre se recuerda.
 
   const [enviando, setEnviando] = useState(false);
 
