@@ -23,7 +23,7 @@ tags:
   - name: Roles
     description: Consulta administrativa del catálogo de roles del sistema.
   - name: Centros
-    description: Consulta de centros y registro de nuevos centros con su ubicación.
+    description: Consulta, registro, cambio de ocupación y eliminación de centros.
   - name: Tipos de centro
     description: Consulta y registro de categorías del catálogo de tipos de centro.
   - name: Dependencias
@@ -345,6 +345,8 @@ components:
       $ref: './schemas/centros/centro.yaml'
     CrearCentroRequest:
       $ref: './schemas/centros/crear_centro_request.yaml'
+    ActualizarCentroRequest:
+      $ref: './schemas/centros/actualizar_centro_request.yaml'
     NivelRiesgo:
       $ref: './schemas/riesgo/nivel_riesgo.yaml'
     CeldaCalor:

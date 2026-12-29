@@ -197,4 +197,61 @@ func TestCentros(t *testing.T) {
 		tc.t = t
 		tc.expect(http.StatusNotFound, http.MethodGet, "/v1/centro/"+uuid.NewString(), nil)
 	})
+
+	t.Run("admin cambia la ocupación y queda en historial", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		ruta := "/v1/centro/" + creado.Id.String()
+
+		got := decode[httpapi.Centro](t, tc.expect(http.StatusOK, http.MethodPatch, ruta, map[string]any{"capacidad": 80, "cantidad": 30}))
+		if got.Capacidad == nil || *got.Capacidad != 80 || got.Cantidad == nil || *got.Cantidad != 30 {
+			t.Fatalf("ocupación = %+v, quería 30 de 80", got)
+		}
+		if got.Nombre != creado.Nombre || got.TipoCentro != creado.TipoCentro || !got.Activo {
+			t.Errorf("cambió algo más que la ocupación: %+v", got)
+		}
+		// La capacidad nueva se compara con la cantidad ya guardada (30).
+		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"capacidad": 29})
+		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{"capacidad": -1})
+		tc.expect(http.StatusBadRequest, http.MethodPatch, ruta, map[string]any{})
+
+		got = decode[httpapi.Centro](t, tc.expect(http.StatusOK, http.MethodGet, ruta, nil))
+		if *got.Capacidad != 80 || *got.Cantidad != 30 {
+			t.Errorf("tras los rechazos quedó %d de %d, quería 30 de 80", *got.Cantidad, *got.Capacidad)
+		}
+		if n := contarHistorial(t, "centro.actualizar", "centro", creado.Id.String()); n != 1 {
+			t.Errorf("centro.actualizar: %d eventos, quería 1", n)
+		}
+	})
+
+	t.Run("ciudadano no puede cambiar ni eliminar", func(t *testing.T) {
+		tc := *ciudadano
+		tc.t = t
+		ruta := "/v1/centro/" + creado.Id.String()
+		tc.expect(http.StatusForbidden, http.MethodPatch, ruta, map[string]any{"capacidad": 1})
+		tc.expect(http.StatusForbidden, http.MethodDelete, ruta, nil)
+	})
+
+	t.Run("admin elimina de forma definitiva", func(t *testing.T) {
+		tc := *admin
+		tc.t = t
+		id := creado.Id.String()
+		tc.expect(http.StatusNoContent, http.MethodDelete, "/v1/centro/"+id, nil)
+
+		tc.expect(http.StatusNotFound, http.MethodGet, "/v1/centro/"+id, nil)
+		tc.expect(http.StatusNotFound, http.MethodDelete, "/v1/centro/"+id, nil)
+		tc.expect(http.StatusNotFound, http.MethodPatch, "/v1/centro/"+id, map[string]any{"capacidad": 1})
+		for _, c := range decode[[]httpapi.Centro](t, tc.expect(http.StatusOK, http.MethodGet, "/v1/centro?incluir_inactivos=true", nil)) {
+			if c.Id == creado.Id {
+				t.Error("el centro eliminado sigue en el listado")
+			}
+		}
+		if n := contarHistorial(t, "centro.eliminar", "centro", id); n != 1 {
+			t.Errorf("centro.eliminar: %d eventos, quería 1", n)
+		}
+		ev := ultimoHistorial(t, "centro", id)
+		if ev.ActorID == nil || *ev.ActorID != adminID {
+			t.Errorf("actor = %v, quería %v", ev.ActorID, adminID)
+		}
+	})
 }

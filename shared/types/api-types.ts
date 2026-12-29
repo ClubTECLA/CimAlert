@@ -803,10 +803,18 @@ export interface paths {
         get: operations["obtenerCentro"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Eliminar un centro
+         * @description Borra un centro de forma definitiva; no se puede deshacer. Solo los administradores pueden hacerlo. El borrado queda en el historial.
+         */
+        delete: operations["eliminarCentro"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Actualizar la ocupación de un centro
+         * @description Cambia la capacidad y/o la cantidad de personas de un centro. Solo los administradores pueden hacerlo.
+         */
+        patch: operations["actualizarCentro"];
         trace?: never;
     };
     "/dependencias": {
@@ -1159,6 +1167,7 @@ export interface components {
         CrearTipoCentroRequest: components["schemas"]["crear_tipo_centro_request"];
         Centro: components["schemas"]["centro"];
         CrearCentroRequest: components["schemas"]["crear_centro_request"];
+        ActualizarCentroRequest: components["schemas"]["actualizar_centro_request"];
         NivelRiesgo: components["schemas"]["nivel_riesgo"];
         CeldaCalor: components["schemas"]["celda_calor"];
         MapaCalor: components["schemas"]["mapa_calor"];
@@ -1981,6 +1990,19 @@ export interface components {
              * @default true
              */
             activo?: boolean;
+        };
+        /** @description Ocupación de un centro. Se envía al menos uno de los dos campos; el que se omite conserva su valor. */
+        actualizar_centro_request: {
+            /**
+             * @description Capacidad máxima de personas.
+             * @example 80
+             */
+            capacidad?: number;
+            /**
+             * @description Personas que hay en el centro. No puede ser mayor que la capacidad que quede guardada (si no, 400).
+             * @example 30
+             */
+            cantidad?: number;
         };
         /** @description Dependencia a la que puede asignarse un reporte. */
         dependencia: {
@@ -5521,6 +5543,144 @@ export interface operations {
             };
             /** @description No autenticado */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Centro no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    eliminarCentro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del centro. */
+                centroId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Centro eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ID de centro inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Centro no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    actualizarCentro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del centro. */
+                centroId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["actualizar_centro_request"];
+            };
+        };
+        responses: {
+            /** @description Centro actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["centro"];
+                };
+            };
+            /** @description Datos inválidos (p. ej. cantidad mayor que capacidad, o ningún campo) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description El usuario no tiene rol de administrador */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
