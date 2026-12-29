@@ -398,7 +398,9 @@ func (s *Store) SuspenderUsuarioTx(ctx context.Context, actorID, userID uuid.UUI
 
 		// A diferencia de ValidarQuedanGerentes, aquí el último se protege
 		// aunque la dependencia no tenga reportes abiertos.
-		if u.DependenciaID != nil && !strings.EqualFold(rol, "ciudadano") {
+		// Exacto, como la consulta que cuenta: un rol renombrado a "CIUDADANO"
+		// sí es personal de la dependencia.
+		if u.DependenciaID != nil && rol != "ciudadano" {
 			// El bloqueo evita que dos suspensiones o bajas a la vez cuenten
 			// lo mismo.
 			if err := q.LockDependencias(ctx, []uuid.UUID{*u.DependenciaID}); err != nil {

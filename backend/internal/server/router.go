@@ -312,7 +312,16 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 					return
 				}
 
-				ticket, err := tickets.Crear(userID)
+				estado, err := estadoDe(c.Request.Context(), userID)
+				if err != nil {
+					slog.ErrorContext(c.Request.Context(), "error consultando el usuario para el ticket SSE", "error", err)
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"message": "no se pudo generar el ticket",
+					})
+					return
+				}
+
+				ticket, err := tickets.Crear(userID, estado.SesionVersion)
 				if err != nil {
 					slog.Error("error generando ticket SSE", "error", err)
 					c.JSON(http.StatusInternalServerError, gin.H{
@@ -329,13 +338,13 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 
 		// Endpoint SSE: autentica mediante un ticket temporal de un solo uso.
 		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, tickets,
-			func(ctx context.Context, userID uuid.UUID) bool {
+			func(ctx context.Context, userID uuid.UUID, sesionVersion int) bool {
 				estado, err := estadoDe(ctx, userID)
 				if err != nil {
 					slog.ErrorContext(ctx, "error consultando el usuario del ticket SSE", "error", err)
 					return false
 				}
-				return !estado.Suspendido
+				return !estado.Suspendido && estado.SesionVersion == sesionVersion
 			}))
 	}
 

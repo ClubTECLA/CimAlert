@@ -174,6 +174,27 @@ func TestSuspenderUltimoDeDependencia(t *testing.T) {
 	e.admin.expect(http.StatusNoContent, http.MethodPost, rutaSuspender(unico), nil)
 }
 
+// Un rol renombrado a "CIUDADANO" no es el de ciudadano: su último usuario
+// activo en una dependencia tampoco se suspende.
+func TestSuspenderUltimoConRolParecidoACiudadano(t *testing.T) {
+	e := nuevoEquipo(t, 1)
+	ejecutar(t, `INSERT INTO roles (nombre) VALUES ('CIUDADANO')`)
+	t.Cleanup(func() {
+		ctx := context.Background()
+		_, err := testPool(t).Exec(ctx, `UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = 'ciudadano')
+			WHERE rol_id = (SELECT id FROM roles WHERE nombre = 'CIUDADANO')`)
+		if err == nil {
+			_, err = testPool(t).Exec(ctx, `DELETE FROM roles WHERE nombre = 'CIUDADANO'`)
+		}
+		if err != nil {
+			t.Errorf("quitando el rol de prueba: %v", err)
+		}
+	})
+	ejecutar(t, `UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = 'CIUDADANO') WHERE id = $1`, e.gerentes[0])
+
+	e.admin.expect(http.StatusConflict, http.MethodPost, rutaSuspender(e.gerentes[0]), nil)
+}
+
 // Dos suspensiones a la vez no dejan la dependencia sin usuarios activos.
 func TestSuspenderConcurrente(t *testing.T) {
 	for range 5 {
@@ -189,12 +210,14 @@ func TestSuspenderConcurrente(t *testing.T) {
 	}
 }
 
-// Suspender corta el stream SSE abierto y anula un ticket ya pedido.
+// Suspender corta el stream SSE abierto y anula los tickets ya pedidos, también
+// después de reactivar.
 func TestSuspenderCierraTiempoReal(t *testing.T) {
 	hub := realtime.NewHub()
 	admin := nuevoAdmin(t, conTiempoReal(hub))
 	c := newTestClient(t, conTiempoReal(hub))
-	c.login()
+	email, password := c.loginComoConCredenciales("ciudadano")
+	id := c.usuarioActual()
 
 	srv := httptest.NewServer(c.router)
 	defer srv.Close()
@@ -221,9 +244,9 @@ func TestSuspenderCierraTiempoReal(t *testing.T) {
 	if abierto.StatusCode != http.StatusOK {
 		t.Fatalf("stream: status = %d, quería 200", abierto.StatusCode)
 	}
-	sinUsar := pedirTicket()
+	sinUsar, paraDespues := pedirTicket(), pedirTicket()
 
-	admin.expect(http.StatusNoContent, http.MethodPost, rutaSuspender(c.usuarioActual()), nil)
+	admin.expect(http.StatusNoContent, http.MethodPost, rutaSuspender(id), nil)
 
 	// Si el servidor no cerrara la conexión, la lectura vencería con ctx.
 	if _, err := io.ReadAll(abierto.Body); err != nil {
@@ -236,4 +259,17 @@ func TestSuspenderCierraTiempoReal(t *testing.T) {
 		t.Errorf("ticket anterior: status = %d, quería 401", res.StatusCode)
 	}
 	c.expect(http.StatusUnauthorized, http.MethodPost, "/v1/reportes/stream-ticket", nil)
+
+	admin.expect(http.StatusNoContent, http.MethodPost, rutaReactivar(id), nil)
+	viejo := abrir(paraDespues)
+	defer func() { _ = viejo.Body.Close() }()
+	if viejo.StatusCode != http.StatusUnauthorized {
+		t.Errorf("ticket anterior, ya reactivado: status = %d, quería 401", viejo.StatusCode)
+	}
+	c.reloginar(email, password)
+	nuevo := abrir(pedirTicket())
+	defer func() { _ = nuevo.Body.Close() }()
+	if nuevo.StatusCode != http.StatusOK {
+		t.Errorf("ticket nuevo: status = %d, quería 200", nuevo.StatusCode)
+	}
 }

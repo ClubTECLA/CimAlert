@@ -214,6 +214,8 @@ Para volver a la versión anterior hay dos caminos:
 
 2. **Bajar la migración** con `migrate ... down 1` usando los archivos de la versión **nueva** (la anterior no tiene el `.down.sql`), y después levantar la versión anterior. Conserva lo escrito después del despliegue, pero solo deshace lo que dice su `.down.sql`.
 
+Al bajar `011_suspender_usuarios`, cambia además `JWT_SECRET` en el `.env` antes de levantar la versión anterior: esa versión no sabe de suspensiones y aceptaría los tokens de acceso anulados que todavía no vencen.
+
 Lo que **no** deshace el down de `007_editar_tags_incidente`, y por lo que en ese caso conviene el respaldo:
 
 - Los tags que se eliminaron con `PUT /incidentes/{id}` (y las confirmaciones que tenían en los reportes), los renombres y los cambios de peso hechos por la API.

@@ -15,8 +15,9 @@ var ErrTicketInvalido = errors.New("ticket inválido o expirado")
 const intervaloLimpieza = 30 * time.Second
 
 type ticketInfo struct {
-	userID   uuid.UUID
-	expiraEn time.Time
+	userID        uuid.UUID
+	sesionVersion int // la del dueño al pedirlo
+	expiraEn      time.Time
 }
 
 type TicketManager struct {
@@ -33,7 +34,9 @@ func NewTicketManager() *TicketManager {
 	}
 }
 
-func (m *TicketManager) Crear(userID uuid.UUID) (string, error) {
+// Crear emite un ticket de un solo uso. sesionVersion permite rechazarlo si
+// entre tanto suspendieron la cuenta, aunque ya esté reactivada.
+func (m *TicketManager) Crear(userID uuid.UUID, sesionVersion int) (string, error) {
 	bytes := make([]byte, 32)
 
 	if _, err := rand.Read(bytes); err != nil {
@@ -60,16 +63,17 @@ func (m *TicketManager) Crear(userID uuid.UUID) (string, error) {
 	}
 
 	m.tickets[ticket] = ticketInfo{
-		userID:   userID,
-		expiraEn: ahora.Add(m.ttl),
+		userID:        userID,
+		sesionVersion: sesionVersion,
+		expiraEn:      ahora.Add(m.ttl),
 	}
 
 	return ticket, nil
 }
 
-func (m *TicketManager) Consumir(ticket string) (uuid.UUID, error) {
+func (m *TicketManager) Consumir(ticket string) (uuid.UUID, int, error) {
 	if ticket == "" {
-		return uuid.Nil, ErrTicketInvalido
+		return uuid.Nil, 0, ErrTicketInvalido
 	}
 
 	m.mu.Lock()
@@ -77,7 +81,7 @@ func (m *TicketManager) Consumir(ticket string) (uuid.UUID, error) {
 
 	info, existe := m.tickets[ticket]
 	if !existe {
-		return uuid.Nil, ErrTicketInvalido
+		return uuid.Nil, 0, ErrTicketInvalido
 	}
 
 	delete(m.tickets, ticket)
@@ -85,8 +89,8 @@ func (m *TicketManager) Consumir(ticket string) (uuid.UUID, error) {
 	// La expiración siempre se comprueba, aunque la limpieza
 	// periódica todavía no haya eliminado este ticket.
 	if time.Now().After(info.expiraEn) {
-		return uuid.Nil, ErrTicketInvalido
+		return uuid.Nil, 0, ErrTicketInvalido
 	}
 
-	return info.userID, nil
+	return info.userID, info.sesionVersion, nil
 }

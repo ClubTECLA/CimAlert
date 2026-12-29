@@ -13,7 +13,7 @@ import (
 // SSEHandler sirve un stream de eventos de reportes por Server-Sent Events.
 //
 // Se autentica mediante un ticket temporal de un solo uso, y activo dice si su
-// dueño todavía puede conectarse: pudo quedar suspendido después de pedirlo.
+// dueño todavía puede usarlo: pudieron suspenderlo después de pedirlo.
 // Cada cliente conectado recibe los eventos publicados por el hub
 // hasta que cierra la conexión.
 //
@@ -25,7 +25,7 @@ import (
 //   - Connection: keep-alive
 //   - X-Accel-Buffering: no
 
-func SSEHandler(h *Hub, tickets *TicketManager, activo func(context.Context, uuid.UUID) bool) gin.HandlerFunc {
+func SSEHandler(h *Hub, tickets *TicketManager, activo func(ctx context.Context, userID uuid.UUID, sesionVersion int) bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ticket := c.Query("ticket")
 		if ticket == "" {
@@ -35,7 +35,7 @@ func SSEHandler(h *Hub, tickets *TicketManager, activo func(context.Context, uui
 			return
 		}
 
-		userID, err := tickets.Consumir(ticket)
+		userID, sesionVersion, err := tickets.Consumir(ticket)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"message": "ticket inválido o expirado",
@@ -51,7 +51,7 @@ func SSEHandler(h *Hub, tickets *TicketManager, activo func(context.Context, uui
 
 		// Después de registrar, para que no haya hueco: si lo suspenden antes de
 		// esta consulta, ella lo ve; si es después, Expulsar ya encuentra ch.
-		if !activo(c.Request.Context(), userID) {
+		if !activo(c.Request.Context(), userID, sesionVersion) {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"message": "ticket inválido o expirado",
 			})
