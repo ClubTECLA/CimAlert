@@ -10,6 +10,7 @@ import type {
 import { apiRequest, onSessionExpired, sessionToken } from '@/lib/http'
 import { useSysMessage } from '@/components/ui/SysMessageContext'
 import { AuthContext } from './AuthContext.ts'
+import { CiudadanoSinAccesoError } from './googleIdentity'
 
 /**
  * Sesión del usuario: restaura la sesión al recargar y expone login, Google, registro y logout. El access token se guarda
@@ -23,13 +24,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [isLoading, setIsLoading] = useState(true)
     const restoredRef = useRef(false)
 
-    const loadUser = useCallback(async (): Promise<void> => {
+    const loadUser = useCallback(async (soloPersonal = false): Promise<void> => {
         if (!sessionToken.get()) return
         // La generación identifica la sesión aunque el access token rote durante el /auth/me.
         const generation = sessionToken.generation()
 
         try {
             const currentUser = await apiRequest<SessionUser>('/auth/me')
+            if (soloPersonal && currentUser.rol_name === 'ciudadano') throw new CiudadanoSinAccesoError()
             // Si mientras tanto se cerró o entró otra sesión, la respuesta ya no es de este usuario.
             if (sessionToken.generation() === generation) setUser(currentUser)
         } finally {
@@ -67,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         showMessage('Tu sesión expiró. Vuelve a iniciar sesión para seguir.', { color: 'yellow', type: 'float', title: 'Sesión' })
     }), [showMessage])
 
-    const authenticate = async <T extends AuthEndpoint>(endpoint: T, body: AuthRequest<T>, rememberMe = false) => {
+    const authenticate = async <T extends AuthEndpoint>(endpoint: T, body: AuthRequest<T>, rememberMe = false, soloPersonal = false) => {
         setUser(null)
         const data = await apiRequest<AuthResponseFor<T>>(`/auth/${endpoint}`, {
             method: 'POST',
@@ -77,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionToken.set(data.access_token)
         const attemptGeneration = sessionToken.generation()
         try {
-            await loadUser()
+            await loadUser(soloPersonal)
         } catch (error) {
             // Solo limpiamos si esta sigue siendo la sesión vigente: otro formulario pudo entrar mientras
             // esperaba el /auth/me, y revocar su cookie sería un efecto colateral.
@@ -101,8 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authenticate('login', { email, password }, rememberMe)
 
     /** El id_token lo obtiene el web con Google Identity Services; la sesión se abre igual que en login. */
-    const loginWithGoogle = (idToken: string, rememberMe = false, aceptaTerminos = false) =>
-        authenticate('google', { id_token: idToken, ...(aceptaTerminos && { acepta_terminos: true }) }, rememberMe)
+    const loginWithGoogle = (idToken: string, rememberMe = false) =>
+        authenticate('google', { id_token: idToken }, rememberMe, true)
 
     const register = (email: string, username: string, password: string, aceptaTerminos: boolean, rememberMe = false) =>
         authenticate('register', { email, username, password, acepta_terminos: aceptaTerminos }, rememberMe)

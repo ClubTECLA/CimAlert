@@ -22,6 +22,19 @@ export type GoogleSignInCopy = {
     color: 'red' | 'yellow'
 }
 
+export class CiudadanoSinAccesoError extends Error {
+    constructor() {
+        super('Los ciudadanos no tienen acceso al panel')
+        this.name = 'CiudadanoSinAccesoError'
+    }
+}
+
+const sinAccesoAlPanel: GoogleSignInCopy = {
+    title: 'Sin acceso al panel',
+    message: 'Si eres ciudadano, usa la app CimAlert para reportar incidentes.',
+    color: 'red',
+}
+
 /** Traduce fallos del SDK y del backend a copy propia, sin exponer detalles técnicos. */
 export function googleErrorCopy(error: unknown): GoogleSignInCopy {
     if (error instanceof GoogleIdentityError) {
@@ -31,6 +44,8 @@ export function googleErrorCopy(error: unknown): GoogleSignInCopy {
             color: error.code === 'unavailable' ? 'red' : 'yellow',
         }
     }
+
+    if (error instanceof CiudadanoSinAccesoError) return sinAccesoAlPanel
 
     const status = error instanceof Error && 'status' in error ? error.status : undefined
 
@@ -47,6 +62,8 @@ export function googleErrorCopy(error: unknown): GoogleSignInCopy {
                 message: 'Este correo de Google no se puede usar aquí. Inicia sesión con tu correo y contraseña.',
                 color: 'red',
             }
+        case 428:
+            return sinAccesoAlPanel
         case 409:
             return {
                 title: 'Cuenta vinculada',
