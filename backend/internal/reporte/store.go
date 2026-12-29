@@ -76,6 +76,35 @@ func puedeEliminarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UU
 	return propio, err
 }
 
+// PuedeEliminarReporte reporta si el usuario puede borrar el reporte (o su
+// multimedia) dentro de una transacción. admin bypasa todo; un gestor solo sus
+// propios reportes o los que no tienen dependencia asignada. Un usuario de la
+// dependencia B no puede borrar multimedia de un reporte de la dependencia A.
+func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, reporteID uuid.UUID) (bool, error) {
+	var reporteDependenciaID *uuid.UUID
+	var puede bool
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		if err := bloquearActorTx(ctx, q, userID); err != nil {
+			return err
+		}
+
+		var err error
+		reporteDependenciaID, err = q.GetDependenciaIdByReporteId(ctx, reporteID)
+		if err != nil {
+			return err
+		}
+
+		puede, err = puedeEliminarReporteTx(ctx, q, userID, reporteDependenciaID)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return puede, nil
+}
+
 // permisosReporteTx dice si el usuario gestiona reportes (gestor) y si este en
 // concreto le corresponde (propio): a un admin, todos; a un gestor, los de su
 // dependencia y los que no tienen. Quien no gestiona nunca tiene propio.
