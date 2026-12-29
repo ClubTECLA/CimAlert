@@ -7,6 +7,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -56,4 +57,52 @@ func (s *Store) CreateCentroTx(ctx context.Context, arg CreateCentroTxParams) (C
 	}
 
 	return centro, nil
+}
+
+// UpdateOcupacionCentroTx cambia la capacidad y/o la cantidad de un centro y
+// lo registra en el historial. Devuelve pgx.ErrNoRows si no existe.
+func (s *Store) UpdateOcupacionCentroTx(ctx context.Context, arg UpdateOcupacionCentroTxParams) (Centro, error) {
+	var centro Centro
+
+	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		row, err := q.UpdateOcupacionCentro(ctx, sqlc.UpdateOcupacionCentroParams{
+			ID:        arg.ID,
+			Capacidad: arg.Ocupacion.Capacidad,
+			Cantidad:  arg.Ocupacion.Cantidad,
+		})
+		if err != nil {
+			return err
+		}
+		centro = Centro(row)
+
+		return historial.Registrar(ctx, q, arg.ActorID, "centro.actualizar", "centro", centro.ID.String(),
+			map[string]any{"nombre": centro.Nombre, "capacidad": centro.Capacidad, "cantidad": centro.Cantidad})
+	})
+	if err != nil {
+		return Centro{}, err
+	}
+
+	return centro, nil
+}
+
+// DeleteCentroTx borra un centro y deja sus datos en el historial, que es lo
+// único que queda de él. Devuelve pgx.ErrNoRows si no existe.
+func (s *Store) DeleteCentroTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error {
+	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		row, err := q.DeleteCentro(ctx, id)
+		if err != nil {
+			return err
+		}
+
+		return historial.Registrar(ctx, q, actorID, "centro.eliminar", "centro", id.String(),
+			map[string]any{
+				"nombre":      row.Nombre,
+				"tipo_centro": row.TipoCentro,
+				"descripcion": row.Descripcion,
+				"latitude":    row.Latitude,
+				"longitude":   row.Longitude,
+				"capacidad":   row.Capacidad,
+				"cantidad":    row.Cantidad,
+			})
+	})
 }

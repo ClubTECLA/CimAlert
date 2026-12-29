@@ -86,6 +86,33 @@ func (f *fakeStore) ListCentros(ctx context.Context, incluirInactivos bool) ([]s
 	return out, nil
 }
 
+// UpdateOcupacionCentroTx aplica COALESCE y centros_cantidad_check igual que Postgres.
+func (f *fakeStore) UpdateOcupacionCentroTx(ctx context.Context, a UpdateOcupacionCentroTxParams) (Centro, error) {
+	c, ok := f.centros[a.ID]
+	if !ok {
+		return Centro{}, pgx.ErrNoRows
+	}
+	if a.Ocupacion.Capacidad != nil {
+		c.Capacidad = a.Ocupacion.Capacidad
+	}
+	if a.Ocupacion.Cantidad != nil {
+		c.Cantidad = a.Ocupacion.Cantidad
+	}
+	if c.Capacidad != nil && c.Cantidad != nil && *c.Cantidad > *c.Capacidad {
+		return Centro{}, &pgconn.PgError{Code: "23514", ConstraintName: "centros_cantidad_check"}
+	}
+	f.centros[a.ID] = c
+	return c, nil
+}
+
+func (f *fakeStore) DeleteCentroTx(ctx context.Context, id uuid.UUID, actorID uuid.UUID) error {
+	if _, ok := f.centros[id]; !ok {
+		return pgx.ErrNoRows
+	}
+	delete(f.centros, id)
+	return nil
+}
+
 func ptr[T any](v T) *T { return &v }
 
 func nuevoCentroValido() NuevoCentro {
@@ -331,4 +358,61 @@ func (f *fakeStore) ListCentrosEnArea(ctx context.Context, poligono string) ([]s
 		}
 	}
 	return out, nil
+}
+
+// --- Ocupación y borrado ---
+
+func TestService_ActualizarOcupacion(t *testing.T) {
+	tests := []struct {
+		name          string
+		cambio        OcupacionCentro
+		wantCapacidad int
+		wantCantidad  int
+		wantErr       error
+	}{
+		{name: "los dos", cambio: OcupacionCentro{Capacidad: ptr(80), Cantidad: ptr(30)}, wantCapacidad: 80, wantCantidad: 30},
+		{name: "solo capacidad conserva la cantidad", cambio: OcupacionCentro{Capacidad: ptr(80)}, wantCapacidad: 80, wantCantidad: 20},
+		{name: "solo cantidad conserva la capacidad", cambio: OcupacionCentro{Cantidad: ptr(50)}, wantCapacidad: 50, wantCantidad: 50},
+		{name: "cantidad 0 se guarda", cambio: OcupacionCentro{Cantidad: ptr(0)}, wantCapacidad: 50, wantCantidad: 0},
+		{name: "sin campos", cambio: OcupacionCentro{}, wantCapacidad: 50, wantCantidad: 20, wantErr: ErrCentroInvalido},
+		{name: "negativa", cambio: OcupacionCentro{Capacidad: ptr(-1)}, wantCapacidad: 50, wantCantidad: 20, wantErr: ErrCentroInvalido},
+		{name: "cantidad mayor que la capacidad enviada", cambio: OcupacionCentro{Capacidad: ptr(10), Cantidad: ptr(11)}, wantCapacidad: 50, wantCantidad: 20, wantErr: ErrCentroInvalido},
+		{name: "capacidad menor que la cantidad guardada", cambio: OcupacionCentro{Capacidad: ptr(19)}, wantCapacidad: 50, wantCantidad: 20, wantErr: ErrCentroInvalido},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFakeStore()
+			id := uuid.New()
+			f.centros[id] = Centro{ID: id, Capacidad: ptr(50), Cantidad: ptr(20)}
+
+			_, err := NewService(f).ActualizarOcupacion(t.Context(), id, tt.cambio, uuid.New())
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ActualizarOcupacion() error = %v, want %v", err, tt.wantErr)
+			}
+			if c := f.centros[id]; *c.Capacidad != tt.wantCapacidad || *c.Cantidad != tt.wantCantidad {
+				t.Errorf("guardado = %d/%d, want %d/%d", *c.Cantidad, *c.Capacidad, tt.wantCantidad, tt.wantCapacidad)
+			}
+		})
+	}
+}
+
+func TestService_ActualizarOcupacion_NoExiste(t *testing.T) {
+	_, err := NewService(newFakeStore()).ActualizarOcupacion(t.Context(), uuid.New(), OcupacionCentro{Capacidad: ptr(1)}, uuid.New())
+	if !errors.Is(err, ErrCentroNotFound) {
+		t.Fatalf("ActualizarOcupacion() error = %v, want %v", err, ErrCentroNotFound)
+	}
+}
+
+func TestService_EliminarCentro(t *testing.T) {
+	f := newFakeStore()
+	s := NewService(f)
+	id := uuid.New()
+	f.centros[id] = Centro{ID: id}
+
+	if err := s.EliminarCentro(t.Context(), id, uuid.New()); err != nil {
+		t.Fatalf("EliminarCentro() error = %v", err)
+	}
+	if err := s.EliminarCentro(t.Context(), id, uuid.New()); !errors.Is(err, ErrCentroNotFound) {
+		t.Fatalf("EliminarCentro() por segunda vez = %v, want %v", err, ErrCentroNotFound)
+	}
 }

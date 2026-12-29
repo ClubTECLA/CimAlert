@@ -1,5 +1,11 @@
 # Changelog
 
+## [Sin publicar]
+
+### Agregado
+- Desde webAdmin, el administrador puede eliminar definitivamente un centro (refugios incluidos).
+- Desde webAdmin, el administrador puede editar la capacidad de un refugio y las personas que hay en él; la app muestra los lugares libres actualizados sin instalar otra versión.
+
 ## [1.0.6] - 2026-12-27
 
 ### Agregado

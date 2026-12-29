@@ -94,6 +94,47 @@ func (q *Queries) CreateTipoCentro(ctx context.Context, nombre string) (TiposCen
 	return i, err
 }
 
+const deleteCentro = `-- name: DeleteCentro :one
+DELETE FROM centros
+WHERE id = $1
+RETURNING id, tipo_centro, nombre, descripcion, image_path,
+          latitude, longitude, capacidad, cantidad, activo, created_at
+`
+
+type DeleteCentroRow struct {
+	ID          uuid.UUID `json:"id"`
+	TipoCentro  int       `json:"tipo_centro"`
+	Nombre      string    `json:"nombre"`
+	Descripcion *string   `json:"descripcion"`
+	ImagePath   *string   `json:"image_path"`
+	Latitude    float64   `json:"latitude"`
+	Longitude   float64   `json:"longitude"`
+	Capacidad   *int      `json:"capacidad"`
+	Cantidad    *int      `json:"cantidad"`
+	Activo      bool      `json:"activo"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// Devuelve la fila borrada para dejar sus datos en el historial.
+func (q *Queries) DeleteCentro(ctx context.Context, id uuid.UUID) (DeleteCentroRow, error) {
+	row := q.db.QueryRow(ctx, deleteCentro, id)
+	var i DeleteCentroRow
+	err := row.Scan(
+		&i.ID,
+		&i.TipoCentro,
+		&i.Nombre,
+		&i.Descripcion,
+		&i.ImagePath,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Capacidad,
+		&i.Cantidad,
+		&i.Activo,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getCentroById = `-- name: GetCentroById :one
 SELECT id, tipo_centro, nombre, descripcion, image_path,
        latitude, longitude, capacidad, cantidad, activo, created_at
@@ -279,4 +320,54 @@ func (q *Queries) ListTiposCentro(ctx context.Context) ([]TiposCentro, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateOcupacionCentro = `-- name: UpdateOcupacionCentro :one
+UPDATE centros
+SET capacidad = COALESCE($2, capacidad),
+    cantidad = COALESCE($3, cantidad)
+WHERE id = $1
+RETURNING id, tipo_centro, nombre, descripcion, image_path,
+          latitude, longitude, capacidad, cantidad, activo, created_at
+`
+
+type UpdateOcupacionCentroParams struct {
+	ID        uuid.UUID `json:"id"`
+	Capacidad *int      `json:"capacidad"`
+	Cantidad  *int      `json:"cantidad"`
+}
+
+type UpdateOcupacionCentroRow struct {
+	ID          uuid.UUID `json:"id"`
+	TipoCentro  int       `json:"tipo_centro"`
+	Nombre      string    `json:"nombre"`
+	Descripcion *string   `json:"descripcion"`
+	ImagePath   *string   `json:"image_path"`
+	Latitude    float64   `json:"latitude"`
+	Longitude   float64   `json:"longitude"`
+	Capacidad   *int      `json:"capacidad"`
+	Cantidad    *int      `json:"cantidad"`
+	Activo      bool      `json:"activo"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// Lo que llega en NULL conserva su valor. centros_cantidad_check valida la
+// pareja que queda guardada, también si solo cambia uno de los dos.
+func (q *Queries) UpdateOcupacionCentro(ctx context.Context, arg UpdateOcupacionCentroParams) (UpdateOcupacionCentroRow, error) {
+	row := q.db.QueryRow(ctx, updateOcupacionCentro, arg.ID, arg.Capacidad, arg.Cantidad)
+	var i UpdateOcupacionCentroRow
+	err := row.Scan(
+		&i.ID,
+		&i.TipoCentro,
+		&i.Nombre,
+		&i.Descripcion,
+		&i.ImagePath,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Capacidad,
+		&i.Cantidad,
+		&i.Activo,
+		&i.CreatedAt,
+	)
+	return i, err
 }
