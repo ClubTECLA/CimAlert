@@ -46,3 +46,20 @@ FROM centros
 WHERE activo
 AND ST_Covers(ST_GeomFromGeoJSON(sqlc.arg(poligono)::text)::geography, geom)
 ORDER BY nombre;
+
+-- name: UpdateOcupacionCentro :one
+-- Lo que llega en NULL conserva su valor. centros_cantidad_check valida la
+-- pareja que queda guardada, también si solo cambia uno de los dos.
+UPDATE centros
+SET capacidad = COALESCE(sqlc.narg(capacidad), capacidad),
+    cantidad = COALESCE(sqlc.narg(cantidad), cantidad)
+WHERE id = $1
+RETURNING id, tipo_centro, nombre, descripcion, image_path,
+          latitude, longitude, capacidad, cantidad, activo, created_at;
+
+-- name: DeleteCentro :one
+-- Devuelve la fila borrada para dejar sus datos en el historial.
+DELETE FROM centros
+WHERE id = $1
+RETURNING id, tipo_centro, nombre, descripcion, image_path,
+          latitude, longitude, capacidad, cantidad, activo, created_at;

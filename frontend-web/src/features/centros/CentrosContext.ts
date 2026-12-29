@@ -1,5 +1,5 @@
 import { createContext, type Dispatch, type SetStateAction } from "react";
-import type { ApiCentro, ApiCrearCentroRequest, ApiTipoCentro } from "@/types/api-types";
+import type { ApiActualizarCentroRequest, ApiCentro, ApiCrearCentroRequest, ApiTipoCentro } from "@/types/api-types";
 import type { CentroFilters } from "./centroFormat";
 
 // El contexto solo declara el contrato; CentrosProvider lo conecta con la API y el filtro.
@@ -18,6 +18,10 @@ export interface CentrosContextType {
     refresh: () => Promise<void>
     /** Crea un centro (solo administradores), quita el filtro para que se vea y recarga la lista y el mapa. */
     crear: (nuevo: ApiCrearCentroRequest) => Promise<ApiCentro>
+    /** Cambia la capacidad y/o las personas de un centro (solo administradores). */
+    actualizar: (centroId: string, cambios: ApiActualizarCentroRequest) => Promise<ApiCentro>
+    /** Elimina un centro de forma definitiva (solo administradores). Si ya no existía, también termina bien. */
+    eliminar: (centroId: string) => Promise<void>
 }
 
 export const CentrosContext = createContext<CentrosContextType | undefined>(undefined);

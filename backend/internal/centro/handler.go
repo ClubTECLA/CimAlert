@@ -132,6 +132,32 @@ func (h *Handler) ObtenerCentro(ctx context.Context, request httpapi.ObtenerCent
 	return httpapi.ObtenerCentro200JSONResponse(ToCentro(c)), nil
 }
 
+func (h *Handler) ActualizarCentro(ctx context.Context, request httpapi.ActualizarCentroRequestObject) (httpapi.ActualizarCentroResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	c, err := h.svc.ActualizarOcupacion(ctx, request.CentroId, OcupacionCentro{
+		Capacidad: request.Body.Capacidad,
+		Cantidad:  request.Body.Cantidad,
+	}, userID)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.ActualizarCentro200JSONResponse(ToCentro(c)), nil
+}
+
+func (h *Handler) EliminarCentro(ctx context.Context, request httpapi.EliminarCentroRequestObject) (httpapi.EliminarCentroResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	if err := h.svc.EliminarCentro(ctx, request.CentroId, userID); err != nil {
+		return nil, err
+	}
+	return httpapi.EliminarCentro204Response{}, nil
+}
+
 func (h *Handler) ListarCentros(ctx context.Context, request httpapi.ListarCentrosRequestObject) (httpapi.ListarCentrosResponseObject, error) {
 	incluir := request.Params.IncluirInactivos != nil && *request.Params.IncluirInactivos
 	centros, err := h.svc.ListarCentros(ctx, incluir)

@@ -46,6 +46,16 @@ describe("panelRouter", () => {
         expect(replaced.history).toEqual([profile]);
     });
 
+    it("forgets earlier visits to the replaced panel only when asked", () => {
+        // A -> B -> A: el historial todavía tiene la primera visita a A.
+        const state = openPanel(openPanel(openPanel(createPanelRouterState(), incidentA), incidentB), incidentA);
+
+        expect(openPanel(state, incidents, { replace: true }).history).toEqual([incidentA, incidentB]);
+        const forgotten = openPanel(state, incidents, { replace: true, forgetCurrent: true });
+        expect(forgotten.current).toEqual(incidents);
+        expect(forgotten.history).toEqual([incidentB]);
+    });
+
     it("does not add duplicate current entries", () => {
         const state = openPanel(createPanelRouterState(), incidentA);
 

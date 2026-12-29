@@ -12,6 +12,7 @@ import (
 const (
 	pgUniqueViolation     = "23505"
 	pgForeignKeyViolation = "23503"
+	pgCheckViolation      = "23514"
 )
 
 // IsUniqueViolation reporta si err viene de romper un UNIQUE o una PRIMARY KEY.
@@ -34,6 +35,12 @@ func IsUniqueViolationOn(err error, constraint string) bool {
 func IsForeignKeyViolation(err error, constraint string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation && pgErr.ConstraintName == constraint
+}
+
+// IsCheckViolation reporta si err viene de romper el CHECK con el nombre dado.
+func IsCheckViolation(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == pgCheckViolation && pgErr.ConstraintName == constraint
 }
 
 // IsNotFound reporta si err viene de una consulta :one que no devolvió filas.

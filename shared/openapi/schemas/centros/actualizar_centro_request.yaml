@@ -1,0 +1,18 @@
+description: >-
+  Ocupación de un centro. Se envía al menos uno de los dos campos; el que se
+  omite conserva su valor.
+type: object
+additionalProperties: false
+properties:
+  capacidad:
+    type: integer
+    minimum: 0
+    maximum: 2147483647
+    description: Capacidad máxima de personas.
+    example: 80
+  cantidad:
+    type: integer
+    minimum: 0
+    maximum: 2147483647
+    description: Personas que hay en el centro. No puede ser mayor que la capacidad que quede guardada (si no, 400).
+    example: 30
