@@ -1,10 +1,12 @@
 # Changelog
 
-## [Sin publicar]
+## [1.0.7] - 2026-12-29
 
 ### Agregado
 - Desde webAdmin, el administrador puede eliminar definitivamente un centro (refugios incluidos).
 - Desde webAdmin, el administrador puede editar la capacidad de un refugio y las personas que hay en él; la app muestra los lugares libres actualizados sin instalar otra versión.
+- En la app, la tarjeta de un refugio muestra cuántas personas hay, su capacidad total y los lugares disponibles.
+- En la app, los refugios del mapa se actualizan solos cada 30 segundos mientras se ven.
 
 ## [1.0.6] - 2026-12-27
 
