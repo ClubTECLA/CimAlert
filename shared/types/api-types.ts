@@ -1109,6 +1109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/{reporteId}/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar un reporte
+         * @description Descarga la información de un solo reporte en CSV o XLSX. Solo para roles distintos de ciudadano. Columnas: ID, Fecha (hora de Tijuana), Categoría, Estado, Dirección, Latitud, Longitud, Avistamientos, Oficial e Histórico. El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto que empieza con =, +, - o @ lleva ' adelante para que no se tome como fórmula. Solo lectura: no registra nada en el historial.
+         */
+        get: operations["exportarReporte"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7073,6 +7093,70 @@ export interface operations {
             };
             /** @description La denuncia de este usuario ya tiene todos esos motivos para este archivo */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    exportarReporte: {
+        parameters: {
+            query?: {
+                /** @description Formato del archivo (csv por defecto). */
+                formato?: components["parameters"]["parameters-FormatoArchivo"];
+            };
+            header?: never;
+            path: {
+                /** @description UUID del reporte. */
+                reporteId: components["parameters"]["ReporteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo con el reporte */
+            200: {
+                headers: {
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Un ciudadano no puede exportar reportes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Reporte no encontrado */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

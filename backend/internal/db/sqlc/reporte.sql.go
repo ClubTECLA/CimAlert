@@ -393,6 +393,46 @@ func (q *Queries) GetReporteById(ctx context.Context, id uuid.UUID) (GetReporteB
 	return i, err
 }
 
+const getReporteExportarById = `-- name: GetReporteExportarById :one
+SELECT r.id, r.created_at, i.etiqueta AS categoria, r.estado_actual, r.direccion,
+       p.latitude, p.longitude, r.avistamientos, r.es_oficial, r.es_historico
+FROM reporte r
+JOIN puntos_origen p ON p.reporte_id = r.id
+JOIN incidentes i ON i.id = r.incidente_id
+WHERE r.id = $1
+`
+
+type GetReporteExportarByIdRow struct {
+	ID            uuid.UUID `json:"id"`
+	CreatedAt     time.Time `json:"created_at"`
+	Categoria     string    `json:"categoria"`
+	EstadoActual  Estado    `json:"estado_actual"`
+	Direccion     *string   `json:"direccion"`
+	Latitude      float64   `json:"latitude"`
+	Longitude     float64   `json:"longitude"`
+	Avistamientos int       `json:"avistamientos"`
+	EsOficial     bool      `json:"es_oficial"`
+	EsHistorico   bool      `json:"es_historico"`
+}
+
+func (q *Queries) GetReporteExportarById(ctx context.Context, id uuid.UUID) (GetReporteExportarByIdRow, error) {
+	row := q.db.QueryRow(ctx, getReporteExportarById, id)
+	var i GetReporteExportarByIdRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.Categoria,
+		&i.EstadoActual,
+		&i.Direccion,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Avistamientos,
+		&i.EsOficial,
+		&i.EsHistorico,
+	)
+	return i, err
+}
+
 const getReporteForUpdate = `-- name: GetReporteForUpdate :one
 SELECT id, incidente_id, direccion, avistamientos, es_historico, es_oficial, estado_actual, created_at, updated_at, dependencia_id
 FROM reporte

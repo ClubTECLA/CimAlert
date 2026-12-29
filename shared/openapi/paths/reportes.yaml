@@ -776,6 +776,64 @@ confirmarDuplicado:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+exportarReporte:
+  get:
+    operationId: exportarReporte
+    summary: Exportar un reporte
+    description: >-
+      Descarga la información de un solo reporte en CSV o XLSX. Solo para roles
+      distintos de ciudadano. Columnas: ID, Fecha (hora de Tijuana), Categoría,
+      Estado, Dirección, Latitud, Longitud, Avistamientos, Oficial e Histórico.
+      El CSV va en UTF-8 con BOM para que Excel respete los acentos, y un texto
+      que empieza con =, +, - o @ lleva ' adelante para que no se tome como
+      fórmula. Solo lectura: no registra nada en el historial.
+    tags: [Reportes]
+    parameters:
+      - $ref: '#/components/parameters/ReporteId'
+      - $ref: '#/components/parameters/FormatoArchivo'
+    responses:
+      '200':
+        description: Archivo con el reporte
+        headers:
+          Content-Disposition:
+            required: true
+            schema:
+              type: string
+              example: attachment; filename="reporte-550e8400-e29b-41d4-a716-446655440000-2026-12-28.csv"
+        content:
+          text/csv:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema:
+              type: string
+              format: binary
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: Un ciudadano no puede exportar reportes
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Reporte no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 components:
   parameters:
     FormatoArchivo:

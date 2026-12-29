@@ -275,3 +275,11 @@ WHERE id = $1;
 SELECT dependencia_id
 FROM reporte
 WHERE id = $1;
+
+-- name: GetReporteExportarById :one
+SELECT r.id, r.created_at, i.etiqueta AS categoria, r.estado_actual, r.direccion,
+       p.latitude, p.longitude, r.avistamientos, r.es_oficial, r.es_historico
+FROM reporte r
+JOIN puntos_origen p ON p.reporte_id = r.id
+JOIN incidentes i ON i.id = r.incidente_id
+WHERE r.id = $1;

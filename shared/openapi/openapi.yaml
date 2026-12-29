@@ -143,6 +143,8 @@ paths:
     $ref: './paths/denuncias_contenido.yaml#/denunciarComentario'
   /reportes/{reporteId}/multimedia/{multimediaId}/denuncias:
     $ref: './paths/denuncias_contenido.yaml#/denunciarMultimedia'
+  /reportes/{reporteId}/exportar:
+    $ref: './paths/reportes.yaml#/exportarReporte'
 
 components:
   parameters:

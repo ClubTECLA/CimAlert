@@ -56,6 +56,7 @@ type fakeReporteStore struct {
 	enArea       []sqlc.ListReportesEnAreaRow
 	dependencias map[uuid.UUID]sqlc.Dependencia
 	exportar     []sqlc.ListReportesExportarRow
+	exportarPorID map[uuid.UUID]sqlc.GetReporteExportarByIdRow
 
 	lastArg                   CreateTxParams
 	lastListArg               sqlc.ListReportesResumenParams
@@ -68,6 +69,9 @@ type fakeReporteStore struct {
 	lastEnAreaArg     string
 	lastExportarArg   sqlc.ListReportesExportarParams
 	exportarCalled    bool
+
+	lastGetReporteExportarByID uuid.UUID
+	exportarReporteCalled      bool
 
 	lastCambiarEstadoArg CambiarEstadoTxParams
 	cambiarEstadoCalled  bool
@@ -94,6 +98,7 @@ func newFakeReporteStore() *fakeReporteStore {
 		locations:    map[uuid.UUID][]sqlc.Location{},
 		confirmados:  map[sqlc.ConfirmarReportePorUsuarioParams]bool{},
 		dependencias: map[uuid.UUID]sqlc.Dependencia{},
+		exportarPorID: map[uuid.UUID]sqlc.GetReporteExportarByIdRow{},
 	}
 }
 
@@ -231,6 +236,16 @@ func (f *fakeReporteStore) ListReportesExportar(_ context.Context, arg sqlc.List
 		return nil, f.listErr
 	}
 	return f.exportar[:min(len(f.exportar), arg.Limite)], nil
+}
+
+func (f *fakeReporteStore) GetReporteExportarById(_ context.Context, id uuid.UUID) (sqlc.GetReporteExportarByIdRow, error) {
+	f.lastGetReporteExportarByID = id
+	f.exportarReporteCalled = true
+	r, ok := f.exportarPorID[id]
+	if !ok {
+		return sqlc.GetReporteExportarByIdRow{}, pgx.ErrNoRows
+	}
+	return r, nil
 }
 
 // ConfirmarReportePorUsuario simula la consulta: la FK hacia reporte y el
@@ -1360,5 +1375,89 @@ func TestReporteService_Exportar_ErrorDeStore(t *testing.T) {
 	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
 	if _, err := svc.Exportar(t.Context(), "admin", FiltroExportar{}, exportacion.FormatoCSV); !errors.Is(err, store.listErr) {
 		t.Fatalf("Exportar() error = %v, want %v", err, store.listErr)
+	}
+}
+
+func TestReporteService_ExportarReporte_SoloRolesQueGestionan(t *testing.T) {
+	id := uuid.New()
+	direccion := "Av. Revolución 1234"
+	fila := sqlc.GetReporteExportarByIdRow{
+		ID:            id,
+		CreatedAt:     time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC),
+		Categoria:     "Socavón",
+		EstadoActual:  sqlc.EstadoVerificado,
+		Direccion:     &direccion,
+		Latitude:      32.5027,
+		Longitude:     -117.00371,
+		Avistamientos: 3,
+		EsOficial:     true,
+		EsHistorico:   false,
+	}
+	for rol, want := range map[string]error{
+		"":                 ErrExportarNoPermitido, // token anterior al claim "rol"
+		"ciudadano":        ErrExportarNoPermitido,
+		"admin":            nil,
+		"moderador":        nil,
+		"analista":         nil,
+		"proteccion_civil": nil,
+		"rescatista":       nil,
+		"rol_nuevo":        nil,
+	} {
+		store := newFakeReporteStore()
+		store.exportarPorID[id] = fila
+		svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+		if _, err := svc.ExportarReporte(t.Context(), id, rol, exportacion.FormatoCSV); !errors.Is(err, want) {
+			t.Errorf("ExportarReporte(rol %q) error = %v, want %v", rol, err, want)
+		}
+		if want == nil && (!store.exportarReporteCalled || store.lastGetReporteExportarByID != id) {
+			t.Errorf("ExportarReporte(rol %q): consultó la base con id=%v, want %v", rol, store.lastGetReporteExportarByID, id)
+		}
+	}
+}
+
+func TestReporteService_ExportarReporte_NoEncontrado(t *testing.T) {
+	store := newFakeReporteStore()
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+
+	_, err := svc.ExportarReporte(t.Context(), uuid.New(), "admin", exportacion.FormatoCSV)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ExportarReporte() error = %v, want %v", err, ErrNotFound)
+	}
+}
+
+func TestReporteService_ExportarReporte_Formato(t *testing.T) {
+	store := newFakeReporteStore()
+	id := uuid.MustParse("550e8400-e29b-41d4-a716-446655440000")
+	direccion := "Av. Revolución 1234"
+	store.exportarPorID[id] = sqlc.GetReporteExportarByIdRow{
+		ID:            id,
+		CreatedAt:     time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC),
+		Categoria:     "Socavón",
+		EstadoActual:  sqlc.EstadoVerificado,
+		Direccion:     &direccion,
+		Latitude:      32.5027,
+		Longitude:     -117.00371,
+		Avistamientos: 3,
+		EsOficial:     true,
+		EsHistorico:   false,
+	}
+	svc := NewService(store, &fakeArchivos{}, geo.PoligonoBC, nil)
+	// Las 05:00 UTC del día 20 todavía son el 19 en Tijuana.
+	svc.ahora = func() time.Time { return time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC) }
+
+	for _, tt := range []struct {
+		formato                     exportacion.Formato
+		nombre, contentType, inicio string
+	}{
+		{exportacion.FormatoCSV, "reporte-550e8400-e29b-41d4-a716-446655440000-2026-12-19.csv", "text/csv", "\xEF\xBB\xBFID,"},
+		{exportacion.FormatoXLSX, "reporte-550e8400-e29b-41d4-a716-446655440000-2026-12-19.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "PK"},
+	} {
+		a, err := svc.ExportarReporte(t.Context(), id, "admin", tt.formato)
+		if err != nil {
+			t.Fatalf("ExportarReporte(%q) error = %v, want nil", tt.formato, err)
+		}
+		if a.Nombre != tt.nombre || a.ContentType != tt.contentType || !bytes.HasPrefix(a.Contenido, []byte(tt.inicio)) {
+			t.Errorf("ExportarReporte(%q) = %s (%s), want %s (%s) que empiece con %q", tt.formato, a.Nombre, a.ContentType, tt.nombre, tt.contentType, tt.inicio)
+		}
 	}
 }
