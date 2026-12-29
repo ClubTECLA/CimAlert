@@ -1,4 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
+import { useAppActiva } from '@/hooks/useAppActiva';
+import { opcionesDeActualizacion } from './actualizacion';
 import { refugiosApi } from './api';
 import { direccionDeCoordenadas } from './direccion';
 import type { Refugio } from './types';
@@ -8,16 +11,15 @@ export const refugiosKeys = {
   direccion: (id: string, lat: number, lng: number) => ['refugios', 'direccion', id, lat, lng] as const,
 };
 
-const REFUGIOS_STALE_MS = 60_000;
-
-/** Refugios del mapa. Solo se piden con la capa de refugios encendida (`habilitado`): mientras esté
- * apagada no hace falta tocar `/centro`. */
+/** Refugios del mapa. Se piden con la capa de refugios encendida (`habilitado`) y, mientras se ven, se
+ * actualizan solos (ver `opcionesDeActualizacion`). */
 export function useRefugios(habilitado: boolean) {
+  const appActiva = useAppActiva();
+  const enfocada = useIsFocused();
   return useQuery({
     queryKey: refugiosKeys.all,
     queryFn: () => refugiosApi.listar(),
-    enabled: habilitado,
-    staleTime: REFUGIOS_STALE_MS,
+    ...opcionesDeActualizacion(habilitado && appActiva && enfocada),
   });
 }
 

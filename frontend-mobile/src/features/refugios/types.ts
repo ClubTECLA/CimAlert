@@ -32,6 +32,6 @@ export interface Refugio {
   lng: number;
   /** Cuánta gente cabe en el refugio (`capacidad` del backend); `null` si no se registró. */
   capacidad: number | null;
-  /** Cuánta gente hay ahora (`cantidad` del backend); `null` si no se registró. Ver `espaciosDisponibles`. */
+  /** Cuánta gente hay ahora (`cantidad` del backend); `null` si no se registró. Ver `ocupacionDeRefugio`. */
   ocupados: number | null;
 }
