@@ -6,7 +6,7 @@ import { SendIcon } from '@/components/icons/SendIcon';
 import { CerrarButton } from '@/features/reportes/crear/CerrarButton';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
-import { espaciosDisponibles } from './capacidad';
+import { ocupacionDeRefugio } from './capacidad';
 import { useDireccionRefugio } from './hooks';
 import type { Refugio } from './types';
 
@@ -28,14 +28,8 @@ interface RefugioDetalleProps {
 /** Ruta en la app de mapas del dispositivo hacia el refugio (el Figma lo resuelve con Google Maps). */
 const urlRuta = (r: Refugio) => `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`;
 
-/** Fracción (0-1) de la capacidad que está libre, para llenar la barra; `null` si la capacidad es 0. */
-function fraccionDisponible(disponibles: number, capacidad: number): number | null {
-  if (capacidad <= 0) return null;
-  return Math.min(1, Math.max(0, disponibles / capacidad));
-}
-
 /**
- * Tarjeta "Modal - Refugio" (Figma): foto, nombre, dirección, descripción, espacios disponibles y "Ir a Refugio".
+ * Tarjeta "Modal - Refugio" (Figma): foto, nombre, dirección, descripción, personas que hay y "Ir a Refugio".
  * Se abre al tocar un marcador de refugio del mapa.
  */
 export function RefugioDetalle({ refugio, bottom, onClose, onMedirAlto }: RefugioDetalleProps) {
@@ -45,10 +39,9 @@ export function RefugioDetalle({ refugio, bottom, onClose, onMedirAlto }: Refugi
   // espacio libre y el cuerpo se desplaza, con la cabecera (y su botón de cerrar) y "Ir a Refugio" fijos.
   const alturaMaxima = pantallaAlto - insets.top - bottom - MARGEN_SUPERIOR;
   const direccion = useDireccionRefugio(refugio);
-  // El backend guarda cuánta gente cabe y cuánta hay; lo que muestra el Figma ("35 de 50") son los espacios libres.
-  const { capacidad } = refugio;
-  const disponibles = espaciosDisponibles(refugio);
-  const fraccion = disponibles !== null && capacidad !== null ? fraccionDisponible(disponibles, capacidad) : null;
+  // El Figma muestra los espacios libres ("35 de 50"); aquí va la gente que hay, porque un refugio vacío se leía
+  // "80 de 80", como si estuviera lleno.
+  const ocupacion = ocupacionDeRefugio(refugio);
 
   const irARefugio = () => {
     Linking.openURL(urlRuta(refugio)).catch((err) => console.warn('[RefugioDetalle] no se pudo abrir la ruta:', err));
@@ -101,16 +94,24 @@ export function RefugioDetalle({ refugio, bottom, onClose, onMedirAlto }: Refugi
           </View>
         )}
 
-        {disponibles !== null && capacidad !== null && (
+        {ocupacion !== null && (
           <View style={styles.capacidad}>
             <View style={styles.capacidadFila}>
-              <Text style={styles.capacidadTitulo}>Espacios disponibles del refugio</Text>
-              <Text style={styles.capacidadNumeros}>{`${disponibles} de ${capacidad}`}</Text>
+              <Text style={styles.capacidadTitulo}>Personas en el refugio</Text>
+              <Text style={styles.capacidadNumeros}>{ocupacion.personas}</Text>
             </View>
-            {fraccion !== null && (
-              <View style={styles.barra} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: capacidad, now: disponibles }}>
-                <View style={[styles.barraRelleno, { width: `${fraccion * 100}%` }]} />
+            {ocupacion.fraccion !== null && (
+              <View
+                style={styles.barra}
+                accessibilityRole="progressbar"
+                accessibilityLabel="Ocupación del refugio"
+                accessibilityValue={{ min: 0, max: 100, now: Math.round(ocupacion.fraccion * 100) }}
+              >
+                <View style={[styles.barraRelleno, { width: `${ocupacion.fraccion * 100}%` }]} />
               </View>
+            )}
+            {ocupacion.disponibles !== null && (
+              <Text style={styles.capacidadDisponibles}>{ocupacion.disponibles}</Text>
             )}
           </View>
         )}
@@ -238,6 +239,11 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
     color: colors.brandText,
+  },
+  capacidadDisponibles: {
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    color: colors.textSecondary,
   },
   barra: {
     height: 10,
