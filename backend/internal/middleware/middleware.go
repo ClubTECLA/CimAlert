@@ -34,6 +34,8 @@ const (
 // AuthState es lo que Auth consulta del usuario en cada petición.
 type AuthState struct {
 	PasswordChangedAt *time.Time
+	SesionVersion     int // sube cada vez que se suspende la cuenta
+	Suspendido        bool
 	Rol               string // nombre del rol vigente en la base
 }
 
@@ -79,8 +81,9 @@ func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 // Rutas sin ese requisito (p. ej. /auth/login) no la setean, así que el
 // middleware las deja pasar sin exigir token.
 //
-// passwordChangedAt se consulta en cada petición autenticada para rechazar
-// los tokens emitidos antes del último cambio de contraseña.
+// El estado del usuario se consulta en cada petición autenticada, para rechazar
+// al instante los tokens de cuentas suspendidas y los emitidos antes del último
+// cambio de contraseña o de una suspensión.
 func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		if _, protected := c.Get(scopesKey); !protected {
@@ -133,9 +136,10 @@ func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.C
 			return
 		}
 		// Sin "pwd_at" (tokens viejos o de usuarios que nunca cambiaron la
-		// contraseña) el claim vale "" y solo pasa si password_changed_at es nil.
+		// contraseña ni fueron suspendidos) el claim vale "" y solo pasa si la
+		// versión vigente también es "".
 		pwdAt, _ := claims[ClaimVersionCredencial].(string)
-		if tokenAnteriorAlCambio(pwdAt, estado.PasswordChangedAt) {
+		if estado.Suspendido || tokenAnteriorAlCambio(pwdAt, estado.PasswordChangedAt, estado.SesionVersion) {
 			httperr.Responder(c, httperr.ErrTokenInvalido)
 			return
 		}
@@ -253,30 +257,36 @@ func RequestLogger() gin.HandlerFunc {
 
 // AuthStateFunc devuelve el estado vigente del usuario (fecha del último
 // cambio de contraseña y rol actual). Auth lo usa para rechazar los JWT
-// emitidos antes de un reset de contraseña o de un cambio de rol.
+// emitidos antes de un reset de contraseña, de un cambio de rol o de una
+// suspensión.
 type AuthStateFunc func(ctx context.Context, userID uuid.UUID) (AuthState, error)
 
-// ClaimVersionCredencial es el claim del JWT con la versión de la contraseña
-// (password_changed_at) contra la que se validó el login.
+// ClaimVersionCredencial es el claim del JWT con la versión de la credencial
+// contra la que se validó el login (ver VersionCredencial).
 const ClaimVersionCredencial = "pwd_at"
 
-// VersionCredencial convierte password_changed_at en el valor del claim
-// "pwd_at": microsegundos Unix (la precisión de timestamptz) como string, o ""
-// si nunca cambió. Lo usan issueToken al firmar y Auth al validar.
-func VersionCredencial(changedAt *time.Time) string {
-	if changedAt == nil {
-		return ""
+// VersionCredencial es el valor del claim "pwd_at" y de la columna pwd_at de
+// las sesiones: password_changed_at en microsegundos Unix (la precisión de
+// timestamptz), o "" si nunca cambió, seguido de ".N" si la cuenta se suspendió
+// N veces. Lo usan issueToken al firmar, Auth y Refresh al validar.
+func VersionCredencial(changedAt *time.Time, sesionVersion int) string {
+	var v string
+	if changedAt != nil {
+		v = strconv.FormatInt(changedAt.UnixMicro(), 10)
 	}
-	return strconv.FormatInt(changedAt.UnixMicro(), 10)
+	if sesionVersion > 0 {
+		v += "." + strconv.Itoa(sesionVersion)
+	}
+	return v
 }
 
 // tokenAnteriorAlCambio dice si el token se firmó con una versión de la
-// contraseña distinta de la actual. No compara contra el iat: un Login que
+// credencial distinta de la actual. No compara contra el iat: un Login que
 // leyó el hash viejo y firmó después de un ResetPasswordTx concurrente lleva
 // el pwd_at viejo y se rechaza, aunque su iat sea posterior o del mismo
 // segundo que el cambio.
-func tokenAnteriorAlCambio(pwdAt string, changedAt *time.Time) bool {
-	return pwdAt != VersionCredencial(changedAt)
+func tokenAnteriorAlCambio(pwdAt string, changedAt *time.Time, sesionVersion int) bool {
+	return pwdAt != VersionCredencial(changedAt, sesionVersion)
 }
 
 // Límite por IP de las rutas de recuperación: ráfaga de RateLimitRafaga

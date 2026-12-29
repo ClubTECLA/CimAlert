@@ -6,6 +6,7 @@ required:
   - email
   - rol_name
   - reportes_count
+  - suspendido
 properties:
   id:
     type: string
@@ -25,3 +26,6 @@ properties:
   reportes_count:
     type: integer
     description: Reportes que creó o confirmó.
+  suspendido:
+    type: boolean
+    description: Si la cuenta está suspendida.

@@ -1,16 +1,19 @@
 package realtime
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // SSEHandler sirve un stream de eventos de reportes por Server-Sent Events.
 //
-// Se autentica mediante un ticket temporal de un solo uso.
+// Se autentica mediante un ticket temporal de un solo uso, y activo dice si su
+// dueño todavía puede conectarse: pudo quedar suspendido después de pedirlo.
 // Cada cliente conectado recibe los eventos publicados por el hub
 // hasta que cierra la conexión.
 //
@@ -22,7 +25,7 @@ import (
 //   - Connection: keep-alive
 //   - X-Accel-Buffering: no
 
-func SSEHandler(h *Hub, tickets *TicketManager) gin.HandlerFunc {
+func SSEHandler(h *Hub, tickets *TicketManager, activo func(context.Context, uuid.UUID) bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ticket := c.Query("ticket")
 		if ticket == "" {
@@ -32,8 +35,23 @@ func SSEHandler(h *Hub, tickets *TicketManager) gin.HandlerFunc {
 			return
 		}
 
-		_, err := tickets.Consumir(ticket)
+		userID, err := tickets.Consumir(ticket)
 		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"message": "ticket inválido o expirado",
+			})
+			return
+		}
+
+		// Registra al cliente y establece la limpieza diferida antes de escribir
+		// la respuesta exitosa. Así ningún evento publicado entre el encabezado
+		// y el registro se pierde.
+		ch := h.Registrar(userID)
+		defer h.Desregistrar(ch)
+
+		// Después de registrar, para que no haya hueco: si lo suspenden antes de
+		// esta consulta, ella lo ve; si es después, Expulsar ya encuentra ch.
+		if !activo(c.Request.Context(), userID) {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"message": "ticket inválido o expirado",
 			})
@@ -45,12 +63,6 @@ func SSEHandler(h *Hub, tickets *TicketManager) gin.HandlerFunc {
 		c.Writer.Header().Set("Connection", "keep-alive")
 		c.Writer.Header().Set("X-Accel-Buffering", "no")
 		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-
-		// Registra al cliente y establece la limpieza diferida antes de escribir
-		// la respuesta exitosa. Así ningún evento publicado entre el encabezado
-		// y el registro se pierde.
-		ch := h.Registrar()
-		defer h.Desregistrar(ch)
 
 		c.Writer.WriteHeader(http.StatusOK)
 

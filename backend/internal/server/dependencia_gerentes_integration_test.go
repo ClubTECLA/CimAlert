@@ -476,16 +476,17 @@ func TestCambiarRolDevuelveDependenciaNula(t *testing.T) {
 	}
 }
 
-// Un suspendido conserva su token hasta que vence, pero ya no gestiona
-// reportes, aunque sea admin.
+// El estado se vuelve a leer al escribir: si lo suspenden con la petición en
+// curso, ya pasó el middleware pero no gestiona, aunque sea admin. La siguiente
+// petición ya no entra.
 func TestSuspendidoNoGestionaReportes(t *testing.T) {
 	e := nuevoEquipo(t, 1)
 	for _, rol := range []string{"admin", "rescatista"} {
 		c := newTestClient(t)
 		c.loginComo(rol)
 		ruta := "/v1/reportes/" + e.admin.crearReporte().Id.String()
-		e.suspender(c.usuarioActual())
-		for _, p := range []struct {
+		id := c.usuarioActual()
+		acciones := []struct {
 			nombre, metodo, sufijo string
 			cuerpo                 any
 		}{
@@ -493,12 +494,17 @@ func TestSuspendidoNoGestionaReportes(t *testing.T) {
 			{"marcar histórico", http.MethodPut, "/historico", nil},
 			{"asignar dependencia", http.MethodPatch, "/dependencia", map[string]any{"dependencia_id": e.dep, "dependencia_id_esperada": nil}},
 			{"eliminar", http.MethodDelete, "", nil},
-		} {
-			t.Run(rol+" "+p.nombre, func(t *testing.T) {
-				if r := c.do(p.metodo, ruta+p.sufijo, p.cuerpo); r.Code != http.StatusForbidden {
-					t.Fatalf("status = %d, quería 403: %s", r.Code, r.Body)
-				}
-			})
 		}
+		peticiones := make([]func() *httptest.ResponseRecorder, len(acciones))
+		for i, p := range acciones {
+			peticiones[i] = func() *httptest.ResponseRecorder { return c.do(p.metodo, ruta+p.sufijo, p.cuerpo) }
+		}
+		status := mientras(t, `UPDATE users SET state = 'Suspendido' WHERE id = $1`, []any{id}, peticiones...)
+		for i, p := range acciones {
+			if status[i] != http.StatusForbidden {
+				t.Errorf("%s %s: status = %d, quería 403", rol, p.nombre, status[i])
+			}
+		}
+		c.expect(http.StatusUnauthorized, http.MethodGet, "/v1/auth/me", nil)
 	}
 }

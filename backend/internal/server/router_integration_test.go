@@ -43,6 +43,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/ClubTECLA/cimalert/backend/internal/riesgo"
 	"github.com/ClubTECLA/cimalert/backend/internal/server"
@@ -99,6 +100,8 @@ type configTest struct {
 	sinGoogle        bool
 	limiteSesionReal bool
 	router           []server.RouterOption
+	adminEmail       string
+	hub              *realtime.Hub
 }
 
 // opcionTest ajusta newTestClient.
@@ -120,6 +123,17 @@ func limiteSesionReal() opcionTest {
 // las reemplazan.
 func conRouter(opts ...server.RouterOption) opcionTest {
 	return func(c *configTest) { c.router = append(c.router, opts...) }
+}
+
+// conAdminPrincipal define el ADMIN_EMAIL del servicio de usuarios.
+func conAdminPrincipal(email string) opcionTest {
+	return func(c *configTest) { c.adminEmail = email }
+}
+
+// conTiempoReal monta las rutas SSE sobre hub y deja que suspender cierre sus
+// conexiones, como server.New.
+func conTiempoReal(hub *realtime.Hub) opcionTest {
+	return func(c *configTest) { c.hub = hub }
 }
 
 // newTestClient arma el router con los servicios reales sobre la base de los
@@ -155,6 +169,11 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		routerOpts = append(routerOpts, server.WithRateLimitSesion(1000, time.Millisecond))
 	}
 	routerOpts = append(routerOpts, cfg.router...)
+	var svcOpts []usuario.ServiceOption
+	if cfg.hub != nil {
+		routerOpts = append(routerOpts, server.WithRealtime(cfg.hub))
+		svcOpts = append(svcOpts, usuario.WithConexiones(cfg.hub))
+	}
 
 	reportes := reporte.NewService(reporte.NewStore(testPool(t)), almacen, geo.PoligonoBC, nil)
 	centros := centro.NewService(centro.NewStore(testPool(t)))
@@ -164,7 +183,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		Reportes:    reporte.NewHandler(reportes),
 		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(testPool(t)), nil)),
 		Comentarios: comentario.NewHandler(comentario.NewService(comentario.NewStore(testPool(t)))),
-		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, ""), usuario.NewRecuperacion(usuarios, mailer, []byte(testJWTSecret)), usuario.CookieConfig{Path: testCookiePath, Secure: true}),
+		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, cfg.adminEmail, svcOpts...), usuario.NewRecuperacion(usuarios, mailer, []byte(testJWTSecret)), usuario.CookieConfig{Path: testCookiePath, Secure: true}),
 		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(testPool(t)), almacen, multimedia.OpcionesFoto{
 			MaxBytes:   3 << 20,
 			MaxPixeles: 16_000_000,

@@ -48,6 +48,7 @@ func toUsuarioResumen(u sqlc.ListAllUsersRow) httpapi.UsuarioResumen {
 		Email:         email,
 		RolName:       u.RolName,
 		ReportesCount: u.ReportesCount,
+		Suspendido:    u.Suspendido,
 	}
 }
 
@@ -165,6 +166,31 @@ func (h *Handler) CambiarRolUsuario(ctx context.Context, request httpapi.Cambiar
 	}
 
 	return httpapi.CambiarRolUsuario200JSONResponse(toUsuarioRol(u)), nil
+}
+
+// SuspenderUsuario suspende una cuenta. Que quien llama sea admin lo exige el
+// middleware; las demás reglas, el servicio.
+func (h *Handler) SuspenderUsuario(ctx context.Context, request httpapi.SuspenderUsuarioRequestObject) (httpapi.SuspenderUsuarioResponseObject, error) {
+	actorID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	if err := h.svc.Suspender(ctx, actorID, request.UserId); err != nil {
+		return nil, err
+	}
+	return httpapi.SuspenderUsuario204Response{}, nil
+}
+
+// ReactivarUsuario levanta la suspensión de una cuenta.
+func (h *Handler) ReactivarUsuario(ctx context.Context, request httpapi.ReactivarUsuarioRequestObject) (httpapi.ReactivarUsuarioResponseObject, error) {
+	actorID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+	if err := h.svc.Reactivar(ctx, actorID, request.UserId); err != nil {
+		return nil, err
+	}
+	return httpapi.ReactivarUsuario204Response{}, nil
 }
 
 func toUsuarioRol(u UsuarioConRol) httpapi.UsuarioRol {

@@ -367,7 +367,100 @@ func (s *Store) GetAuthState(ctx context.Context, userID uuid.UUID) (middleware.
 	if err != nil {
 		return middleware.AuthState{}, err
 	}
-	return middleware.AuthState{PasswordChangedAt: r.PasswordChangedAt, Rol: r.RolName}, nil
+	return middleware.AuthState{
+		PasswordChangedAt: r.PasswordChangedAt,
+		SesionVersion:     r.SesionVersion,
+		Suspendido:        r.Suspendido,
+		Rol:               r.RolName,
+	}, nil
+}
+
+// SuspenderUsuarioTx suspende la cuenta, revoca sus sesiones y lo registra en
+// el historial, en una transacción. No suspende administradores ni al último
+// usuario activo de una dependencia. Si ya está suspendido no hace nada.
+// Devuelve pgx.ErrNoRows si el usuario no existe.
+func (s *Store) SuspenderUsuarioTx(ctx context.Context, actorID, userID uuid.UUID) error {
+	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		u, err := bloquearParaSuspension(ctx, q, actorID, userID)
+		if err != nil {
+			return err
+		}
+		rol, err := q.GetRolNombreDeUsuario(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(rol, nombreRolAdmin) {
+			return ErrSuspenderAdmin
+		}
+		if estaSuspendido(u.State) {
+			return nil
+		}
+
+		// A diferencia de ValidarQuedanGerentes, aquí el último se protege
+		// aunque la dependencia no tenga reportes abiertos.
+		if u.DependenciaID != nil && !strings.EqualFold(rol, "ciudadano") {
+			// El bloqueo evita que dos suspensiones o bajas a la vez cuenten
+			// lo mismo.
+			if err := q.LockDependencias(ctx, []uuid.UUID{*u.DependenciaID}); err != nil {
+				return err
+			}
+			n, err := q.CountGerentesByDependenciaId(ctx, u.DependenciaID)
+			if err != nil {
+				return err
+			}
+			if n <= 1 {
+				return ErrUltimoDeDependencia
+			}
+		}
+
+		if err := q.SuspenderUsuario(ctx, userID); err != nil {
+			return err
+		}
+		if err := q.RevocarSesionesPorUserID(ctx, userID); err != nil {
+			return err
+		}
+		return historial.Registrar(ctx, q, actorID, "usuario.suspender", "usuario", userID.String(), nil)
+	})
+}
+
+// ReactivarUsuarioTx devuelve a una cuenta suspendida el estado que tenía y lo
+// registra en el historial. Si no está suspendida no hace nada. Devuelve
+// pgx.ErrNoRows si el usuario no existe.
+func (s *Store) ReactivarUsuarioTx(ctx context.Context, actorID, userID uuid.UUID) error {
+	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		u, err := bloquearParaSuspension(ctx, q, actorID, userID)
+		if err != nil {
+			return err
+		}
+		if !estaSuspendido(u.State) {
+			return nil
+		}
+		if err := q.ReactivarUsuario(ctx, userID); err != nil {
+			return err
+		}
+		return historial.Registrar(ctx, q, actorID, "usuario.reactivar", "usuario", userID.String(), nil)
+	})
+}
+
+// bloquearParaSuspension serializa con los cambios de rol y de dependencia,
+// bloquea y devuelve al usuario objetivo y revalida que el actor siga siendo un
+// administrador activo.
+func bloquearParaSuspension(ctx context.Context, q *sqlc.Queries, actorID, userID uuid.UUID) (sqlc.User, error) {
+	if err := q.LockCambioRol(ctx); err != nil {
+		return sqlc.User{}, err
+	}
+	u, err := q.GetUserByIDForUpdate(ctx, userID)
+	if err != nil {
+		return sqlc.User{}, err
+	}
+	actor, err := q.GetUserRolNameForShare(ctx, actorID)
+	if db.IsNotFound(err) || (err == nil && (actor.Suspendido || !strings.EqualFold(actor.RolName, nombreRolAdmin))) {
+		return sqlc.User{}, ErrSuspenderNoPermitido
+	}
+	if err != nil {
+		return sqlc.User{}, err
+	}
+	return u, nil
 }
 
 // DeleteUserTx borra la cuenta y todo lo que el usuario aportó (comentarios,

@@ -116,8 +116,44 @@ func TestAuth_ContraseñaCambiadaDaUnauthorized(t *testing.T) {
 		t.Errorf("status = %d, want %d", got, http.StatusUnauthorized)
 	}
 	// Con la versión vigente sí pasa.
-	if got := llamar(t, estado, firmar(t, uuid.New(), "admin", VersionCredencial(&cambio))); got != http.StatusOK {
+	if got := llamar(t, estado, firmar(t, uuid.New(), "admin", VersionCredencial(&cambio, 0))); got != http.StatusOK {
 		t.Errorf("status = %d, want %d", got, http.StatusOK)
+	}
+}
+
+func TestAuth_SuspendidoDaUnauthorized(t *testing.T) {
+	estado := func(context.Context, uuid.UUID) (AuthState, error) {
+		return AuthState{Rol: "admin", Suspendido: true}, nil
+	}
+	if got := llamar(t, estado, firmar(t, uuid.New(), "admin", "")); got != http.StatusUnauthorized {
+		t.Errorf("status = %d, want %d", got, http.StatusUnauthorized)
+	}
+}
+
+// Reactivado tras una suspensión: el token de antes sigue sin servir.
+func TestAuth_TokenAnteriorALaSuspensionDaUnauthorized(t *testing.T) {
+	cambio := time.Now()
+	casos := []struct {
+		nombre    string
+		changedAt *time.Time
+	}{
+		{"sin cambio de contraseña", nil},
+		{"con cambio de contraseña", &cambio},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			estado := func(context.Context, uuid.UUID) (AuthState, error) {
+				return AuthState{Rol: "admin", PasswordChangedAt: c.changedAt, SesionVersion: 1}, nil
+			}
+			viejo := firmar(t, uuid.New(), "admin", VersionCredencial(c.changedAt, 0))
+			if got := llamar(t, estado, viejo); got != http.StatusUnauthorized {
+				t.Errorf("token viejo: status = %d, want %d", got, http.StatusUnauthorized)
+			}
+			nuevo := firmar(t, uuid.New(), "admin", VersionCredencial(c.changedAt, 1))
+			if got := llamar(t, estado, nuevo); got != http.StatusOK {
+				t.Errorf("token nuevo: status = %d, want %d", got, http.StatusOK)
+			}
+		})
 	}
 }
 

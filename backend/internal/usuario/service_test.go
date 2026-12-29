@@ -46,6 +46,30 @@ type fakeUserStore struct {
 	deleteRolCall  bool
 	gotDeleteID    int
 	gotDeleteActor uuid.UUID
+
+	suspenderErr error
+	suspendidos  []uuid.UUID
+	reactivarErr error
+	reactivados  []uuid.UUID
+	gotSuspActor uuid.UUID
+}
+
+func (f *fakeUserStore) SuspenderUsuarioTx(_ context.Context, actorID, userID uuid.UUID) error {
+	f.gotSuspActor = actorID
+	f.suspendidos = append(f.suspendidos, userID)
+	return f.suspenderErr
+}
+
+func (f *fakeUserStore) ReactivarUsuarioTx(_ context.Context, actorID, userID uuid.UUID) error {
+	f.gotSuspActor = actorID
+	f.reactivados = append(f.reactivados, userID)
+	return f.reactivarErr
+}
+
+type conexionesFalsas struct{ expulsados []uuid.UUID }
+
+func (c *conexionesFalsas) Expulsar(userID uuid.UUID) {
+	c.expulsados = append(c.expulsados, userID)
 }
 
 func (f *fakeUserStore) GetUserByID(_ context.Context, id uuid.UUID) (sqlc.User, error) {
@@ -137,6 +161,79 @@ func rolPorIDDePrueba() map[int]sqlc.Role {
 func errorUnicidadDePrueba() error {
 	return &pgconn.PgError{
 		Code: "23505",
+	}
+}
+
+func TestService_Suspender(t *testing.T) {
+	actor, objetivo := uuid.New(), uuid.New()
+	correoAdmin, correoOtro := "admin@x.com", "otro@x.com"
+	errBase := errors.New("base caída")
+
+	casos := []struct {
+		nombre     string
+		objetivo   uuid.UUID
+		store      *fakeUserStore
+		want       error
+		llamaStore bool
+		expulsa    bool
+	}{
+		{"suspende y expulsa", objetivo, &fakeUserStore{byID: map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo, Email: &correoOtro}}}, nil, true, true},
+		{"a sí mismo", actor, &fakeUserStore{}, ErrSuspenderPropio, false, false},
+		{"al administrador principal", objetivo, &fakeUserStore{byID: map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo, Email: &correoAdmin}}}, ErrSuspenderAdminPrincipal, false, false},
+		{"no existe", objetivo, &fakeUserStore{}, ErrUsuarioNoEncontrado, false, false},
+		{"falla al leer", objetivo, &fakeUserStore{byIDErr: errBase}, errBase, false, false},
+		{"la transacción lo rechaza", objetivo, &fakeUserStore{
+			byID:         map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo}},
+			suspenderErr: ErrUltimoDeDependencia,
+		}, ErrUltimoDeDependencia, true, false},
+		{"borrado antes de la transacción", objetivo, &fakeUserStore{
+			byID:         map[uuid.UUID]sqlc.User{objetivo: {ID: objetivo}},
+			suspenderErr: pgx.ErrNoRows,
+		}, ErrUsuarioNoEncontrado, true, false},
+	}
+
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			con := &conexionesFalsas{}
+			svc := NewService(c.store, " Admin@X.com ", WithConexiones(con))
+
+			if err := svc.Suspender(t.Context(), actor, c.objetivo); !errors.Is(err, c.want) {
+				t.Errorf("Suspender() error = %v, quería %v", err, c.want)
+			}
+			if got := len(c.store.suspendidos) == 1; got != c.llamaStore {
+				t.Errorf("llamó a la transacción = %v, quería %v", got, c.llamaStore)
+			}
+			if got := len(con.expulsados) == 1; got != c.expulsa {
+				t.Errorf("expulsó = %v, quería %v", got, c.expulsa)
+			}
+		})
+	}
+}
+
+// Sin ADMIN_EMAIL ni tiempo real también funciona.
+func TestService_SuspenderSinOpciones(t *testing.T) {
+	st := &fakeUserStore{}
+	if err := NewService(st, "").Suspender(t.Context(), uuid.New(), uuid.New()); err != nil {
+		t.Errorf("Suspender() error = %v", err)
+	}
+}
+
+func TestService_Reactivar(t *testing.T) {
+	for _, c := range []struct {
+		nombre string
+		err    error
+		want   error
+	}{
+		{"reactiva", nil, nil},
+		{"no existe", pgx.ErrNoRows, ErrUsuarioNoEncontrado},
+		{"actor degradado", ErrSuspenderNoPermitido, ErrSuspenderNoPermitido},
+	} {
+		t.Run(c.nombre, func(t *testing.T) {
+			st := &fakeUserStore{reactivarErr: c.err}
+			if err := NewService(st, "").Reactivar(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, c.want) {
+				t.Errorf("Reactivar() error = %v, quería %v", err, c.want)
+			}
+		})
 	}
 }
 

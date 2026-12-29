@@ -378,8 +378,8 @@ func (s *Auth) GetUser(ctx context.Context, id uuid.UUID) (ConRol, error) {
 // "rol"; si cambias un nombre aquí, cámbialo allá también.
 type tokenClaims struct {
 	Rol string `json:"rol"`
-	// PwdAt es middleware.VersionCredencial(user.PasswordChangedAt), leído en
-	// la misma fila que el hash validado; Auth exige que siga igual al actual.
+	// PwdAt es middleware.VersionCredencial, leído en la misma fila que el hash
+	// validado; Auth exige que siga igual al actual.
 	PwdAt string `json:"pwd_at,omitempty"`
 	jwt.RegisteredClaims
 }
@@ -390,7 +390,7 @@ func (s *Auth) issueToken(user sqlc.User, rol string) (string, error) {
 	now := time.Now()
 	claims := tokenClaims{
 		Rol:   rol,
-		PwdAt: middleware.VersionCredencial(user.PasswordChangedAt),
+		PwdAt: middleware.VersionCredencial(user.PasswordChangedAt, user.SesionVersion),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   user.ID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),
