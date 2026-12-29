@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
+	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/google/uuid"
 )
@@ -193,6 +194,39 @@ func TestSuspenderUltimoConRolParecidoACiudadano(t *testing.T) {
 	ejecutar(t, `UPDATE users SET rol_id = (SELECT id FROM roles WHERE nombre = 'CIUDADANO') WHERE id = $1`, e.gerentes[0])
 
 	e.admin.expect(http.StatusConflict, http.MethodPost, rutaSuspender(e.gerentes[0]), nil)
+}
+
+// El ticket lleva la sesión que validó Auth: si suspenden entre esa validación y
+// la emisión, no sirve ni después de reactivar.
+func TestSuspenderMientrasSePideTicket(t *testing.T) {
+	admin := nuevoAdmin(t)
+	var trasValidar func()
+	c := newTestClient(t, conTiempoReal(realtime.NewHub()), conEstado(
+		func(estado middleware.AuthStateFunc) middleware.AuthStateFunc {
+			return func(ctx context.Context, userID uuid.UUID) (middleware.AuthState, error) {
+				s, err := estado(ctx, userID)
+				if f := trasValidar; f != nil {
+					trasValidar = nil
+					f()
+				}
+				return s, err
+			}
+		}))
+	c.login()
+	id := c.usuarioActual()
+
+	trasValidar = func() { admin.expect(http.StatusNoContent, http.MethodPost, rutaSuspender(id), nil) }
+	ticket := decode[map[string]string](t, c.expect(http.StatusOK, http.MethodPost, "/v1/reportes/stream-ticket", nil))["ticket"]
+	admin.expect(http.StatusNoContent, http.MethodPost, rutaReactivar(id), nil)
+
+	// Si lo aceptara, el stream quedaría abierto hasta que venza ctx.
+	ctx, cancelar := context.WithTimeout(t.Context(), time.Second)
+	defer cancelar()
+	rec := httptest.NewRecorder()
+	c.router.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/reportes/stream?ticket="+ticket, nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, quería 401", rec.Code)
+	}
 }
 
 // Dos suspensiones a la vez no dejan la dependencia sin usuarios activos.

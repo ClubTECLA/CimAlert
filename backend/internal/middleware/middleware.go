@@ -29,6 +29,7 @@ type contextKey int
 const (
 	userIDKey contextKey = iota
 	rolKey
+	sesionVersionKey
 )
 
 // AuthState es lo que Auth consulta del usuario en cada petición.
@@ -62,6 +63,14 @@ func ContextWithUserID(ctx context.Context, userID uuid.UUID) context.Context {
 func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 	userID, ok := ctx.Value(userIDKey).(uuid.UUID)
 	return userID, ok
+}
+
+// SesionVersionFromContext obtiene la versión de sesión contra la que Auth
+// validó el token. Lo que se emita a partir de la petición debe llevar esta, no
+// una leída después: entre tanto pueden haber suspendido la cuenta.
+func SesionVersionFromContext(ctx context.Context) (int, bool) {
+	version, ok := ctx.Value(sesionVersionKey).(int)
+	return version, ok
 }
 
 // Auth valida el JWT recibido en el header Authorization y, si es válido,
@@ -154,6 +163,7 @@ func Auth(secret string, scopesKey string, estadoDe AuthStateFunc) func(c *gin.C
 
 		ctx := ContextWithUserID(c.Request.Context(), userID)
 		ctx = ContextWithRol(ctx, rol)
+		ctx = context.WithValue(ctx, sesionVersionKey, estado.SesionVersion)
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	}

@@ -42,6 +42,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/googleid"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/incidente"
+	"github.com/ClubTECLA/cimalert/backend/internal/middleware"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
 	"github.com/ClubTECLA/cimalert/backend/internal/realtime"
 	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
@@ -102,6 +103,7 @@ type configTest struct {
 	router           []server.RouterOption
 	adminEmail       string
 	hub              *realtime.Hub
+	estado           func(middleware.AuthStateFunc) middleware.AuthStateFunc
 }
 
 // opcionTest ajusta newTestClient.
@@ -134,6 +136,12 @@ func conAdminPrincipal(email string) opcionTest {
 // conexiones, como server.New.
 func conTiempoReal(hub *realtime.Hub) opcionTest {
 	return func(c *configTest) { c.hub = hub }
+}
+
+// conEstado envuelve la consulta de estado del router, para provocar cambios en
+// mitad de una petición.
+func conEstado(envolver func(middleware.AuthStateFunc) middleware.AuthStateFunc) opcionTest {
+	return func(c *configTest) { c.estado = envolver }
 }
 
 // newTestClient arma el router con los servicios reales sobre la base de los
@@ -179,6 +187,10 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 	centros := centro.NewService(centro.NewStore(testPool(t)))
 
 	gin.SetMode(gin.TestMode)
+	estado := middleware.AuthStateFunc(usuarios.GetAuthState)
+	if cfg.estado != nil {
+		estado = cfg.estado(estado)
+	}
 	router := server.NewRouter(server.Handlers{
 		Reportes:    reporte.NewHandler(reportes),
 		Incidentes:  incidente.NewHandler(incidente.NewService(incidente.NewStore(testPool(t)), nil)),
@@ -196,7 +208,7 @@ func newTestClient(t *testing.T, opts ...opcionTest) *testClient {
 		Areas:        area.NewHandler(area.NewService(reportes, centros)),
 		Riesgo:       riesgo.NewHandler(riesgo.NewService(riesgo.NewStore(testPool(t)), geo.PoligonoBC)),
 		Dependencias: dependencia.NewHandler(dependencia.NewService(dependencia.NewStore(testPool(t)))),
-	}, testJWTSecret, usuarios.GetAuthState, routerOpts...)
+	}, testJWTSecret, estado, routerOpts...)
 
 	return &testClient{t: t, router: router, multimedia: almacen, mailer: mailer, verificador: verificador}
 }

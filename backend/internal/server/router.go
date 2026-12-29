@@ -305,23 +305,15 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 			middleware.RequireRole(authScopes),
 			func(c *gin.Context) {
 				userID, ok := middleware.UserIDFromContext(c.Request.Context())
-				if !ok {
+				version, conVersion := middleware.SesionVersionFromContext(c.Request.Context())
+				if !ok || !conVersion {
 					c.JSON(http.StatusUnauthorized, gin.H{
 						"message": "usuario no autenticado",
 					})
 					return
 				}
 
-				estado, err := estadoDe(c.Request.Context(), userID)
-				if err != nil {
-					slog.ErrorContext(c.Request.Context(), "error consultando el usuario para el ticket SSE", "error", err)
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"message": "no se pudo generar el ticket",
-					})
-					return
-				}
-
-				ticket, err := tickets.Crear(userID, estado.SesionVersion)
+				ticket, err := tickets.Crear(userID, version)
 				if err != nil {
 					slog.Error("error generando ticket SSE", "error", err)
 					c.JSON(http.StatusInternalServerError, gin.H{
