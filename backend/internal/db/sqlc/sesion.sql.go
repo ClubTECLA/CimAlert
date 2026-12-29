@@ -73,7 +73,7 @@ func (q *Queries) GetSesionPorTokenHash(ctx context.Context, tokenHash string) (
 
 const getUserConRolPorID = `-- name: GetUserConRolPorID :one
 SELECT
-    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id,
+    u.id, u.email, u.phone, u.username, u.rol_id, u.password_hash, u.created_at, u.updated_at, u.password_changed_at, u.state, u.terminos_version, u.terminos_aceptados_at, u.dependencia_id, u.sesion_version, u.estado_previo,
     r.nombre AS rol_name
 FROM
     users u
@@ -105,6 +105,8 @@ func (q *Queries) GetUserConRolPorID(ctx context.Context, id uuid.UUID) (GetUser
 		&i.User.TerminosVersion,
 		&i.User.TerminosAceptadosAt,
 		&i.User.DependenciaID,
+		&i.User.SesionVersion,
+		&i.User.EstadoPrevio,
 		&i.RolName,
 	)
 	return i, err

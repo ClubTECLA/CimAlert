@@ -69,8 +69,8 @@ func nuevoRefreshToken() (string, error) {
 }
 
 // abrirSesion firma el token de acceso y crea la sesión con su refresh token.
-// user debe ser la fila leída junto con la credencial validada: su
-// password_changed_at queda como pwd_at de la sesión.
+// user debe ser la fila leída junto con la credencial validada: su versión de
+// credencial queda como pwd_at de la sesión.
 func (s *Auth) abrirSesion(ctx context.Context, user sqlc.User, rol string, rememberMe bool) (Tokens, error) {
 	access, err := s.issueToken(user, rol)
 	if err != nil {
@@ -86,7 +86,7 @@ func (s *Auth) abrirSesion(ctx context.Context, user sqlc.User, rol string, reme
 		UserID:     user.ID,
 		TokenHash:  hashRefresh(refresh),
 		ExpiresAt:  exp,
-		PwdAt:      middleware.VersionCredencial(user.PasswordChangedAt),
+		PwdAt:      middleware.VersionCredencial(user.PasswordChangedAt, user.SesionVersion),
 		RememberMe: rememberMe,
 		Ahora:      ahora,
 	}); err != nil {
@@ -134,9 +134,9 @@ func (s *Auth) Refresh(ctx context.Context, token string) (sqlc.User, Tokens, er
 		if err != nil {
 			return sqlc.User{}, Tokens{}, err
 		}
-		// Un reset o el vínculo con Google cambian password_changed_at: la
-		// sesión abierta con la versión anterior ya no sirve.
-		if estaSuspendido(row.User.State) || middleware.VersionCredencial(row.User.PasswordChangedAt) != ses.PwdAt {
+		// Un reset, el vínculo con Google o una suspensión cambian la versión de
+		// la credencial: la sesión abierta con la anterior ya no sirve.
+		if estaSuspendido(row.User.State) || middleware.VersionCredencial(row.User.PasswordChangedAt, row.User.SesionVersion) != ses.PwdAt {
 			return sqlc.User{}, Tokens{}, s.revocar(ctx, ses)
 		}
 

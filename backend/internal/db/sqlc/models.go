@@ -378,6 +378,8 @@ type User struct {
 	TerminosVersion     *string       `json:"terminos_version"`
 	TerminosAceptadosAt *time.Time    `json:"terminos_aceptados_at"`
 	DependenciaID       *uuid.UUID    `json:"dependencia_id"`
+	SesionVersion       int           `json:"sesion_version"`
+	EstadoPrevio        NullUserState `json:"estado_previo"`
 }
 
 type UsersReport struct {

@@ -64,7 +64,8 @@ SELECT
     u.username,
     u.email,
     r.nombre AS rol_name,
-    COUNT(ur.reporte_id)::int AS reportes_count
+    COUNT(ur.reporte_id)::int AS reportes_count,
+    ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM
     users u
     JOIN roles r ON r.id = u.rol_id
@@ -196,7 +197,8 @@ WHERE
     AND reset_expires_at > clock_timestamp();
 
 -- name: GetAuthStateByUserId :one
-SELECT u.password_changed_at, r.nombre AS rol_name
+SELECT u.password_changed_at, u.sesion_version, r.nombre AS rol_name,
+       ((u.state = 'Suspendido') IS TRUE)::boolean AS suspendido
 FROM users u
 JOIN roles r ON r.id = u.rol_id
 WHERE u.id = $1;
@@ -307,6 +309,20 @@ SELECT pg_advisory_xact_lock(hashtextextended('usuario.cambiar_rol', 0));
 -- sí borran por cascade la denuncia del otro y acabarían esperándose. Se suelta
 -- solo al terminar la transacción.
 SELECT pg_advisory_xact_lock(hashtextextended('usuario.borrar_cuenta', 0));
+
+-- name: SuspenderUsuario :exec
+-- sesion_version deja sin efecto los tokens y sesiones abiertos, también
+-- después de reactivarlo. No toca password_changed_at, que significa otra cosa
+-- (ver RemovePasswordByUserID).
+UPDATE users
+SET estado_previo = state, state = 'Suspendido',
+    sesion_version = sesion_version + 1, updated_at = now()
+WHERE id = $1;
+
+-- name: ReactivarUsuario :exec
+UPDATE users
+SET state = estado_previo, estado_previo = NULL, updated_at = now()
+WHERE id = $1;
 
 -- name: UpdateUserRol :one
 UPDATE users

@@ -16,7 +16,7 @@ const asignarDependenciaUsuario = `-- name: AsignarDependenciaUsuario :one
 UPDATE users
 SET dependencia_id = $1, updated_at = now()
 WHERE id = $2
-RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id, sesion_version, estado_previo
 `
 
 type AsignarDependenciaUsuarioParams struct {
@@ -41,6 +41,8 @@ func (q *Queries) AsignarDependenciaUsuario(ctx context.Context, arg AsignarDepe
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
 		&i.DependenciaID,
+		&i.SesionVersion,
+		&i.EstadoPrevio,
 	)
 	return i, err
 }
@@ -109,7 +111,7 @@ const desasignarDependenciaUsuario = `-- name: DesasignarDependenciaUsuario :one
 UPDATE users
 SET dependencia_id = NULL, updated_at = now()
 WHERE id = $1
-RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id
+RETURNING id, email, phone, username, rol_id, password_hash, created_at, updated_at, password_changed_at, state, terminos_version, terminos_aceptados_at, dependencia_id, sesion_version, estado_previo
 `
 
 func (q *Queries) DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID) (User, error) {
@@ -129,6 +131,8 @@ func (q *Queries) DesasignarDependenciaUsuario(ctx context.Context, id uuid.UUID
 		&i.TerminosVersion,
 		&i.TerminosAceptadosAt,
 		&i.DependenciaID,
+		&i.SesionVersion,
+		&i.EstadoPrevio,
 	)
 	return i, err
 }

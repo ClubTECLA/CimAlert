@@ -341,6 +341,7 @@ type Querier interface {
 	LockTagsUsuario(ctx context.Context, arg LockTagsUsuarioParams) error
 	// Serializa por cuenta la emisión de PIN: la segunda petición espera aquí hasta que la primera termine.
 	LockUserByID(ctx context.Context, id uuid.UUID) error
+	ReactivarUsuario(ctx context.Context, id uuid.UUID) error
 	// Recalcula desde cero el puntaje de los reportes que tienen alguno de los
 	// tags dados, con el peso actual de cada tag. Se usa después de cambiar el
 	// peso de un tag: el trigger suma y resta con el peso del momento, así que
@@ -370,6 +371,10 @@ type Querier interface {
 	// Condicional para que de dos verificaciones concurrentes del mismo PIN solo
 	// una emita token.
 	SetPinAsVerifiedByID(ctx context.Context, arg SetPinAsVerifiedByIDParams) (int64, error)
+	// sesion_version deja sin efecto los tokens y sesiones abiertos, también
+	// después de reactivarlo. No toca password_changed_at, que significa otra cosa
+	// (ver RemovePasswordByUserID).
+	SuspenderUsuario(ctx context.Context, id uuid.UUID) error
 	// Un reporte abierto todavía se puede gestionar: no está resuelto, descartado
 	// ni en el histórico.
 	TieneReportesAbiertos(ctx context.Context, dependenciaID *uuid.UUID) (bool, error)

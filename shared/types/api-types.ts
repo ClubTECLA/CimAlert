@@ -673,6 +673,46 @@ export interface paths {
         patch: operations["cambiarRolUsuario"];
         trace?: never;
     };
+    "/users/{userId}/suspender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspender un usuario
+         * @description Suspende una cuenta. Sus tokens y sesiones dejan de servir al instante y se cierran sus conexiones de tiempo real. No se puede suspender a un administrador, a uno mismo ni al último usuario activo de una dependencia. Suspender a quien ya está suspendido no cambia nada. Queda en el historial. Solo para administradores.
+         */
+        post: operations["suspenderUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/reactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivar un usuario
+         * @description Reactiva una cuenta suspendida y le devuelve el estado que tenía. Los tokens y sesiones anteriores a la suspensión no vuelven a servir: debe iniciar sesión otra vez. Reactivar a quien no está suspendido no cambia nada. Queda en el historial. Solo para administradores.
+         */
+        post: operations["reactivarUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -1847,6 +1887,8 @@ export interface components {
             rol_name: string;
             /** @description Reportes que creó o confirmó. */
             reportes_count: number;
+            /** @description Si la cuenta está suspendida. */
+            suspendido: boolean;
         };
         /** @description Usuario encontrado por su correo. */
         usuario_correo: {
@@ -4963,6 +5005,147 @@ export interface operations {
             };
             /** @description La operación dejaría al sistema sin administradores, o sin gerentes activos a una dependencia con reportes abiertos */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    suspenderUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del usuario. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario suspendido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ID de usuario inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Quien llama no es administrador, o la cuenta es la propia, la del administrador principal o la de otro administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Es el último usuario activo de su dependencia */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+        };
+    };
+    reactivarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID del usuario. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario reactivado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ID de usuario inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Quien llama no es administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error_response"];
+                };
+            };
+            /** @description Usuario no encontrado */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

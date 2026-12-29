@@ -142,18 +142,18 @@ func TestTokenAnteriorAlCambio(t *testing.T) {
 	}{
 		{"nunca cambió, token sin claim", "", nil, false},
 		// Login posterior al reset: leyó el password_changed_at nuevo.
-		{"firmado con la versión actual", VersionCredencial(&cambio), &cambio, false},
+		{"firmado con la versión actual", VersionCredencial(&cambio, 0), &cambio, false},
 		// Token sin claim (o de un Login que leyó el hash antes del primer
 		// reset) después de un cambio.
 		{"sin claim tras un cambio", "", &cambio, true},
 		// Login que validó el hash viejo y firmó después de un reset
 		// concurrente: su iat sería posterior, pero la versión es la vieja.
-		{"firmado con la versión anterior", VersionCredencial(&anterior), &cambio, true},
-		{"claim con usuario que nunca cambió", VersionCredencial(&cambio), nil, true},
+		{"firmado con la versión anterior", VersionCredencial(&anterior, 0), &cambio, true},
+		{"claim con usuario que nunca cambió", VersionCredencial(&cambio, 0), nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tokenAnteriorAlCambio(tt.pwdAt, tt.changedAt); got != tt.want {
+			if got := tokenAnteriorAlCambio(tt.pwdAt, tt.changedAt, 0); got != tt.want {
 				t.Errorf("tokenAnteriorAlCambio() = %v, se esperaba %v", got, tt.want)
 			}
 		})

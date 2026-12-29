@@ -440,7 +440,7 @@ func TestLoginGoogle_Exito(t *testing.T) {
 			if _, err := jwt.ParseWithClaims(tk.Access, &tc, func(*jwt.Token) (any, error) { return []byte(secretoGoogle), nil }); err != nil {
 				t.Fatalf("token inválido: %v", err)
 			}
-			if tc.Subject != usuario.ID.String() || tc.Rol != "ciudadano" || tc.PwdAt != middleware.VersionCredencial(usuario.PasswordChangedAt) {
+			if tc.Subject != usuario.ID.String() || tc.Rol != "ciudadano" || tc.PwdAt != middleware.VersionCredencial(usuario.PasswordChangedAt, usuario.SesionVersion) {
 				t.Errorf("claims del token = sub %q rol %q pwd_at %q", tc.Subject, tc.Rol, tc.PwdAt)
 			}
 

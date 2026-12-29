@@ -46,8 +46,14 @@ var (
 	ErrCambiarRolNoPermitido = errors.New("solo un administrador puede cambiar roles")
 	// ErrCambiarRolAdminPrincipal: el admin de ADMIN_EMAIL conserva su rol.
 	ErrCambiarRolAdminPrincipal = errors.New("no se puede cambiar el rol del administrador principal")
-	ErrTerminosNoAceptados      = errors.New("no se aceptaron los términos y condiciones")
-	ErrTerminosRequeridos       = errors.New("no se aceptaron los términos y condiciones")
+	ErrSuspenderPropio          = errors.New("no puedes suspender tu propia cuenta")
+	// ErrSuspenderAdminPrincipal: el admin de ADMIN_EMAIL es inamovible.
+	ErrSuspenderAdminPrincipal = errors.New("no se puede suspender al administrador principal")
+	ErrSuspenderAdmin          = errors.New("no se puede suspender a un administrador")
+	ErrUltimoDeDependencia     = errors.New("no se puede suspender al último usuario activo de su dependencia")
+	ErrSuspenderNoPermitido    = errors.New("solo un administrador puede suspender o reactivar usuarios")
+	ErrTerminosNoAceptados     = errors.New("no se aceptaron los términos y condiciones")
+	ErrTerminosRequeridos      = errors.New("no se aceptaron los términos y condiciones")
 
 	ErrBorrarCuentaNoPermitido = errors.New("no se puede eliminar una cuenta que no sea ciudadano")
 	ErrBorrarPropiaCuenta      = errors.New("no se puede eliminar la cuenta de uno mismo")
@@ -83,6 +89,11 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: ErrCambiarRolPropio, Status: http.StatusForbidden, Message: "no puedes cambiar tu propio rol"},
 	{Err: ErrCambiarRolNoPermitido, Status: http.StatusForbidden, Message: "solo un administrador puede cambiar roles"},
 	{Err: ErrCambiarRolAdminPrincipal, Status: http.StatusForbidden, Message: "no se puede cambiar el rol del administrador principal"},
+	{Err: ErrSuspenderPropio, Status: http.StatusForbidden, Message: "no puedes suspender tu propia cuenta"},
+	{Err: ErrSuspenderAdminPrincipal, Status: http.StatusForbidden, Message: "no se puede suspender al administrador principal"},
+	{Err: ErrSuspenderAdmin, Status: http.StatusForbidden, Message: "no se puede suspender a un administrador"},
+	{Err: ErrUltimoDeDependencia, Status: http.StatusConflict, Message: "no se puede suspender al último usuario activo de su dependencia"},
+	{Err: ErrSuspenderNoPermitido, Status: http.StatusForbidden, Message: "solo un administrador puede suspender o reactivar usuarios"},
 	{Err: ErrTerminosNoAceptados, Status: http.StatusBadRequest, Message: "no se aceptaron los términos y condiciones"},
 	{Err: ErrTerminosRequeridos, Status: http.StatusPreconditionRequired, Message: "no se aceptaron los términos y condiciones"},
 	{Err: ErrBorrarCuentaNoPermitido, Status: http.StatusForbidden, Message: "no se puede eliminar una cuenta que no es de ciudadano"},

@@ -187,11 +187,16 @@ func TestDenunciarContenido(t *testing.T) {
 			}
 			newTestClient(t).expect(http.StatusUnauthorized, http.MethodPost, ruta, map[string]any{"motivo_ids": m})
 
-			// Suspendido, aunque su token siga vigente.
-			if _, err := testPool(t).Exec(t.Context(), `UPDATE users SET state = 'Suspendido' WHERE id = $1`, c.usuarioActual()); err != nil {
-				t.Fatal(err)
+			// Si lo suspenden con la petición en curso no pasa; las siguientes ya
+			// ni entran.
+			status := mientras(t, `UPDATE users SET state = 'Suspendido' WHERE id = $1`, []any{c.usuarioActual()},
+				func() *httptest.ResponseRecorder {
+					return c.do(http.MethodPost, ruta, map[string]any{"motivo_ids": m})
+				})
+			if !slices.Equal(status, []int{http.StatusForbidden}) {
+				t.Errorf("suspendido con la petición en curso: status = %v, quería 403", status)
 			}
-			c.expect(http.StatusForbidden, http.MethodPost, ruta, map[string]any{"motivo_ids": m})
+			c.expect(http.StatusUnauthorized, http.MethodPost, ruta, map[string]any{"motivo_ids": m})
 		})
 	}
 }

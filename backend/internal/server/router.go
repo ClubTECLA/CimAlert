@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 )
 
@@ -146,8 +148,8 @@ var _ httpapi.StrictServerInterface = api{}
 // New lo usa con los servicios de producción y los tests de integración con
 // los suyos, así que ambos levantan exactamente el mismo router.
 //
-// passwordChangedAt deja que middleware.Auth rechace los tokens emitidos
-// antes del último cambio de contraseña del usuario.
+// estadoDe deja que middleware.Auth rechace los tokens de cuentas suspendidas y
+// los emitidos antes de un cambio de contraseña, de rol o de una suspensión.
 func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, opts ...RouterOption) *gin.Engine {
 	cfg := routerConfig{
 		maxMultimediaBytes: defaultMaxMultimediaBytes,
@@ -303,14 +305,15 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 			middleware.RequireRole(authScopes),
 			func(c *gin.Context) {
 				userID, ok := middleware.UserIDFromContext(c.Request.Context())
-				if !ok {
+				version, conVersion := middleware.SesionVersionFromContext(c.Request.Context())
+				if !ok || !conVersion {
 					c.JSON(http.StatusUnauthorized, gin.H{
 						"message": "usuario no autenticado",
 					})
 					return
 				}
 
-				ticket, err := tickets.Crear(userID)
+				ticket, err := tickets.Crear(userID, version)
 				if err != nil {
 					slog.Error("error generando ticket SSE", "error", err)
 					c.JSON(http.StatusInternalServerError, gin.H{
@@ -326,7 +329,15 @@ func NewRouter(h Handlers, jwtSecret string, estadoDe middleware.AuthStateFunc, 
 		)
 
 		// Endpoint SSE: autentica mediante un ticket temporal de un solo uso.
-		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, tickets))
+		r.GET("/v1/reportes/stream", realtime.SSEHandler(cfg.realtime, tickets,
+			func(ctx context.Context, userID uuid.UUID, sesionVersion int) bool {
+				estado, err := estadoDe(ctx, userID)
+				if err != nil {
+					slog.ErrorContext(ctx, "error consultando el usuario del ticket SSE", "error", err)
+					return false
+				}
+				return !estado.Suspendido && estado.SesionVersion == sesionVersion
+			}))
 	}
 
 	return r

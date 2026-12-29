@@ -24,19 +24,42 @@ type store interface {
 	UpdateRolTx(ctx context.Context, arg UpdateRolTxParams) (sqlc.Role, error)
 	DeleteRolTx(ctx context.Context, id int, actorId uuid.UUID) error
 	GetRolByID(ctx context.Context, id int) (sqlc.Role, error)
+	SuspenderUsuarioTx(ctx context.Context, actorID, userID uuid.UUID) error
+	ReactivarUsuarioTx(ctx context.Context, actorID, userID uuid.UUID) error
+}
+
+// conexiones son las conexiones de tiempo real abiertas; las cumple
+// realtime.Hub.
+type conexiones interface {
+	Expulsar(userID uuid.UUID)
 }
 
 type Service struct {
 	store store
 	// adminEmail es el ADMIN_EMAIL ya normalizado; vacío si no se definió.
-	// A ese usuario nadie le puede cambiar el rol.
+	// A ese usuario nadie le puede cambiar el rol ni suspenderlo.
 	adminEmail string
+	// conexiones es nil si no hay tiempo real.
+	conexiones conexiones
+}
+
+// ServiceOption ajusta NewService.
+type ServiceOption func(*Service)
+
+// WithConexiones hace que suspender a un usuario cierre sus conexiones de
+// tiempo real.
+func WithConexiones(c conexiones) ServiceOption {
+	return func(s *Service) { s.conexiones = c }
 }
 
 // NewService creates a user service backed by the given store. adminEmail es
-// el ADMIN_EMAIL del bootstrap: su rol queda protegido en CambiarRol.
-func NewService(store store, adminEmail string) *Service {
-	return &Service{store: store, adminEmail: normalizeEmail(adminEmail)}
+// el ADMIN_EMAIL del bootstrap: queda protegido en CambiarRol y Suspender.
+func NewService(store store, adminEmail string, opts ...ServiceOption) *Service {
+	s := &Service{store: store, adminEmail: normalizeEmail(adminEmail)}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ListarUsuarios returns the store's user summaries, including roles and report
@@ -132,6 +155,54 @@ func (s *Service) CambiarRol(ctx context.Context, actorID, userID uuid.UUID, rol
 		RolNombre:     rol.Nombre,
 		DependenciaID: dependenciaID,
 	}, nil
+}
+
+// Suspender suspende la cuenta userID a nombre de actorID: sus tokens y
+// sesiones dejan de servir y se cierran sus conexiones de tiempo real. No se
+// puede suspender a uno mismo, al admin de ADMIN_EMAIL, a otro administrador ni
+// al último usuario activo de una dependencia.
+func (s *Service) Suspender(ctx context.Context, actorID, userID uuid.UUID) error {
+	if actorID == userID {
+		return ErrSuspenderPropio
+	}
+
+	if s.adminEmail != "" {
+		objetivo, err := s.store.GetUserByID(ctx, userID)
+		if db.IsNotFound(err) {
+			return ErrUsuarioNoEncontrado
+		}
+		if err != nil {
+			return err
+		}
+		if esCuentaProtegida(objetivo.Email, s.adminEmail) {
+			return ErrSuspenderAdminPrincipal
+		}
+	}
+
+	err := s.store.SuspenderUsuarioTx(ctx, actorID, userID)
+	if db.IsNotFound(err) {
+		return ErrUsuarioNoEncontrado
+	}
+	if err != nil {
+		return err
+	}
+
+	// Después de confirmar la transacción: una conexión que se abra desde aquí
+	// ya ve la cuenta suspendida.
+	if s.conexiones != nil {
+		s.conexiones.Expulsar(userID)
+	}
+	return nil
+}
+
+// Reactivar levanta la suspensión de userID a nombre de actorID. Los tokens y
+// sesiones de antes no vuelven a servir.
+func (s *Service) Reactivar(ctx context.Context, actorID, userID uuid.UUID) error {
+	err := s.store.ReactivarUsuarioTx(ctx, actorID, userID)
+	if db.IsNotFound(err) {
+		return ErrUsuarioNoEncontrado
+	}
+	return err
 }
 
 func (s *Service) CrearRol(ctx context.Context, actorID uuid.UUID, nombre string) (sqlc.Role, error) {

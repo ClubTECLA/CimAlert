@@ -87,7 +87,10 @@ func startTestDB(ctx context.Context) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("aplicando migraciones: %w", err)
 	}
 
-	return db.Connect(dbURL)
+	// Tamaño fijo: por defecto es el número de CPUs (mínimo 4), y los tests de
+	// cruces retienen una conexión mientras las demás peticiones esperan su
+	// bloqueo. Con 4 no caben y el test solo fallaba en máquinas chicas (CI).
+	return db.Connect(dbURL + "&pool_max_conns=10")
 }
 
 // migrateUp aplica las migraciones embebidas con golang-migrate, la misma

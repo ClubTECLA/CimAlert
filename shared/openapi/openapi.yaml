@@ -105,6 +105,10 @@ paths:
     $ref: './paths/usuarios.yaml#/buscarUsuarioPorCorreo'
   /users/{userId}/rol:
     $ref: './paths/usuarios.yaml#/rolDeUsuario'
+  /users/{userId}/suspender:
+    $ref: './paths/usuarios.yaml#/suspenderUsuario'
+  /users/{userId}/reactivar:
+    $ref: './paths/usuarios.yaml#/reactivarUsuario'
   /roles:
     $ref: './paths/usuarios.yaml#/coleccionRoles'
   /roles/{rolId}:
