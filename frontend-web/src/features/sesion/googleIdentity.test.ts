@@ -161,4 +161,13 @@ describe('googleErrorCopy', () => {
         const unconfigured = googleErrorCopy(new GoogleIdentityError('unconfigured', 'Sin configurar'))
         expect(unconfigured).toEqual({ title: 'Google no disponible', message: 'Sin configurar', color: 'yellow' })
     })
+
+    it('a un ciudadano o a una cuenta que habría que crear les dice que no tienen acceso al panel', async () => {
+        const { googleErrorCopy, CiudadanoSinAccesoError } = await import('./googleIdentity')
+
+        const ciudadano = googleErrorCopy(new CiudadanoSinAccesoError())
+        expect(ciudadano.title).toBe('Sin acceso al panel')
+        expect(ciudadano.message).toContain('usa la app CimAlert')
+        expect(googleErrorCopy(Object.assign(new Error(), { status: 428 }))).toEqual(ciudadano)
+    })
 })
