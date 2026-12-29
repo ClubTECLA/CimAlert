@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ID_PROTECCION_CIVIL } from '@/features/dependencias/mock';
 import { env } from '@/lib/env';
 import { useEsInvitado, useSessionStore } from '@/lib/session';
 import { perfilApi, type ReporteDetalleMioApi, type ReporteMioApi, type UsuarioMeApi } from './api';
@@ -52,8 +53,8 @@ const MOCK_DETALLE: ReporteDetalleMioApi = {
   id: '1',
   titulo: 'Inundación en 3ra y Constitución (reporte mock)',
   direccion: '3ra y Constitución, Tijuana',
+  dependencia_id: ID_PROTECCION_CIVIL,
   estado_actual: 'Verificado',
-  dependencia_id: 'mock',
   created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
   updated_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
   avistamientos: 3,

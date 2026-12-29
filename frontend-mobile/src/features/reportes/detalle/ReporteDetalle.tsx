@@ -17,6 +17,7 @@ import type { ComentarioConAutor, Reporte } from '@/types/api';
 import { colors } from '@/theme/colors';
 import { fontFamily } from '@/theme/typography';
 import { hace } from '@/lib/time';
+import { EscudoIcon } from '@/components/icons/EscudoIcon';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { SendIcon } from '@/components/icons/SendIcon';
 import { EstadoVista } from '@/components/estado/EstadoVista';
@@ -28,6 +29,7 @@ import { CerrarButton } from '../crear/CerrarButton';
 import { etiquetaLabel } from '../crear/categorias';
 import { resolverCategoria } from '@/features/categorias/categorias';
 import { useCategorias, useComentar, useComentarios, useReporteDetalle } from '../hooks';
+import { useTextoDependencia } from '@/features/dependencias/hooks';
 import { useMiPerfil } from '@/features/perfil/hooks';
 import { comentariosVisibles, fotoPropia } from './soloLoMio';
 
@@ -80,8 +82,10 @@ export function ReporteDetalle({ reporte: reporteLista, listaActualizadaEn, top,
   // La lista no trae foto ni fecha real: cuando llega el detalle reemplaza al reporte de la lista.
   const detalle = useReporteDetalle(reporteLista.id);
   const reporte = detalle.data ?? reporteLista;
-  // El detalle puede venir de la caché: el estado se toma del dato más nuevo de los dos.
-  const estado = detalle.dataUpdatedAt >= listaActualizadaEn ? reporte.status : reporteLista.status;
+  // El detalle puede venir de la caché: el estado y la dependencia se toman del dato más nuevo de los dos.
+  const masNuevo = detalle.dataUpdatedAt >= listaActualizadaEn ? reporte : reporteLista;
+  const estado = masNuevo.status;
+  const dependencia = useTextoDependencia(masNuevo.dependencia_id);
   // Cada quien ve solo su foto y sus comentarios; los oficiales los ve todo el mundo. Un invitado no tiene id.
   const miId = useMiPerfil().data?.id;
   const fotoUrl = fotoPropia(reporte.fotos, miId)?.url;
@@ -189,6 +193,11 @@ export function ReporteDetalle({ reporte: reporteLista, listaActualizadaEn, top,
         <Text style={styles.zonaTexto} numberOfLines={1}>
           {reporte.direccion ?? `${reporte.lat.toFixed(4)}, ${reporte.lng.toFixed(4)}`}
         </Text>
+      </View>
+
+      <View style={styles.zona}>
+        <EscudoIcon size={23} color={colors.slate} />
+        <Text style={styles.zonaTexto}>{dependencia}</Text>
       </View>
 
       {reporte.tags.length > 0 && (

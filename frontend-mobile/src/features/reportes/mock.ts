@@ -1,4 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
+import { ID_GOBIERNO_MUNICIPAL, ID_PROTECCION_CIVIL } from '@/features/dependencias/mock';
 import { distanciaMetros } from '@/lib/geo';
 import { ErrorRed } from '@/lib/http';
 import type { ComentarioConAutor, Reporte } from '@/types/api';
@@ -23,6 +24,7 @@ const seed: Reporte[] = [
     lat: 32.5149,
     lng: -117.0094,
     direccion: 'Blvd. Agua Caliente, 22000 Tijuana, B.C.',
+    dependencia_id: ID_GOBIERNO_MUNICIPAL,
     image_url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80',
     status: 'asignado',
     upvotes: 45,
@@ -51,8 +53,9 @@ const seed: Reporte[] = [
     lat: 32.5312,
     lng: -116.9934,
     direccion: 'Vía Rápida Poniente, 3ra Etapa del Río',
+    dependencia_id: ID_PROTECCION_CIVIL,
     image_url: 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&q=80',
-    status: 'recibido',
+    status: 'asignado',
     upvotes: 108,
     user_id: '123e4567-e89b-12d3-a456-426614174002',
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // hace 1 día
@@ -93,6 +96,7 @@ const seed: Reporte[] = [
     lat: 32.4905,
     lng: -116.982,
     direccion: 'Camino Verde, 22205 Tijuana, B.C.',
+    dependencia_id: ID_PROTECCION_CIVIL,
     status: 'asignado',
     upvotes: 31,
     user_id: '123e4567-e89b-12d3-a456-426614174005',
@@ -145,6 +149,7 @@ const seed: Reporte[] = [
     lat: 32.5442,
     lng: -116.9618,
     direccion: 'Otay Centenario, 22430 Tijuana, B.C.',
+    dependencia_id: ID_GOBIERNO_MUNICIPAL,
     status: 'asignado',
     upvotes: 52,
     user_id: '123e4567-e89b-12d3-a456-426614174009',

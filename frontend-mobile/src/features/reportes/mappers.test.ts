@@ -129,6 +129,7 @@ describe('mapearResumen', () => {
       lat: 32.5,
       lng: -117.01,
       direccion: 'Calle X',
+      dependencia_id: null,
       image_url: undefined,
       status: 'recibido',
       upvotes: 4,
@@ -140,6 +141,10 @@ describe('mapearResumen', () => {
 
   it('devuelve null para un reporte Descartado', () => {
     expect(mapearResumen(resumen({ estado_actual: 'Descartado' }), catalogo, AHORA)).toBeNull();
+  });
+
+  it.each(['d1', null])('conserva la dependencia asignada (%s)', (dependencia_id) => {
+    expect(mapearResumen(resumen({ dependencia_id }), catalogo, AHORA)?.dependencia_id).toBe(dependencia_id);
   });
 });
 

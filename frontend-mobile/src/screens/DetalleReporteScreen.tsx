@@ -25,6 +25,7 @@ const TOP_INSET = Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) 
 export interface DetalleVista {
   titulo: string;
   direccion?: string;
+  dependencia: string;
   estado: EstadoVisible;
   enviado: string;
   confirmaciones: number;
@@ -100,6 +101,7 @@ export const DetalleReporteScreen = ({
 
           <Text style={styles.tituloReporte}>{r.titulo}</Text>
           {r.direccion ? <Text style={styles.direccion}>{r.direccion}</Text> : null}
+          <Text style={styles.dependencia}>{r.dependencia}</Text>
           <Text style={styles.confirmaciones}>
             {r.confirmaciones === 1 ? '1 confirmación' : `${r.confirmaciones} confirmaciones`}
           </Text>
@@ -161,6 +163,7 @@ const styles = StyleSheet.create({
   enviadoMeta: { fontSize: 12, color: perfilColors.textSecondary, marginLeft: 8 },
   tituloReporte: { fontSize: 18, fontWeight: '700', color: perfilColors.textPrimary, marginBottom: 4 },
   direccion: { fontSize: 14, color: perfilColors.textSecondary },
+  dependencia: { fontSize: 14, fontWeight: '600', color: perfilColors.textPrimary, marginTop: 4 },
   confirmaciones: { fontSize: 13, color: perfilColors.textSecondary, marginTop: 4 },
   section: {
     fontSize: 12,

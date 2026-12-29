@@ -10,12 +10,14 @@ import { urlMultimedia } from '@/features/reportes/mappers';
 import { estadoVisible } from '@/features/reportes/estadoVisible';
 import { pasosDeSeguimiento } from '@/features/perfil/detalle';
 import { useDetalleMiReporte } from '@/features/perfil/hooks';
+import { useTextoDependencia } from '@/features/dependencias/hooks';
 
 export default function DetalleReporte() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const esInvitado = useEsInvitado();
   const detalle = useDetalleMiReporte(id);
   const r = detalle.data;
+  const dependencia = useTextoDependencia(r?.dependencia_id);
 
   const sinId = id === undefined;
   const estado = r && estadoVisible(r);
@@ -26,6 +28,7 @@ export default function DetalleReporte() {
     ? {
         titulo: r.titulo,
         direccion: r.direccion,
+        dependencia,
         estado,
         enviado: `Enviado ${hace(r.created_at).toLowerCase()}`,
         confirmaciones: r.avistamientos,

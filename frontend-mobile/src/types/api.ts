@@ -28,6 +28,8 @@ export interface Reporte {
   lat: number;
   lng: number;
   direccion?: string;
+  //ID de la dependencia responsable, null si no tiene
+  dependencia_id?: string | null;
   image_url?: string;
   fotos?: FotoDeReporte[];
   status: StatusReporte;
