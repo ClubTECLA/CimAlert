@@ -47,6 +47,8 @@ export interface PanelRouterState {
 export interface OpenPanelOptions {
     /** Sustituye la vista actual y evita añadirla al historial. */
     replace?: boolean;
+    /** Con `replace`: quita también las visitas anteriores a la vista actual, porque lo que mostraba ya no existe. */
+    forgetCurrent?: boolean;
 }
 
 // Mantiene opcionales las props de las vistas sin datos y obligatorias las de vistas como el detalle.

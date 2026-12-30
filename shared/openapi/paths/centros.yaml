@@ -130,11 +130,125 @@ centrosPorId:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+  patch:
+    operationId: actualizarCentro
+    summary: Actualizar la ocupación de un centro
+    description: >-
+      Cambia la capacidad y/o la cantidad de personas de un centro. Solo los
+      administradores pueden hacerlo.
+    tags: [Centros]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: centroId
+        in: path
+        required: true
+        description: UUID del centro.
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ActualizarCentroRequest'
+    responses:
+      '200':
+        description: Centro actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Centro'
+      '400':
+        description: Datos inválidos (p. ej. cantidad mayor que capacidad, o ningún campo)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Centro no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+  delete:
+    operationId: eliminarCentro
+    summary: Eliminar un centro
+    description: >-
+      Borra un centro de forma definitiva; no se puede deshacer. Solo los
+      administradores pueden hacerlo. El borrado queda en el historial.
+    tags: [Centros]
+    security:
+      - bearerAuth: [admin]
+    parameters:
+      - name: centroId
+        in: path
+        required: true
+        description: UUID del centro.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '204':
+        description: Centro eliminado
+      '400':
+        description: ID de centro inválido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '401':
+        description: No autenticado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '403':
+        description: El usuario no tiene rol de administrador
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '404':
+        description: Centro no encontrado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      '500':
+        description: Error interno del servidor
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 components:
   schemas:
     Centro:
       $ref: '../schemas/centros/centro.yaml'
     CrearCentroRequest:
       $ref: '../schemas/centros/crear_centro_request.yaml'
+    ActualizarCentroRequest:
+      $ref: '../schemas/centros/actualizar_centro_request.yaml'
     ErrorResponse:
       $ref: '../schemas/error_response.yaml'

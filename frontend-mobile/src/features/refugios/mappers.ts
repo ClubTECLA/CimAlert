@@ -12,7 +12,7 @@ export function idTipoRefugio(tipos: readonly TipoCentroApi[]): number | undefin
   return tipos.find((t) => normalizar(t.nombre) === NOMBRE_TIPO_REFUGIO)?.id;
 }
 
-/** Centro del backend -> `Refugio`. `cantidad` es la gente que hay ahora; los espacios libres se derivan de ella. */
+/** Centro del backend -> `Refugio`. `cantidad` es la gente que hay ahora. */
 export function mapearCentro(c: CentroApi, apiUrl: string): Refugio {
   return {
     id: c.id,

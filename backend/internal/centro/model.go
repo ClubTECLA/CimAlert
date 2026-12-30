@@ -33,3 +33,16 @@ type CreateCentroTxParams struct {
 	Centro  sqlc.CreateCentroParams
 	ActorID uuid.UUID
 }
+
+// OcupacionCentro es el cambio de ocupación de un centro. Un campo en nil
+// conserva el valor guardado.
+type OcupacionCentro struct {
+	Capacidad *int
+	Cantidad  *int
+}
+
+type UpdateOcupacionCentroTxParams struct {
+	ID        uuid.UUID
+	Ocupacion OcupacionCentro
+	ActorID   uuid.UUID
+}

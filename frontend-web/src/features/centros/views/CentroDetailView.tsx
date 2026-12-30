@@ -13,22 +13,19 @@ import { esRefugio, tipoStyle } from "@/features/centros/tiposCentro";
 import { estaOcupado, lugaresDisponibles, lugaresTexto } from "@/features/centros/centroFormat";
 import CentroIcon from "@/features/centros/components/CentroIcon";
 import PanelNavButton from "@/components/layout/PanelNavButton";
+import { useAuth } from "@/features/sesion/useAuth";
+import { canManageCentros } from "@/features/sesion/users";
+import { useCommonPanel } from "@/panels/useCommonPanel";
+import useModals from "@/panels/useModals";
 
-// shortcut: editar, cambiar el estado (ocupación) y descartar esperan PATCH /centro/{id}, que el backend aún no tiene;
-// conectarlas cuando exista.
+// shortcut: cambiar el estado (activar u ocultar) espera que PATCH /centro/{id} acepte "activo"; conectarlo cuando lo haga.
 const SOON = "Próximamente";
+const SOLO_ADMIN = "Solo un administrador puede hacerlo";
 
-// Acciones del detalle, una sola vez: en teléfono van al menú "Más acciones" (title) y desde sm, a la fila (label).
-// Para conectar una, darle onClick y quitar su disabled aquí.
-const ACCIONES: {
+interface Accion {
     id: string; label: string; title: string; icon: ReactNode; tone?: "primary" | "danger";
     onClick?: () => void; disabled?: boolean; tooltip?: string;
-}[] = [
-    { id: "estado", label: "Estado", title: "Cambiar estado", icon: <LuCheck />, tone: "primary", disabled: true, tooltip: SOON },
-    { id: "editar", label: "Editar", title: "Editar centro", icon: <LuPencil />, disabled: true, tooltip: SOON },
-    { id: "compartir", label: "Compartir", title: "Compartir enlace", icon: <LuShare />, disabled: true, tooltip: SOON },
-    { id: "descartar", label: "Descartar", title: "Descartar centro", icon: <LuTrash2 />, tone: "danger", disabled: true, tooltip: SOON },
-];
+}
 const sectionTitleStyle = "text-xs font-semibold tracking-[0.72px] text-ink-muted";
 const noteStyle = "py-6 text-center text-sm text-ink-muted";
 
@@ -63,6 +60,9 @@ interface CentroDetailViewProps {
 // "Usa el centro que ya tiene CentrosContext (el listado trae todos sus campos).
 // Sin la fila "Creador": el API aún no devuelve quién lo creó.
 export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
+    const { user } = useAuth();
+    const { openPanel } = useCommonPanel();
+    const { openModal } = useModals();
     const { centros, tipos } = useCentros();
     const centro = centros?.find((item) => item.id === centroId);
     const tipo = centro ? tipos.get(centro.tipo_centro) : undefined;
@@ -88,6 +88,28 @@ export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
     const lugares = refugio ? lugaresDisponibles(centro) : null;
     const ocupado = estaOcupado(centro, tipo);
     const ubicacion = direccion ?? `${centro.latitude.toFixed(5)}, ${centro.longitude.toFixed(5)}`;
+    const admin = canManageCentros(user?.rol_name);
+
+    // Acciones del detalle, una sola vez: en teléfono van al menú "Más acciones" (title) y desde sm, a la fila (label).
+    const acciones: Accion[] = [
+        { id: "estado", label: "Estado", title: "Cambiar estado", icon: <LuCheck />, tone: "primary", disabled: true, tooltip: SOON },
+        {
+            id: "editar", label: "Editar", title: "Editar capacidad", icon: <LuPencil />,
+            disabled: !admin || !refugio,
+            tooltip: !admin ? SOLO_ADMIN : refugio ? "Editar capacidad" : "Solo los refugios llevan capacidad",
+            onClick: () => openModal("Editar capacidad de centro", { centro }, { fullFocus: true }),
+        },
+        { id: "compartir", label: "Compartir", title: "Compartir enlace", icon: <LuShare />, disabled: true, tooltip: SOON },
+        {
+            id: "eliminar", label: "Eliminar", title: "Eliminar centro", icon: <LuTrash2 />, tone: "danger",
+            disabled: !admin, tooltip: admin ? "Eliminar definitivamente" : SOLO_ADMIN,
+            onClick: () => openModal("Confirmar eliminación de centro", {
+                centro,
+                // "Atrás" no debe volver a un centro que ya no existe, tampoco a una visita anterior.
+                onDeleted: () => openPanel("Centros", {}, { replace: true, forgetCurrent: true }),
+            }, { fullFocus: true }),
+        },
+    ];
     const estadoBadge = refugio && <Badge tone={ocupado ? "danger" : "success"} dot>{ocupado ? "Ocupado" : "Disponible"}</Badge>;
     const folioCentro = <span className="font-mono text-xs font-medium text-ink-muted">{folio(centro.id, "CEN")}</span>;
 
@@ -123,7 +145,7 @@ export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
                     </div>
                     <IncidentMoreActions
                         className="sm:hidden"
-                        actions={ACCIONES.map(({ id, title, icon, tone, onClick, disabled, tooltip }) =>
+                        actions={acciones.map(({ id, title, icon, tone, onClick, disabled, tooltip }) =>
                             ({ id, title, icon, onClick, disabled, tooltip, variant: tone === "danger" ? "danger" : "default" }))}
                     />
                 </div>
@@ -135,7 +157,7 @@ export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
                     <span className="flex max-sm:hidden">{folioCentro}</span>
                 </div>
                 <div className="flex justify-between pt-1 max-sm:hidden">
-                    {ACCIONES.map(({ id, label, icon, tone, onClick, disabled, tooltip }) =>
+                    {acciones.map(({ id, label, icon, tone, onClick, disabled, tooltip }) =>
                         <IncidentAction key={id} icon={icon} label={label} tone={tone} onClick={onClick} disabled={disabled} tooltip={tooltip} />
                     )}
                 </div>
@@ -158,6 +180,9 @@ export default function CentroDetailView({ centroId }: CentroDetailViewProps) {
                         label="Visibilidad en la app"
                         value={`${centro.activo ? "Visible" : "Oculto"}${capacidad !== null ? ` · capacidad de ${capacidad} personas` : ""}`}
                     />
+                    {capacidad !== null && centro.cantidad !== null &&
+                        <DetailRow icon={<LuUsers />} label="Ocupación" value={`${centro.cantidad} de ${capacidad} personas`} />
+                    }
                     <DetailRow icon={<LuClock />} label="Registrado" value={formatDateTime(centro.created_at)} />
                 </div>
             </div>

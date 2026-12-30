@@ -67,9 +67,13 @@ export default function GuiaCentrosView() {
                                 </div>
                             </FlipCard>
 
-                            <FlipCard title="Acciones del detalle" icon={<LuCircleCheck className="size-4" aria-hidden />} summary="Algunas acciones aún están en desarrollo.">
+                            <FlipCard title="Acciones del detalle" icon={<LuCircleCheck className="size-4" aria-hidden />} summary="Editar la capacidad de un refugio o eliminar un centro.">
                                 <div className="rounded-xl bg-subtle px-3 py-3 text-sm text-ink-muted leading-relaxed">
-                                    <p>Botones como <span className="font-medium text-ink">Estado, Editar, Compartir o Descartar</span> pueden aparecer deshabilitados como “Próximamente”.</p>
+                                    <ul className="flex flex-col gap-2">
+                                        <li className="flex gap-2"><span className="font-bold text-brand-text">•</span><span><span className="font-medium text-ink">Editar:</span> cambia la capacidad total de un refugio y las personas que hay. La app muestra los lugares libres.</span></li>
+                                        <li className="flex gap-2"><span className="font-bold text-brand-text">•</span><span><span className="font-medium text-ink">Eliminar:</span> borra el centro definitivamente, también de la app. No se puede deshacer.</span></li>
+                                        <li className="flex gap-2"><span className="font-bold text-brand-text">•</span><span>Solo el administrador puede editar y eliminar. <span className="font-medium text-ink">Estado</span> y <span className="font-medium text-ink">Compartir</span> siguen como “Próximamente”.</span></li>
+                                    </ul>
                                 </div>
                             </FlipCard>
 

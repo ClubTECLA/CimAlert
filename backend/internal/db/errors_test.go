@@ -31,3 +31,25 @@ func TestIsUniqueViolationOn(t *testing.T) {
 		})
 	}
 }
+
+func TestIsCheckViolation(t *testing.T) {
+	const nombre = "centros_cantidad_check"
+
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "check con el nombre dado", err: &pgconn.PgError{Code: pgCheckViolation, ConstraintName: nombre}, want: true},
+		{name: "check con otro nombre", err: &pgconn.PgError{Code: pgCheckViolation, ConstraintName: "centros_capacidad_check"}, want: false},
+		{name: "unique", err: &pgconn.PgError{Code: pgUniqueViolation, ConstraintName: nombre}, want: false},
+		{name: "nil", err: nil, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsCheckViolation(tt.err, nombre); got != tt.want {
+				t.Errorf("IsCheckViolation() = %v, quería %v", got, tt.want)
+			}
+		})
+	}
+}

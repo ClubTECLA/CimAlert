@@ -1,4 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
+import { useAppActiva } from '@/hooks/useAppActiva';
+import { detenerActualizacion, opcionesDeActualizacion } from './actualizacion';
 import { refugiosApi } from './api';
 import { direccionDeCoordenadas } from './direccion';
 import type { Refugio } from './types';
@@ -8,17 +12,25 @@ export const refugiosKeys = {
   direccion: (id: string, lat: number, lng: number) => ['refugios', 'direccion', id, lat, lng] as const,
 };
 
-const REFUGIOS_STALE_MS = 60_000;
-
-/** Refugios del mapa. Solo se piden con la capa de refugios encendida (`habilitado`): mientras esté
- * apagada no hace falta tocar `/centro`. */
+/** Refugios del mapa. Se piden con la capa de refugios encendida (`habilitado`) y, mientras se ven, se
+ * actualizan solos (ver `opcionesDeActualizacion`). */
 export function useRefugios(habilitado: boolean) {
-  return useQuery({
+  const appActiva = useAppActiva();
+  const enfocada = useIsFocused();
+  const queryClient = useQueryClient();
+  const visibles = habilitado && appActiva && enfocada;
+  const consulta = useQuery({
     queryKey: refugiosKeys.all,
     queryFn: () => refugiosApi.listar(),
-    enabled: habilitado,
-    staleTime: REFUGIOS_STALE_MS,
+    ...opcionesDeActualizacion(visibles),
   });
+
+  // Después de `useQuery`, para que al cancelar la consulta ya esté apagada.
+  useEffect(() => {
+    if (!visibles) void detenerActualizacion(queryClient, refugiosKeys.all);
+  }, [visibles, queryClient]);
+
+  return consulta;
 }
 
 /** Dirección para mostrar: la del refugio si ya la trae (mocks) y, si no, la que resuelve Nominatim desde sus

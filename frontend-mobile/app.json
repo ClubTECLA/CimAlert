@@ -3,7 +3,7 @@
     "name": "CimAlert",
     "slug": "frontend-mobile",
     "owner": "cimalert",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "scheme": "cimalert",
     "orientation": "portrait",
     "icon": "./assets/CimAlert.png",
@@ -11,13 +11,20 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tecla.cimalert",
-      "infoPlist":{
+      "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "predictiveBackGestureEnabled": false,
-      "package": "com.tecla.cimalert"
+      "package": "com.tecla.cimalert",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"

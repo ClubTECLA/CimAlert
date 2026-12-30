@@ -86,6 +86,8 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserReporte(ctx context.Context, arg CreateUserReporteParams) (UsersReport, error)
 	DeleteArchivoPorBorrar(ctx context.Context, path string) error
+	// Devuelve la fila borrada para dejar sus datos en el historial.
+	DeleteCentro(ctx context.Context, id uuid.UUID) (DeleteCentroRow, error)
 	DeleteComentariosByUserID(ctx context.Context, userID uuid.UUID) error
 	// Borra los reportes del archivo en una sola sentencia; su location,
 	// puntos_origen y renglón de dataset_historico se van con ellos (ON DELETE
@@ -381,6 +383,9 @@ type Querier interface {
 	UpdateMotivoDenuncia(ctx context.Context, arg UpdateMotivoDenunciaParams) (MotivosDenuncium, error)
 	// Un detalle vacío borra el que había.
 	UpdateMultimediaDenunciaDetalle(ctx context.Context, arg UpdateMultimediaDenunciaDetalleParams) (*string, error)
+	// Lo que llega en NULL conserva su valor. centros_cantidad_check valida la
+	// pareja que queda guardada, también si solo cambia uno de los dos.
+	UpdateOcupacionCentro(ctx context.Context, arg UpdateOcupacionCentroParams) (UpdateOcupacionCentroRow, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
 	// El incidente_id en el WHERE evita editar un tag de otro incidente aunque
 	// el servicio ya lo haya comprobado.

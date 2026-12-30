@@ -33,7 +33,7 @@ export function canManage(rol?: string | null) {
     return rol === "admin";
 }
 
-/** Puede crear centros: el backend solo lo permite al administrador (POST /centro responde 403 al resto). */
+/** Puede crear, editar y eliminar centros: el backend solo lo permite al administrador (responde 403 al resto). */
 export function canManageCentros(rol?: string | null) {
     return rol === "admin";
 }
