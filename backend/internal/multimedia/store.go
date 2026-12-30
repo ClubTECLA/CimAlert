@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
@@ -60,10 +61,20 @@ func (s *Store) EliminarMultimedia(ctx context.Context, arg EliminarTxParams) er
 // reasignación concurrente de dependencia cambie el dueño entre el check y el
 // borrado.
 func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermissioner, multimediaClient Cliente, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
-	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+	// Un solo contexto detached y con tiempo acotado para todo el flujo de
+	// borrado: check de permiso, borrado del archivo, borrado de la fila e
+	// historial. Así, si el cliente cancela la petición, la transacción de base
+	// de datos y la llamada HTTP al servicio multimedia terminan igual.
+	borrarCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+
+	return db.ExecTx(borrarCtx, s.pool, func(q *sqlc.Queries) error {
 		// Check de permiso dentro de la misma transacción que el borrado.
-		puede, err := reporteStore.PuedeEliminarReporteEnTx(ctx, q, userID, reporteID)
+		puede, err := reporteStore.PuedeEliminarReporteEnTx(borrarCtx, q, userID, reporteID)
 		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound // el reporte no existe
+			}
 			return err
 		}
 		if !puede {
@@ -71,7 +82,7 @@ func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermis
 		}
 
 		var m sqlc.Multimedia
-		m, err = q.GetMultimediaDeReporte(ctx, sqlc.GetMultimediaDeReporteParams{
+		m, err = q.GetMultimediaDeReporte(borrarCtx, sqlc.GetMultimediaDeReporteParams{
 			ID:        multimediaID,
 			ReporteID: reporteID,
 		})
@@ -82,14 +93,13 @@ func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermis
 			return err
 		}
 
-		// Borrar el archivo del servicio multimedia con un contexto propio,
-		// para que termine aunque el cliente haya cancelado la petición.
-		borrarCtx := context.WithoutCancel(ctx)
+		// Borrar el archivo del servicio multimedia. Usa el mismo contexto
+		// detached para que termine aunque el cliente haya cancelado.
 		if err := multimediaClient.Borrar(borrarCtx, m.Path); err != nil {
 			return err
 		}
 
-		if err := s.EliminarMultimediaTx(ctx, q, EliminarTxParams{
+		if err := s.EliminarMultimediaTx(borrarCtx, q, EliminarTxParams{
 			ID:        multimediaID,
 			ReporteID: reporteID,
 			ActorID:   userID,
