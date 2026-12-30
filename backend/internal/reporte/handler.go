@@ -278,6 +278,42 @@ func (h *Handler) ExportarReportes(ctx context.Context, request httpapi.Exportar
 	}, nil
 }
 
+// ExportarReporte descarga la información de un solo reporte en CSV o XLSX.
+// Qué rol puede lo decide el servicio.
+func (h *Handler) ExportarReporte(ctx context.Context, request httpapi.ExportarReporteRequestObject) (httpapi.ExportarReporteResponseObject, error) {
+	if _, ok := middleware.UserIDFromContext(ctx); !ok {
+		return nil, httperr.ErrNoAutenticado
+	}
+
+	rol, _ := middleware.RolFromContext(ctx)
+
+	formato := exportacion.FormatoCSV
+	if request.Params.Formato != nil && *request.Params.Formato == httpapi.Xlsx {
+		formato = exportacion.FormatoXLSX
+	}
+
+	a, err := h.svc.ExportarReporte(ctx, request.ReporteId, rol, formato)
+	if err != nil {
+		return nil, err
+	}
+
+	headers := httpapi.ExportarReporte200ResponseHeaders{
+		ContentDisposition: fmt.Sprintf("attachment; filename=%q", a.Nombre),
+	}
+	if formato == exportacion.FormatoXLSX {
+		return httpapi.ExportarReporte200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
+			Body:          bytes.NewReader(a.Contenido),
+			Headers:       headers,
+			ContentLength: int64(len(a.Contenido)),
+		}, nil
+	}
+	return httpapi.ExportarReporte200TextcsvResponse{
+		Body:          bytes.NewReader(a.Contenido),
+		Headers:       headers,
+		ContentLength: int64(len(a.Contenido)),
+	}, nil
+}
+
 func (h *Handler) AgregarAvistamiento(ctx context.Context, request httpapi.AgregarAvistamientoRequestObject) (httpapi.AgregarAvistamientoResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {

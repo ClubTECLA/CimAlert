@@ -27,6 +27,7 @@ import (
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/httpapi"
 	"github.com/ClubTECLA/cimalert/backend/internal/multimedia"
+	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/google/uuid"
 )
 
@@ -678,7 +679,8 @@ func TestBorrarMultimedia_DosVeces(t *testing.T) {
 func TestStoreEliminarMultimedia_SinHistorialNoBorraLaFila(t *testing.T) {
 	s := prepararBorrado(t)
 
-	err := multimedia.NewStore(testPool(t)).EliminarMultimedia(t.Context(), multimedia.EliminarTxParams{
+	reporteStore := reporte.NewStore(testPool(t))
+	err := multimedia.NewStore(testPool(t), reporteStore).EliminarMultimedia(t.Context(), multimedia.EliminarTxParams{
 		ID:        s.archivo.Id,
 		ReporteID: s.reporte.Id,
 		ActorID:   uuid.New(),

@@ -29,6 +29,7 @@ type store interface {
 	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 	GetMultimediaDeReporte(ctx context.Context, arg sqlc.GetMultimediaDeReporteParams) (sqlc.Multimedia, error)
 	EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error
+	PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, reporteID uuid.UUID) (bool, error)
 }
 
 // Cliente es lo que este servicio necesita del servicio multimedia, que solo
@@ -115,11 +116,19 @@ func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol st
 
 // Borrar borra para siempre el archivo multimediaID del reporte reporteID:
 // primero lo borra del servicio multimedia y después borra su fila y registra
-// el borrado en el historial. Devuelve ErrBorrarNoPermitido si rol no gestiona
-// reportes, ErrNotFound si el archivo no existe o no es de ese reporte, y
-// almacen.ErrNoDisponible si el servicio multimedia no responde.
+// el borrado en el historial. Devuelve ErrBorrarNoPermitido si el usuario no
+// tiene permiso sobre la dependencia del reporte, ErrNotFound si el archivo no
+// existe o no es de ese reporte, y almacen.ErrNoDisponible si el servicio
+// multimedia no responde.
 func (s *Service) Borrar(ctx context.Context, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
-	if !reporte.PuedeGestionar(rol) {
+	// Un usuario de la dependencia B no puede borrar multimedia de un reporte
+	// de la dependencia A. Sí puede borrar de su propia dependencia o de
+	// reportes sin dependencia asignada.
+	puede, err := s.store.PuedeEliminarReporte(ctx, userID, reporteID)
+	if err != nil {
+		return err
+	}
+	if !puede {
 		return ErrBorrarNoPermitido
 	}
 

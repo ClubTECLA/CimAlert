@@ -34,6 +34,7 @@ type store interface {
 	ListReportesByUserId(ctx context.Context, arg sqlc.ListReportesByUserIdParams) ([]sqlc.ListReportesByUserIdRow, error)
 	ListReportesEnArea(ctx context.Context, poligono string) ([]sqlc.ListReportesEnAreaRow, error)
 	ListReportesExportar(ctx context.Context, arg sqlc.ListReportesExportarParams) ([]sqlc.ListReportesExportarRow, error)
+	GetReporteExportarById(ctx context.Context, id uuid.UUID) (sqlc.GetReporteExportarByIdRow, error)
 	CambiarEstadoReporte(ctx context.Context, arg CambiarEstadoTxParams) (sqlc.Reporte, error)
 	CambiarHistorico(ctx context.Context, arg CambiarHistoricoTxParams) error
 	ActualizarTags(ctx context.Context, arg ActualizarTagsTxParams) error
@@ -621,6 +622,54 @@ func (s *Service) Exportar(ctx context.Context, rol string, filtro FiltroExporta
 	fecha := s.ahora().In(exportacion.ZonaTijuana).Format("2006-01-02")
 	return exportacion.Archivo{
 		Nombre:      fmt.Sprintf("reportes-%s.%s", fecha, formato),
+		ContentType: contentType,
+		Contenido:   contenido,
+	}, nil
+}
+
+// ExportarReporte arma el archivo de exportación de un solo reporte. Solo lo
+// puede hacer un rol que gestiona reportes (PuedeGestionar). Solo lectura: no
+// registra nada en el historial.
+func (s *Service) ExportarReporte(ctx context.Context, id uuid.UUID, rol string, formato exportacion.Formato) (exportacion.Archivo, error) {
+	if !PuedeGestionar(rol) {
+		return exportacion.Archivo{}, ErrExportarNoPermitido
+	}
+	r, err := s.store.GetReporteExportarById(ctx, id)
+	if db.IsNotFound(err) {
+		return exportacion.Archivo{}, ErrNotFound
+	}
+	if err != nil {
+		return exportacion.Archivo{}, err
+	}
+
+	// Misma forma de filas que la exportación masiva, para reusar escribirCSV
+	// y escribirXLSX.
+	filas := []sqlc.ListReportesExportarRow{
+		{
+			ID:            r.ID,
+			CreatedAt:     r.CreatedAt,
+			Categoria:     r.Categoria,
+			EstadoActual:  r.EstadoActual,
+			Direccion:     r.Direccion,
+			Latitude:      r.Latitude,
+			Longitude:     r.Longitude,
+			Avistamientos: r.Avistamientos,
+			EsOficial:     r.EsOficial,
+			EsHistorico:   r.EsHistorico,
+		},
+	}
+
+	escribir, contentType := escribirCSV, exportacion.ContentTypeCSV
+	if formato == exportacion.FormatoXLSX {
+		escribir, contentType = escribirXLSX, exportacion.ContentTypeXLSX
+	}
+	contenido, err := escribir(filas)
+	if err != nil {
+		return exportacion.Archivo{}, err
+	}
+	fecha := s.ahora().In(exportacion.ZonaTijuana).Format("2006-01-02")
+	return exportacion.Archivo{
+		Nombre:      fmt.Sprintf("reporte-%s-%s.%s", id, fecha, formato),
 		ContentType: contentType,
 		Contenido:   contenido,
 	}, nil

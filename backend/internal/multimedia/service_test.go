@@ -40,6 +40,9 @@ type fakeMultimediaStore struct {
 	// errContextoEliminar es ctx.Err() en el momento en que se llamó a
 	// EliminarMultimedia.
 	errContextoEliminar error
+
+	puedeEliminarReporte     bool
+	puedeEliminarReporteErr  error
 }
 
 func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error) {
@@ -77,6 +80,13 @@ func (f *fakeMultimediaStore) EliminarMultimedia(ctx context.Context, arg Elimin
 	f.eliminados = append(f.eliminados, arg)
 	f.errContextoEliminar = ctx.Err()
 	return f.errEliminar
+}
+
+func (f *fakeMultimediaStore) PuedeEliminarReporte(_ context.Context, _ uuid.UUID, _ uuid.UUID) (bool, error) {
+	if f.puedeEliminarReporteErr != nil {
+		return false, f.puedeEliminarReporteErr
+	}
+	return f.puedeEliminarReporte, nil
 }
 
 // fakeMultimedia implementa Cliente: guarda lo que recibe y lo que se borra.
@@ -518,6 +528,8 @@ func nuevoBorrarService(t *testing.T, reporteID uuid.UUID) (*Service, *fakeMulti
 	store.filas = map[int]sqlc.Multimedia{
 		1: {ID: 1, ReporteID: reporteID, Path: "reportes/x/a.jpg", UserID: otroUsuario},
 	}
+	// Por defecto el usuario sí puede eliminar el reporte.
+	store.puedeEliminarReporte = true
 	return svc, store, multimedia
 }
 
@@ -539,10 +551,14 @@ func TestMultimediaService_Borrar_BorraArchivoYFila(t *testing.T) {
 }
 
 func TestMultimediaService_Borrar_Ciudadano(t *testing.T) {
+	// El ciudadano (y el rol vacío) no puede borrar multimedia.
 	for _, rol := range []string{"ciudadano", ""} {
 		t.Run("rol "+rol, func(t *testing.T) {
 			reporteID := uuid.New()
 			svc, store, multimedia := nuevoBorrarService(t, reporteID)
+			// El fake no autoriza: simula que el usuario no tiene permiso sobre
+			// la dependencia del reporte.
+			store.puedeEliminarReporte = false
 
 			err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), rol)
 
