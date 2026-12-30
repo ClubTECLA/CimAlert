@@ -3,7 +3,9 @@ package reporte
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
+	"io"
 	"math"
 	"reflect"
 	"slices"
@@ -17,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/xuri/excelize/v2"
 )
 
 // fakePublicador captura los eventos publicados por el servicio para
@@ -1445,6 +1448,15 @@ func TestReporteService_ExportarReporte_Formato(t *testing.T) {
 	// Las 05:00 UTC del día 20 todavía son el 19 en Tijuana.
 	svc.ahora = func() time.Time { return time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC) }
 
+	wantEncabezado := []string{
+		"ID", "Fecha (hora de Tijuana)", "Categoría", "Estado", "Dirección",
+		"Latitud", "Longitud", "Avistamientos", "Oficial", "Histórico",
+	}
+	wantFila := []string{
+		id.String(), "2026-12-19 21:00", "Socavón", "Verificado", "Av. Revolución 1234",
+		"32.5027", "-117.00371", "3", "Sí", "No",
+	}
+
 	for _, tt := range []struct {
 		formato                     exportacion.Formato
 		nombre, contentType, inicio string
@@ -1452,12 +1464,74 @@ func TestReporteService_ExportarReporte_Formato(t *testing.T) {
 		{exportacion.FormatoCSV, "reporte-550e8400-e29b-41d4-a716-446655440000-2026-12-19.csv", "text/csv", "\xEF\xBB\xBFID,"},
 		{exportacion.FormatoXLSX, "reporte-550e8400-e29b-41d4-a716-446655440000-2026-12-19.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "PK"},
 	} {
-		a, err := svc.ExportarReporte(t.Context(), id, "admin", tt.formato)
-		if err != nil {
-			t.Fatalf("ExportarReporte(%q) error = %v, want nil", tt.formato, err)
-		}
-		if a.Nombre != tt.nombre || a.ContentType != tt.contentType || !bytes.HasPrefix(a.Contenido, []byte(tt.inicio)) {
-			t.Errorf("ExportarReporte(%q) = %s (%s), want %s (%s) que empiece con %q", tt.formato, a.Nombre, a.ContentType, tt.nombre, tt.contentType, tt.inicio)
-		}
+		t.Run(string(tt.formato), func(t *testing.T) {
+			a, err := svc.ExportarReporte(t.Context(), id, "admin", tt.formato)
+			if err != nil {
+				t.Fatalf("ExportarReporte(%q) error = %v, want nil", tt.formato, err)
+			}
+			if a.Nombre != tt.nombre || a.ContentType != tt.contentType || !bytes.HasPrefix(a.Contenido, []byte(tt.inicio)) {
+				t.Errorf("ExportarReporte(%q) = %s (%s), want %s (%s) que empiece con %q", tt.formato, a.Nombre, a.ContentType, tt.nombre, tt.contentType, tt.inicio)
+			}
+
+			// Decodifica el cuerpo y verifica encabezado, una fila de datos y
+			// los valores en las 10 columnas.
+			switch tt.formato {
+			case exportacion.FormatoCSV:
+				contenido := bytes.TrimPrefix(a.Contenido, []byte(exportacion.BOM))
+				r := csv.NewReader(bytes.NewReader(contenido))
+				registros, err := r.ReadAll()
+				if err != nil {
+					t.Fatalf("leer CSV: %v", err)
+				}
+				if len(registros) != 2 {
+					t.Fatalf("CSV = %d filas, want 2 (encabezado + 1 dato)", len(registros))
+				}
+				if len(registros[0]) != len(wantEncabezado) || len(registros[1]) != len(wantFila) {
+					t.Fatalf("CSV columnas = %d/%d, want %d/%d", len(registros[0]), len(registros[1]), len(wantEncabezado), len(wantFila))
+				}
+				for i, c := range wantEncabezado {
+					if registros[0][i] != c {
+						t.Errorf("CSV encabezado[%d] = %q, want %q", i, registros[0][i], c)
+					}
+				}
+				for i, v := range wantFila {
+					if registros[1][i] != v {
+						t.Errorf("CSV fila[1][%d] = %q, want %q", i, registros[1][i], v)
+					}
+				}
+			case exportacion.FormatoXLSX:
+				f, err := excelize.OpenReader(io.NopCloser(bytes.NewReader(a.Contenido)))
+				if err != nil {
+					t.Fatalf("abrir XLSX: %v", err)
+				}
+				defer f.Close()
+				filas, err := f.GetRows("Reportes")
+				if err != nil {
+					t.Fatalf("leer filas XLSX: %v", err)
+				}
+				if len(filas) != 2 {
+					t.Fatalf("XLSX = %d filas, want 2 (encabezado + 1 dato)", len(filas))
+				}
+				if len(filas[0]) != len(wantEncabezado) || len(filas[1]) != len(wantFila) {
+					t.Fatalf("XLSX columnas = %d/%d, want %d/%d", len(filas[0]), len(filas[1]), len(wantEncabezado), len(wantFila))
+				}
+				for i, c := range wantEncabezado {
+					if filas[0][i] != c {
+						t.Errorf("XLSX encabezado[%d] = %q, want %q", i, filas[0][i], c)
+					}
+				}
+				// En XLSX la fecha puede tener un formato distinto al de CSV;
+				// se verifica todo excepto la columna de fecha (índice 1).
+				for i := range wantFila {
+					if i == 1 {
+						continue
+					}
+					if filas[1][i] != wantFila[i] {
+						t.Errorf("XLSX fila[1][%d] = %q, want %q", i, filas[1][i], wantFila[i])
+					}
+				}
+			}
+		})
 	}
 }
+

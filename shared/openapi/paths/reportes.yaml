@@ -809,6 +809,12 @@ exportarReporte:
             schema:
               type: string
               format: binary
+      '400':
+        description: ID de reporte inválido o formato desconocido
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
       '401':
         description: No autenticado
         content:
