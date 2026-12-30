@@ -105,6 +105,23 @@ func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, repo
 	return puede, nil
 }
 
+// PuedeEliminarReporteEnTx es como PuedeEliminarReporte pero usa una
+// transacción ya iniciada (q). Así el check de permiso y el borrado del
+// archivo/fila comparten el mismo row lock en el reporte, impidiendo que una
+// reasignación concurrente de dependencia se cuele entre medio.
+func (s *Store) PuedeEliminarReporteEnTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteID uuid.UUID) (bool, error) {
+	if err := bloquearActorTx(ctx, q, userID); err != nil {
+		return false, err
+	}
+
+	reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, reporteID)
+	if err != nil {
+		return false, err
+	}
+
+	return puedeEliminarReporteTx(ctx, q, userID, reporteDependenciaID)
+}
+
 // permisosReporteTx dice si el usuario gestiona reportes (gestor) y si este en
 // concreto le corresponde (propio): a un admin, todos; a un gestor, los de su
 // dependencia y los que no tienen. Quien no gestiona nunca tiene propio.

@@ -2,13 +2,14 @@ package multimedia
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"github.com/ClubTECLA/cimalert/backend/internal/db"
 	"github.com/ClubTECLA/cimalert/backend/internal/db/sqlc"
 	"github.com/ClubTECLA/cimalert/backend/internal/historial"
-	"github.com/ClubTECLA/cimalert/backend/internal/reporte"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,37 +17,89 @@ import (
 // multimedia que necesitan una transacción.
 type Store struct {
 	*sqlc.Queries
-	pool      *pgxpool.Pool
-	reporte   *reporte.Store
+	pool *pgxpool.Pool
 }
 
-func NewStore(pool *pgxpool.Pool, reporteStore *reporte.Store) *Store {
-	return &Store{Queries: sqlc.New(pool), pool: pool, reporte: reporteStore}
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{Queries: sqlc.New(pool), pool: pool}
 }
 
-// PuedeEliminarReporte delega en reporte.Store para verificar si el usuario
-// puede borrar multimedia de un reporte dado su dependencia.
-func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, reporteID uuid.UUID) (bool, error) {
-	return s.reporte.PuedeEliminarReporte(ctx, userID, reporteID)
+// EliminarMultimediaTx borra la fila del archivo y registra quién la borró
+// en el historial, dentro de una transacción ya iniciada (q). Devuelve
+// pgx.ErrNoRows si la fila ya no existe.
+func (s *Store) EliminarMultimediaTx(ctx context.Context, q *sqlc.Queries, arg EliminarTxParams) error {
+	m, err := q.DeleteMultimediaDeReporte(ctx, sqlc.DeleteMultimediaDeReporteParams{
+		ID:        arg.ID,
+		ReporteID: arg.ReporteID,
+	})
+	if err != nil {
+		return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
+	}
+	return historial.Registrar(ctx, q, arg.ActorID, "multimedia.eliminar", "multimedia", strconv.Itoa(m.ID), map[string]any{
+		"reporte_id":  m.ReporteID,
+		"path":        m.Path,
+		"uploader_id": m.UserID,
+		"rol":         arg.Rol,
+	})
 }
 
 // EliminarMultimedia borra la fila del archivo y registra quién la borró
-// en el historial, en la misma transacción. Devuelve pgx.ErrNoRows si la
+// en el historial, en su propia transacción. Devuelve pgx.ErrNoRows si la
 // fila ya no existe.
 func (s *Store) EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error {
 	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		m, err := q.DeleteMultimediaDeReporte(ctx, sqlc.DeleteMultimediaDeReporteParams{
-			ID:        arg.ID,
-			ReporteID: arg.ReporteID,
+		return s.EliminarMultimediaTx(ctx, q, arg)
+	})
+}
+
+// BorrarMultimedia borra el archivo multimediaID del reporte reporteID dentro
+// de una misma transacción de base de datos. Primero verifica el permiso del
+// usuario sobre la dependencia del reporte, luego obtiene el archivo, lo borra
+// del servicio multimedia y finalmente borra la fila y registra el historial.
+// Todo ocurre bajo un row lock en el reporte, impidiendo que una
+// reasignación concurrente de dependencia cambie el dueño entre el check y el
+// borrado.
+func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermissioner, multimediaClient Cliente, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
+	return db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
+		// Check de permiso dentro de la misma transacción que el borrado.
+		puede, err := reporteStore.PuedeEliminarReporteEnTx(ctx, q, userID, reporteID)
+		if err != nil {
+			return err
+		}
+		if !puede {
+			return ErrBorrarNoPermitido
+		}
+
+		var m sqlc.Multimedia
+		m, err = q.GetMultimediaDeReporte(ctx, sqlc.GetMultimediaDeReporteParams{
+			ID:        multimediaID,
+			ReporteID: reporteID,
 		})
 		if err != nil {
-			return err // pgx.ErrNoRows, lo mapea IsNotFound en el service
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
 		}
-		return historial.Registrar(ctx, q, arg.ActorID, "multimedia.eliminar", "multimedia", strconv.Itoa(m.ID), map[string]any{
-			"reporte_id":  m.ReporteID,
-			"path":        m.Path,
-			"uploader_id": m.UserID,
-			"rol":         arg.Rol,
-		})
+
+		// Borrar el archivo del servicio multimedia con un contexto propio,
+		// para que termine aunque el cliente haya cancelado la petición.
+		borrarCtx := context.WithoutCancel(ctx)
+		if err := multimediaClient.Borrar(borrarCtx, m.Path); err != nil {
+			return err
+		}
+
+		if err := s.EliminarMultimediaTx(ctx, q, EliminarTxParams{
+			ID:        multimediaID,
+			ReporteID: reporteID,
+			ActorID:   userID,
+			Rol:       rol,
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound // otra petición la borró primero
+			}
+			return err
+		}
+		return nil
 	})
 }

@@ -106,7 +106,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, cfg.AdminEmail), rec, usuario.CookieConfig{Path: cfg.CookiePath, Secure: cfg.CookieSecure}),
 		// multimedia usa su Store: borrar un archivo borra la fila y escribe el
 		// historial en una transacción.
-		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(pool, reportesStore), archivos, multimedia.OpcionesFoto{
+		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(pool), archivos, reportesStore, multimedia.OpcionesFoto{
 			MaxBytes:   cfg.MaxFotoBytes,
 			MaxPixeles: cfg.MaxFotoPixeles,
 		}, multimedia.OpcionesVideo{

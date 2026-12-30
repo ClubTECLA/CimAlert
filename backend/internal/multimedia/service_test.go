@@ -41,8 +41,17 @@ type fakeMultimediaStore struct {
 	// EliminarMultimedia.
 	errContextoEliminar error
 
-	puedeEliminarReporte     bool
-	puedeEliminarReporteErr  error
+	reporteStore *fakeReporteStore
+}
+
+// fakeReporteStore simula la verificación de permisos de reporte en tests.
+type fakeReporteStore struct {
+	puede bool
+	err   error
+}
+
+func (f *fakeReporteStore) PuedeEliminarReporteEnTx(_ context.Context, _ *sqlc.Queries, _ uuid.UUID, _ uuid.UUID) (bool, error) {
+	return f.puede, f.err
 }
 
 func (f *fakeMultimediaStore) EsCreadorDeReporte(_ context.Context, arg sqlc.EsCreadorDeReporteParams) (bool, error) {
@@ -82,11 +91,39 @@ func (f *fakeMultimediaStore) EliminarMultimedia(ctx context.Context, arg Elimin
 	return f.errEliminar
 }
 
-func (f *fakeMultimediaStore) PuedeEliminarReporte(_ context.Context, _ uuid.UUID, _ uuid.UUID) (bool, error) {
-	if f.puedeEliminarReporteErr != nil {
-		return false, f.puedeEliminarReporteErr
+func (f *fakeMultimediaStore) EliminarMultimediaTx(ctx context.Context, q *sqlc.Queries, arg EliminarTxParams) error {
+	f.eliminados = append(f.eliminados, arg)
+	f.errContextoEliminar = ctx.Err()
+	return f.errEliminar
+}
+
+func (f *fakeMultimediaStore) BorrarMultimedia(ctx context.Context, reporteStore reportePermissioner, multimediaClient Cliente, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
+	puede, err := reporteStore.PuedeEliminarReporteEnTx(ctx, nil, userID, reporteID)
+	if err != nil {
+		return err
 	}
-	return f.puedeEliminarReporte, nil
+	if !puede {
+		return ErrBorrarNoPermitido
+	}
+	m, ok := f.filas[multimediaID]
+	if !ok || m.ReporteID != reporteID {
+		return ErrNotFound
+	}
+	borrarCtx := context.WithoutCancel(ctx)
+	if err := multimediaClient.Borrar(borrarCtx, m.Path); err != nil {
+		return err
+	}
+	f.eliminados = append(f.eliminados, EliminarTxParams{
+		ID:        multimediaID,
+		ReporteID: reporteID,
+		ActorID:   userID,
+		Rol:       rol,
+	})
+	f.errContextoEliminar = context.WithoutCancel(ctx).Err()
+	if errors.Is(f.errEliminar, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return f.errEliminar
 }
 
 // fakeMultimedia implementa Cliente: guarda lo que recibe y lo que se borra.
@@ -154,9 +191,10 @@ func nuevoMultimediaService(reporteID, userID uuid.UUID) (*Service, *fakeMultime
 		reportes: map[uuid.UUID]bool{
 			reporteID: true,
 		},
+		reporteStore: &fakeReporteStore{puede: true},
 	}
 	multimedia := &fakeMultimedia{}
-	return NewService(store, multimedia, opcionesFotoTest, opcionesVideoTest), store, multimedia
+	return NewService(store, multimedia, store.reporteStore, opcionesFotoTest, opcionesVideoTest), store, multimedia
 }
 
 func nuevoMultimediaServiceConRol(reporteID, userID uuid.UUID, rol string) (*Service, *fakeMultimediaStore, *fakeMultimedia) {
@@ -529,7 +567,7 @@ func nuevoBorrarService(t *testing.T, reporteID uuid.UUID) (*Service, *fakeMulti
 		1: {ID: 1, ReporteID: reporteID, Path: "reportes/x/a.jpg", UserID: otroUsuario},
 	}
 	// Por defecto el usuario sí puede eliminar el reporte.
-	store.puedeEliminarReporte = true
+	store.reporteStore.puede = true
 	return svc, store, multimedia
 }
 
@@ -558,7 +596,7 @@ func TestMultimediaService_Borrar_Ciudadano(t *testing.T) {
 			svc, store, multimedia := nuevoBorrarService(t, reporteID)
 			// El fake no autoriza: simula que el usuario no tiene permiso sobre
 			// la dependencia del reporte.
-			store.puedeEliminarReporte = false
+			store.reporteStore.puede = false
 
 			err := svc.Borrar(context.Background(), reporteID, 1, uuid.New(), rol)
 
