@@ -60,17 +60,24 @@ func (s *Store) EliminarMultimedia(ctx context.Context, arg EliminarTxParams) er
 // Todo ocurre bajo un row lock en el reporte, impidiendo que una
 // reasignación concurrente de dependencia cambie el dueño entre el check y el
 // borrado.
+//
+// Usa dos contextos separados: uno acotado para el borrado del archivo HTTP
+// (puede ser lento y está fuera de nuestro control) y otro detached con su
+// propio timeout para la finalización de BD (fila + historial + commit). Así
+// el borrado del archivo no consume el presupuesto de tiempo de la
+// transacción de base de datos.
 func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermissioner, multimediaClient Cliente, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
-	// Un solo contexto detached y con tiempo acotado para todo el flujo de
-	// borrado: check de permiso, borrado del archivo, borrado de la fila e
-	// historial. Así, si el cliente cancela la petición, la transacción de base
-	// de datos y la llamada HTTP al servicio multimedia terminan igual.
-	borrarCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
+	// Contexto acotado para el borrado del archivo HTTP.
+	archivoCtx, cancelArchivo := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancelArchivo()
 
-	return db.ExecTx(borrarCtx, s.pool, func(q *sqlc.Queries) error {
-		// Check de permiso dentro de la misma transacción que el borrado.
-		puede, err := reporteStore.PuedeEliminarReporteEnTx(borrarCtx, q, userID, reporteID)
+	// Contexto detached separado para la finalización de BD.
+	dbCtx, cancelDB := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancelDB()
+
+	return db.ExecTx(dbCtx, s.pool, func(q *sqlc.Queries) error {
+		// Check de permiso con bloqueo de fila del reporte (FOR UPDATE).
+		puede, err := reporteStore.PuedeEliminarReporteEnTx(dbCtx, q, userID, reporteID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound // el reporte no existe
@@ -82,7 +89,7 @@ func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermis
 		}
 
 		var m sqlc.Multimedia
-		m, err = q.GetMultimediaDeReporte(borrarCtx, sqlc.GetMultimediaDeReporteParams{
+		m, err = q.GetMultimediaDeReporte(dbCtx, sqlc.GetMultimediaDeReporteParams{
 			ID:        multimediaID,
 			ReporteID: reporteID,
 		})
@@ -93,13 +100,13 @@ func (s *Store) BorrarMultimedia(ctx context.Context, reporteStore reportePermis
 			return err
 		}
 
-		// Borrar el archivo del servicio multimedia. Usa el mismo contexto
-		// detached para que termine aunque el cliente haya cancelado.
-		if err := multimediaClient.Borrar(borrarCtx, m.Path); err != nil {
+		// Borrar el archivo del servicio multimedia con contexto acotado propio.
+		if err := multimediaClient.Borrar(archivoCtx, m.Path); err != nil {
 			return err
 		}
 
-		if err := s.EliminarMultimediaTx(borrarCtx, q, EliminarTxParams{
+		// Finalización de BD con contexto detached independiente.
+		if err := s.EliminarMultimediaTx(dbCtx, q, EliminarTxParams{
 			ID:        multimediaID,
 			ReporteID: reporteID,
 			ActorID:   userID,

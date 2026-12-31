@@ -81,7 +81,6 @@ func puedeEliminarReporteTx(ctx context.Context, q *sqlc.Queries, userID uuid.UU
 // propios reportes o los que no tienen dependencia asignada. Un usuario de la
 // dependencia B no puede borrar multimedia de un reporte de la dependencia A.
 func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, reporteID uuid.UUID) (bool, error) {
-	var reporteDependenciaID *uuid.UUID
 	var puede bool
 
 	err := db.ExecTx(ctx, s.pool, func(q *sqlc.Queries) error {
@@ -89,14 +88,14 @@ func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, repo
 			return err
 		}
 
-		var err error
-		reporteDependenciaID, err = q.GetDependenciaIdByReporteId(ctx, reporteID)
+		reporte, err := q.GetReporteForUpdate(ctx, reporteID)
 		if err != nil {
 			return err
 		}
 
-		puede, err = puedeEliminarReporteTx(ctx, q, userID, reporteDependenciaID)
-		return err
+		var err2 error
+		puede, err2 = puedeEliminarReporteTx(ctx, q, userID, reporte.DependenciaID)
+		return err2
 	})
 	if err != nil {
 		return false, err
@@ -106,20 +105,20 @@ func (s *Store) PuedeEliminarReporte(ctx context.Context, userID uuid.UUID, repo
 }
 
 // PuedeEliminarReporteEnTx es como PuedeEliminarReporte pero usa una
-// transacción ya iniciada (q). Así el check de permiso y el borrado del
-// archivo/fila comparten el mismo row lock en el reporte, impidiendo que una
-// reasignación concurrente de dependencia se cuele entre medio.
+// transacción ya iniciada (q). Carga el reporte con FOR UPDATE para bloquear
+// su fila durante toda la transacción, impidiendo que una reasignación
+// concurrente de dependencia cambie el dueño entre el check y el borrado.
 func (s *Store) PuedeEliminarReporteEnTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteID uuid.UUID) (bool, error) {
 	if err := bloquearActorTx(ctx, q, userID); err != nil {
 		return false, err
 	}
 
-	reporteDependenciaID, err := q.GetDependenciaIdByReporteId(ctx, reporteID)
+	reporte, err := q.GetReporteForUpdate(ctx, reporteID)
 	if err != nil {
 		return false, err
 	}
 
-	return puedeEliminarReporteTx(ctx, q, userID, reporteDependenciaID)
+	return puedeEliminarReporteTx(ctx, q, userID, reporte.DependenciaID)
 }
 
 // permisosReporteTx dice si el usuario gestiona reportes (gestor) y si este en
