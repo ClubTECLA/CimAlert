@@ -5,7 +5,7 @@ import { FiPlus, FiTrash2 } from "react-icons/fi";
 import Input from "@/components/ui/Input";
 import { ColorSwatchSelector, CustomColorPickerButton, SwatchItem } from "@/components/ui/ColorSwatchSelector";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { categorySlug } from "../categoryName";
+import { prepareCategoryName } from "../categoryName";
 import { prepareTags, tagDrafts } from "../categoryTags";
 import { subirIcono } from "../iconos.services";
 import type { PreparedIcon } from "../prepararIcono";
@@ -81,17 +81,12 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
     };
 
     const handleSubmitForm = async () => {
-        // Lo que se escribe es la etiqueta, el texto que ve la gente. El nombre interno sale de ella al crear y ya no cambia.
-        const etiqueta = categoryForEdit.etiqueta.trim();
-        const nombre = isEdit ? categoryForEdit.nombre : categorySlug(etiqueta);
-        if (etiqueta === "" || nombre === "") {
-            showMessage("Es necesario que ingreses un nombre para la categoria", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
+        const name = prepareCategoryName(categoryForEdit.etiqueta, baseline);
+        if (name.error !== undefined) {
+            showMessage(name.error, {'color': 'red', 'showTime': 3000, 'type': 'inline'});
             return;
         }
-        if ([...etiqueta].length > 100) {
-            showMessage("El nombre debe tener máximo 100 caracteres", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
-            return;
-        }
+        const { nombre, etiqueta } = name;
         if (categoryForEdit.radio != null && (!Number.isFinite(categoryForEdit.radio) || categoryForEdit.radio < 0)) {
             showMessage("El radio debe ser un número mayor o igual a 0", {'color': 'red', 'showTime': 3000, 'type': 'inline'});
             return;
@@ -271,6 +266,8 @@ export default function CategoryForm({format, debug, category, onClose, onSaveCa
                 name="etiqueta"
                 format='col'
                 label="Nombre"
+                disabled={isEdit}
+                description={isEdit ? "El nombre no se puede cambiar después de crear la categoría." : undefined}
                 value={categoryForEdit.etiqueta}
                 onChange={handleChangeInputs}
             />
