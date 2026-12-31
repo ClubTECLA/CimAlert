@@ -3,14 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Los tokens van al almacén seguro (expo-secure-store) y el resto del estado a AsyncStorage. Ambos son
 // módulos nativos; aquí bastan almacenamientos en memoria. `seguro` se expone para inspeccionarlo.
 const seguro = vi.hoisted(() => new Map<string, string>());
-const fallos = vi.hoisted(() => ({ escritura: false }));
+const fallos = vi.hoisted(() => ({ escritura: false, borrado: false }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => seguro.get(k) ?? null,
   setItemAsync: async (k: string, v: string) => {
     if (fallos.escritura) throw new Error('fallo simulado del almacén seguro');
     seguro.set(k, v);
   },
-  deleteItemAsync: async (k: string) => void seguro.delete(k),
+  deleteItemAsync: async (k: string) => {
+    if (fallos.borrado) throw new Error('fallo simulado del almacén seguro');
+    seguro.delete(k);
+  },
 }));
 vi.mock('@react-native-async-storage/async-storage', () => {
   const datos = new Map<string, string>();
@@ -205,6 +208,7 @@ describe('guardados incompletos y usuarios sin credenciales', () => {
 
   beforeEach(async () => {
     fallos.escritura = false;
+    fallos.borrado = false;
     useSessionStore.getState().clear();
     await vaciarCola();
     seguro.clear();
@@ -226,6 +230,42 @@ describe('guardados incompletos y usuarios sin credenciales', () => {
     expect(useSessionStore.getState().token).toBe('tok-b-secreto');
 
     // ...pero al reabrir la app no vuelve ni la anterior ni nada a medias.
+    await useSessionStore.persist.rehydrate();
+    expect(useSessionStore.getState()).toMatchObject({ token: null, refreshToken: null, modo: null });
+    expect(seguro.size).toBe(0);
+  });
+
+  it('si al cerrar sesión falla escribir la marca, los tokens se borran igual', async () => {
+    useSessionStore.getState().iniciarSesion('tok-secreto', { refreshToken: 'ref-secreto', recordar: true });
+    await vi.waitFor(() => expect(seguro.size).toBe(2));
+
+    // Solo falla la primera escritura del cierre de sesión: la de la marca.
+    const escritura = vi.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('fallo simulado de AsyncStorage'));
+    try {
+      useSessionStore.getState().clear();
+      await vaciarCola();
+    } finally {
+      escritura.mockRestore();
+    }
+
+    await useSessionStore.persist.rehydrate();
+    expect(useSessionStore.getState()).toMatchObject({ token: null, refreshToken: null, modo: null });
+    expect(seguro.size).toBe(0);
+  });
+
+  it('si al cerrar sesión falla borrar los tokens, al reabrir no se restaura la sesión', async () => {
+    useSessionStore.getState().iniciarSesion('tok-secreto', { refreshToken: 'ref-secreto', recordar: true });
+    await vi.waitFor(() => expect(seguro.size).toBe(2));
+
+    fallos.borrado = true;
+    try {
+      useSessionStore.getState().clear();
+      await vaciarCola();
+    } finally {
+      fallos.borrado = false;
+    }
+    expect(await AsyncStorage.getItem('sesion')).toContain('credencialesInvalidas');
+
     await useSessionStore.persist.rehydrate();
     expect(useSessionStore.getState()).toMatchObject({ token: null, refreshToken: null, modo: null });
     expect(seguro.size).toBe(0);

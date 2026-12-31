@@ -121,9 +121,26 @@ export const almacenSesion: StateStorage = {
       const estado: EstadoGuardado = guardado.state ?? {};
       const sinTokens = { ...guardado, state: { ...estado, token: null, refreshToken: null } };
 
+      const marcado = JSON.stringify({ ...sinTokens, credencialesInvalidas: true });
+
+      // Sin token (cierre de sesión): la marca y los borrados van a la vez, porque basta con que una de las
+      // dos cosas funcione para que la sesión anterior no se restaure.
+      if (!estado.token) {
+        const [, ...borrados] = await Promise.allSettled([
+          AsyncStorage.setItem(nombre, marcado),
+          SecureStore.deleteItemAsync(CLAVE_TOKEN),
+          SecureStore.deleteItemAsync(CLAVE_REFRESH),
+        ]);
+        // Si quedó algún token, la marca se queda puesta.
+        if (borrados.every((b) => b.status === 'fulfilled')) {
+          await AsyncStorage.setItem(nombre, JSON.stringify(sinTokens));
+        }
+        return;
+      }
+
       // 1. Marca de "guardado a medias" ANTES de tocar el almacén seguro. Si algo falla o la app se
       //    cierra entre los pasos, la marca queda y getItem no restaura credenciales sueltas.
-      await AsyncStorage.setItem(nombre, JSON.stringify({ ...sinTokens, credencialesInvalidas: true }));
+      await AsyncStorage.setItem(nombre, marcado);
 
       // 2. Los tokens, solo en el almacén seguro. Si falla, la marca se queda y la sesión sigue activa
       //    en memoria: nunca se caen a AsyncStorage.
