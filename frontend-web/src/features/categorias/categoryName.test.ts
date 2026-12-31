@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { categorySlug } from "./categoryName";
+import { categorySlug, prepareCategoryName } from "./categoryName";
+
+describe("prepareCategoryName", () => {
+    it.each(["\uFEFF", "\uFEFFAlumbrado\uFEFF"])("conserva la etiqueta original de la API al editar (%j)", etiqueta => {
+        const original = { nombre: "luz", etiqueta };
+        expect(prepareCategoryName("Otro nombre", original)).toEqual(original);
+    });
+
+    it.each(["\uFEFF", "   ", "a".repeat(101)])("rechaza nombres inválidos al crear (%#)", input => {
+        expect(prepareCategoryName(input).error).toBeDefined();
+    });
+
+    it("recorta el texto y genera el identificador al crear", () => {
+        expect(prepareCategoryName("  Árbol caído  ")).toEqual({ nombre: "arbol_caido", etiqueta: "Árbol caído" });
+    });
+});
 
 describe("categorySlug", () => {
     it.each([
