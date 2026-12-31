@@ -33,5 +33,5 @@ var ReglasHTTP = []httperr.Regla{
 	{Err: almacen.ErrNoDisponible, Status: http.StatusServiceUnavailable, Message: "almacenamiento no disponible, intenta más tarde"},
 	{Err: ErrSinPermiso, Status: http.StatusForbidden, Message: "el usuario no tiene permisos para subir multimedia"},
 	{Err: ErrNotFound, Status: http.StatusNotFound, Message: "multimedia no encontrada"},
-	{Err: ErrBorrarNoPermitido, Status: http.StatusForbidden, Message: "solo un rol distinto de ciudadano puede borrar multimedia"},
+	{Err: ErrBorrarNoPermitido, Status: http.StatusForbidden, Message: "no tienes permiso para borrar multimedia de este reporte"},
 }
