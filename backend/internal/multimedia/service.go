@@ -29,6 +29,8 @@ type store interface {
 	ExisteReporte(ctx context.Context, id uuid.UUID) (bool, error)
 	GetMultimediaDeReporte(ctx context.Context, arg sqlc.GetMultimediaDeReporteParams) (sqlc.Multimedia, error)
 	EliminarMultimedia(ctx context.Context, arg EliminarTxParams) error
+	EliminarMultimediaTx(ctx context.Context, q *sqlc.Queries, arg EliminarTxParams) error
+	BorrarMultimedia(ctx context.Context, reporteStore reportePermissioner, multimediaClient Cliente, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error
 }
 
 // Cliente es lo que este servicio necesita del servicio multimedia, que solo
@@ -51,15 +53,27 @@ type OpcionesVideo struct {
 }
 
 type Service struct {
-	store      store
-	multimedia Cliente
-	foto       OpcionesFoto
-	video      OpcionesVideo
+	store        store
+	multimedia   Cliente
+	reporteStore reportePermissioner
+	foto         OpcionesFoto
+	video        OpcionesVideo
 }
 
-// NewService crea un servicio de multimedia con la store, el cliente de multimedia y los límites de foto y de video dados.
-func NewService(store store, multimedia Cliente, foto OpcionesFoto, video OpcionesVideo) *Service {
-	return &Service{store: store, multimedia: multimedia, foto: foto, video: video}
+// reportePermissioner verifica si un usuario puede borrar el multimedia de un reporte.
+type reportePermissioner interface {
+	PuedeEliminarReporteEnTx(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, reporteID uuid.UUID) (bool, error)
+}
+
+// NewService crea un servicio de multimedia con la store, el cliente de multimedia, el validador de permisos de reportes y los límites de foto y de video dados.
+func NewService(store store, multimedia Cliente, reporteStore reportePermissioner, foto OpcionesFoto, video OpcionesVideo) *Service {
+	return &Service{
+		store:        store,
+		multimedia:   multimedia,
+		reporteStore: reporteStore,
+		foto:         foto,
+		video:        video,
+	}
 }
 
 // Subir valida la foto o el video, le quita los metadatos y lo guarda en
@@ -113,48 +127,16 @@ func (s *Service) Subir(ctx context.Context, reporteID, userID uuid.UUID, rol st
 	return m, nil
 }
 
-// Borrar borra para siempre el archivo multimediaID del reporte reporteID:
-// primero lo borra del servicio multimedia y después borra su fila y registra
-// el borrado en el historial. Devuelve ErrBorrarNoPermitido si rol no gestiona
-// reportes, ErrNotFound si el archivo no existe o no es de ese reporte, y
+// Borrar borra para siempre el archivo multimediaID del reporte reporteID.
+// El check de permiso, el borrado del archivo y el borrado de la fila ocurren
+// dentro de una misma transacción de base de datos, con un row lock en el
+// reporte, para que una reasignación concurrente de dependencia no pueda
+// cambiar de dueño al reporte entre el check y el borrado. Devuelve
+// ErrBorrarNoPermitido si el usuario no tiene permiso sobre la dependencia del
+// reporte, ErrNotFound si el archivo no existe o no es de ese reporte, y
 // almacen.ErrNoDisponible si el servicio multimedia no responde.
 func (s *Service) Borrar(ctx context.Context, reporteID uuid.UUID, multimediaID int, userID uuid.UUID, rol string) error {
-	if !reporte.PuedeGestionar(rol) {
-		return ErrBorrarNoPermitido
-	}
-
-	m, err := s.store.GetMultimediaDeReporte(ctx, sqlc.GetMultimediaDeReporteParams{
-		ID:        multimediaID,
-		ReporteID: reporteID,
-	})
-	if db.IsNotFound(err) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-
-	// Si el servicio multimedia falla, la fila se queda para poder reintentar.
-	if err := s.borrarArchivo(ctx, m.Path); err != nil {
-		return err
-	}
-
-	err = s.eliminarFila(ctx, EliminarTxParams{
-		ID:        multimediaID,
-		ReporteID: reporteID,
-		ActorID:   userID,
-		Rol:       rol,
-	})
-	if db.IsNotFound(err) {
-		return ErrNotFound // otra petición la borró primero
-	}
-	if err != nil {
-		slog.ErrorContext(ctx, "multimedia file deleted but its row and historial event were not saved",
-			"multimedia_id", m.ID, "reporte_id", m.ReporteID, "path", m.Path,
-			"uploader_id", m.UserID, "deleted_by", userID, "rol", rol, "error", err)
-		return err
-	}
-	return nil
+	return s.store.BorrarMultimedia(ctx, s.reporteStore, s.multimedia, reporteID, multimediaID, userID, rol)
 }
 
 // borrarArchivo borra path del servicio multimedia con un contexto propio,

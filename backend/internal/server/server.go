@@ -93,7 +93,8 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 	rec := usuario.NewRecuperacion(usuarios, mailer, []byte(cfg.RecoverySecret))
 
 	hub := realtime.NewHub()
-	reportes := reporte.NewService(reporte.NewStore(pool), archivos, cfg.ReportePoligono, hub)
+	reportesStore := reporte.NewStore(pool)
+	reportes := reporte.NewService(reportesStore, archivos, cfg.ReportePoligono, hub)
 	centros := centro.NewService(centro.NewStore(pool))
 	denuncias := denuncia.NewService(denuncia.NewStore(pool))
 	dependencias := dependencia.NewService(dependencia.NewStore(pool))
@@ -105,7 +106,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) (*gin.Engin
 		Usuarios:    usuario.NewHandler(auth, usuario.NewService(usuarios, cfg.AdminEmail), rec, usuario.CookieConfig{Path: cfg.CookiePath, Secure: cfg.CookieSecure}),
 		// multimedia usa su Store: borrar un archivo borra la fila y escribe el
 		// historial en una transacción.
-		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(pool), archivos, multimedia.OpcionesFoto{
+		Multimedia: multimedia.NewHandler(multimedia.NewService(multimedia.NewStore(pool), archivos, reportesStore, multimedia.OpcionesFoto{
 			MaxBytes:   cfg.MaxFotoBytes,
 			MaxPixeles: cfg.MaxFotoPixeles,
 		}, multimedia.OpcionesVideo{

@@ -46,7 +46,7 @@ func TestResolver(t *testing.T) {
 		{"usuario no encontrado por correo", usuario.ErrUsuarioNoEncontrado, http.StatusNotFound, "usuario no encontrado"},
 		{"multimedia ya existe", multimedia.ErrYaExiste, http.StatusConflict, "multimedia ya existe"},
 		{"multimedia no encontrada", multimedia.ErrNotFound, http.StatusNotFound, "multimedia no encontrada"},
-		{"borrar multimedia sin permiso", multimedia.ErrBorrarNoPermitido, http.StatusForbidden, "solo un rol distinto de ciudadano puede borrar multimedia"},
+		{"borrar multimedia sin permiso", multimedia.ErrBorrarNoPermitido, http.StatusForbidden, "no tienes permiso para borrar multimedia de este reporte"},
 		{"archivo inválido", multimedia.ErrArchivoInvalido, http.StatusBadRequest, "archivo invalido"},
 		{"archivo muy grande", multimedia.ErrArchivoMuyGrande, http.StatusRequestEntityTooLarge, "archivo muy grande"},
 		{"imagen muy grande", multimedia.ErrImagenMuyGrande, http.StatusUnprocessableEntity, "imagen muy grande"},
